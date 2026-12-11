@@ -23,7 +23,7 @@ resize();
 
 const FONT = '"Baloo 2","Comic Sans MS","Chalkboard SE","Trebuchet MS",sans-serif';
 const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Segoe UI Symbol",sans-serif';
-const OUT = '#2d2a3a';
+const OUT = '#292440';
 const GLASS = '#bfe8ff';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -63,6 +63,35 @@ function ell(x, y, rx, ry, rot, fill, stroke) {
   ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot || 0, 0, TAU);
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
   if (stroke) ctx.stroke();
+}
+// Resimli kitap boyunca aynı ışık yönü, yuvarlak kenarlar ve parıltılar.
+function fade(y0, y1, ...cols) {
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  cols.forEach((c, i) => g.addColorStop(i / (cols.length - 1), c));
+  return g;
+}
+function glow(x, y, r, color) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color); g.addColorStop(1, color.slice(0, 7) + '00');
+  circ(x, y, r, g);
+}
+function box(x, y, w, h, r, fill, stroke, lw = 3) {
+  ctx.beginPath(); rr(x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+// Yalnızca sabit SVG yolları. Aynı küçük resim her karede yeniden ayrıştırılmasın.
+const paths = new Map();
+function ink(d, fill, stroke = OUT, lw = 4) {
+  if (!paths.has(d)) paths.set(d, new Path2D(d));
+  const path = paths.get(d);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(path); }
+}
+function glint(x, y, size, color = '#fff') {
+  ctx.save(); ctx.translate(x, y); ctx.scale(size, size);
+  ink('M0 -1.2 Q.12 -.1 1 0 Q.12 .1 0 1.2 Q-.12 -.1 -1 0 Q-.12 -.1 0 -1.2', color, null);
+  ctx.restore();
 }
 function starPath(x, y, r, ri, n = 5, rot = -Math.PI / 2) {
   ctx.beginPath();
@@ -629,17 +658,27 @@ function updateRib(dt) {
 }
 function drawRib() {
   if (RIB.length < 2) return;
-  const rc = ['#ff4747', '#ff9f1c', '#ffd23f', '#4cc95a', '#3d8bff', '#9b5de5'];
-  ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
-  for (let k = 0; k < 6; k++) {
-    ctx.beginPath();
-    for (let i = 0; i < RIB.length; i++) {
-      const r = RIB[i], y = r.y + (k - 2.5) * 9 * r.s;
-      if (i === 0 || Math.abs(r.x - RIB[i - 1].x) > 90 || Math.abs(r.y - RIB[i - 1].y) > 90) ctx.moveTo(r.x, y); else ctx.lineTo(r.x, y);
-    }
-    ctx.lineWidth = 9.5 * RIB[RIB.length - 1].s; ctx.strokeStyle = rc[k]; ctx.globalAlpha = 0.9; ctx.stroke();
+  const colors = ['#ff4c74', '#ff9737', '#ffe148', '#53df83', '#33c4ff', '#a885ff'];
+  // Şeritler kuyrukta incelip dalgalanır. Ani sıçramalarda arayı boyama.
+  const life = Math.max(0.001, 0.7 - RIB[0].life);
+  for (const p of RIB) {
+    const age = (0.7 - p.life) / life;
+    p.cx = p === RIB[RIB.length - 1] && p.life > 0.63 ? p.source : p.x;
+    p.width = p.s * 9 * (1 - age * age);
+    p.cy = p.y + Math.sin(age * 8 - scene.t * 3) * age * p.s * 22;
   }
-  ctx.globalAlpha = 1;
+  ctx.save(); ctx.globalAlpha = 0.94;
+  for (let start = 0, end; start < RIB.length; start = end) {
+    end = start + 1;
+    while (end < RIB.length && Math.abs(RIB[end].x - RIB[end - 1].x) < 90 && Math.abs(RIB[end].y - RIB[end - 1].y) < 90) end++;
+    for (let k = 0; k < colors.length; k++) {
+      ctx.beginPath();
+      for (let i = start; i < end; i++) { const p = RIB[i]; ctx.lineTo(p.cx, p.cy + (k - 3) * p.width); }
+      for (let i = end - 1; i >= start; i--) { const p = RIB[i]; ctx.lineTo(p.cx, p.cy + (k - 1.9) * p.width); }
+      ctx.fillStyle = colors[k]; ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 function updateP(dt) {
   updateRib(dt);
@@ -661,12 +700,16 @@ function updateP(dt) {
   }
 }
 function drawP() {
-  drawRib();
   for (const p of P) {
     const a = clamp(p.life / p.max, 0, 1);
     ctx.globalAlpha = p.alpha * (p.kind === 'confetti' || p.kind === 'flystar' ? 1 : Math.min(1, a * 1.6));
     switch (p.kind) {
       case 'circle': circ(p.x, p.y, p.size, p.col); break;
+      case 'puff':
+        ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.size / 20, p.size / 20);
+        ctx.lineCap = 'round';
+        ink('M0 5 C-9 0 11 -7 0 -13 S-5 -23 -1 -26', null, '#fff8efcf', 5);
+        ctx.restore(); break;
       case 'bubble':
         ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(80,160,230,0.9)';
         circ(p.x, p.y, p.size, 'rgba(200,235,255,0.35)', true);
@@ -808,9 +851,19 @@ function randomOther(c, key) {
 
 // ============================================================ arabayı çizmek
 function glass() {
-  ctx.fillStyle = GLASS; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke();
+  ctx.fillStyle = fade(-163, -96, '#67bcf6', '#afeaff', '#ecfbff'); ctx.fill();
+  ctx.save(); ctx.clip();
+  ctx.transform(1, 0, -0.5, 1, 0, 0);
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  for (let x = -246; x < 128; x += 66) { ctx.fillRect(x, -200, 11, 140); ctx.fillRect(x + 16, -200, 4, 140); }
+  ctx.restore();
+  ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke();
 }
-function light(x, y, r, col) { ctx.lineWidth = 3; ctx.strokeStyle = OUT; circ(x, y, r, col, true); }
+function light(x, y, r, col) {
+  ctx.lineWidth = 3; ctx.strokeStyle = OUT;
+  circ(x, y, r, fade(y - r, y + r, '#fff', col, '#ffb536'), true);
+  circ(x - r * 0.28, y - r * 0.32, r * 0.32, '#fff');
+}
 
 const BODIES = [
   { // 0 araba
@@ -1320,11 +1373,17 @@ function drawWheel(type, x, y, r, a, fit) {
   ctx.lineWidth = 5; ctx.strokeStyle = OUT;
   switch (type) {
     case 0:
-      circ(0, 0, r, '#33323d', true);
-      circ(0, 0, r * 0.58, '#dfe4ea', true);
-      ctx.lineWidth = 4;
-      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(i * TAU / 4) * r * 0.55, Math.sin(i * TAU / 4) * r * 0.55); ctx.stroke(); }
-      circ(0, 0, r * 0.2, '#ff5a5a', true);
+      ctx.rotate(-a);
+      circ(0, 0, r, fade(-r, r, '#595873', '#38374e', '#211e35'), true);
+      ctx.lineWidth = 2.5;
+      circ(0, 0, r * 0.7, OUT);
+      circ(0, 0, r * 0.59, fade(-r * 0.55, r * 0.55, '#fff', '#bddaf1', '#7984ad'), true);
+      ctx.strokeStyle = '#8385a3'; ctx.beginPath(); ctx.arc(0, 0, r * 0.86, 3.65, 4.65); ctx.stroke();
+      ctx.strokeStyle = OUT; ctx.lineWidth = 3.5;
+      ctx.rotate(a);
+      for (let i = 0; i < 5; i++) { ctx.rotate(TAU / 5); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, r * 0.54); ctx.stroke(); }
+      circ(0, 0, r * 0.24, '#ff5369', true);
+      circ(-2, -2, r * 0.08, '#fff');
       break;
     case 1:
       for (let i = 0; i < 14; i++) {
@@ -1608,17 +1667,18 @@ function drawHat(i, t) {
   switch (i) {
     case 1:
       ctx.beginPath(); ctx.moveTo(-32, 0); ctx.lineTo(-36, -42); ctx.lineTo(-18, -22); ctx.lineTo(0, -50); ctx.lineTo(18, -22); ctx.lineTo(36, -42); ctx.lineTo(32, 0); ctx.closePath();
-      ctx.fillStyle = '#ffd23f'; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = fade(-50, 0, '#fffac2', '#ffdd40', '#ff951f'); ctx.fill(); ctx.stroke();
+      box(-30, -7, 60, 6, 3, '#ffe981');
       ctx.lineWidth = 3; circ(-36, -44, 5, '#ff4d6d', true); circ(0, -52, 6, '#4dabf7', true); circ(36, -44, 5, '#4cc95a', true);
       circ(0, -12, 6, '#ff4d6d', true);
       break;
     case 2:
       ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(0, -74); ctx.lineTo(26, 0); ctx.closePath();
-      ctx.fillStyle = '#4dabf7'; ctx.fill();
-      ctx.save(); ctx.clip(); ctx.fillStyle = '#ffd23f';
+      ctx.fillStyle = fade(-74, 0, '#6fe9ff', '#3673ef'); ctx.fill();
+      ctx.save(); ctx.clip(); ctx.fillStyle = '#ffdf48';
       for (let k = 0; k < 4; k++) { ctx.save(); ctx.translate(0, -12 - k * 18); ctx.rotate(-0.4); ctx.fillRect(-40, -4, 80, 8); ctx.restore(); }
       ctx.restore(); ctx.stroke();
-      circ(0, -76, 10, '#ff6fb5', true);
+      circ(0, -76, 10, '#ff6fb5', true); circ(-3, -79, 3, '#ffdbec');
       break;
     case 3:
       ctx.beginPath(); rr(-26, -46, 52, 44, 14); ctx.fillStyle = '#a0612b'; ctx.fill(); ctx.stroke();
@@ -1778,8 +1838,16 @@ function drawCar(c, x, y, s, o = {}) {
   ctx.fillStyle = col; ctx.fill();
   ctx.save(); ctx.clip();
   drawPattern(c.pattern, col, t);
+  // Boyanın alt kıvrımı, üst kenar ışığı ve garajdaki kısa cila parlaması.
+  ctx.fillStyle = fade(-170, -22, '#ffffff63', '#ffffff00', '#48194d08', '#410e4b58');
+  ctx.fillRect(-220, -220, 440, 240);
+  ctx.beginPath(); B.path(); ctx.strokeStyle = '#ffffff52'; ctx.lineWidth = 7; ctx.stroke();
+  ink('M-174 -106 Q-100 -75 48 -96 T184 -92 L184 -83 Q-52 -62 -174 -93 Z', '#ffffff3b', null);
+  if (o.shine > 0) {
+    ctx.save(); ctx.translate(240 - o.shine * 540, 0); ctx.rotate(0.42);
+    ctx.fillStyle = '#ffffff85'; ctx.fillRect(0, -320, 24, 450); ctx.fillRect(34, -320, 8, 450); ctx.restore();
+  }
   for (const m of c.mud) { circ(m.x, m.y, m.r, '#7a4a1e'); circ(m.x + m.r * 0.3, m.y - m.r * 0.3, m.r * 0.3, '#9a6a3a'); }
-  ctx.fillStyle = 'rgba(0,0,0,0.13)'; ctx.fillRect(-220, -52, 440, 60);
   ctx.restore();
   B.details(c, t, col, c.honkT);
   // garajda yapıştırılan çıkartmalar: ayrıntıların üstünde, gövdenin içinde, yüzün ve tekerleklerin altında
@@ -1825,7 +1893,7 @@ function emitTrail(c, x, y, s, dt, worldVX, acc) {
     c.trailAcc -= every;
     switch (c.trail) {
       case 0: addP({ x: a.x, y: a.y, vx: worldVX - 40, vy: rand(-30, -10), size: rand(6, 10) * s * 1.6, grow: 30 * s, life: 0.8, col: 'rgba(200,200,210,0.8)' }); break;
-      case 1: RIB.push({ x: a.x, y: a.y, vx: worldVX - 30, life: 0.7, s }); break;
+      case 1: RIB.push({ x: a.x, source: a.x, y: a.y, vx: worldVX - 30, life: 0.7, s }); break;
       case 2: addP({ kind: 'bubble', x: a.x, y: a.y, vx: worldVX * 0.6 - 30 + rand(-20, 20), vy: rand(-90, -40), size: rand(6, 14) * s * 1.5, life: 1.2 }); break;
       case 3: addP({ kind: 'heart', x: a.x, y: a.y, vx: worldVX * 0.6 - 30, vy: rand(-90, -50), size: rand(7, 11) * s * 1.5, life: 1.1, col: pick(['#ff4d79', '#ff8fb8', '#ff2f5f']) }); break;
       case 4: addP({ kind: 'star', x: a.x, y: a.y, vx: worldVX * 0.6 - 40, vy: rand(-80, -20), size: rand(7, 12) * s * 1.5, life: 1.0, col: pick(['#ffd93b', '#fff27a', '#ffb000']), vr: rand(-6, 6) }); break;
@@ -1860,6 +1928,92 @@ function honk(c, x, y, s) {
 }
 
 // ============================================================ düğmeler
+// Simgeler 100 birimlik düğmeye göre çizilir. İpuçları da aynı resimleri kullanır.
+function drawSymbol(icon, x, y, r, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(r / 50, r / 50);
+  ctx.strokeStyle = OUT; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  switch (icon) {
+    case '▶️':
+      ink('M-17 -23 Q-17 -32 -8 -27 L29 -5 Q37 0 29 6 L-8 28 Q-17 33 -17 23 Z', '#fffef3', '#165a54', 4.5);
+      break;
+    case '✅': case '✖️': case '↩️': {
+      const d = icon === '✅' ? 'M-24 0 L-8 17 L25 -21' :
+        icon === '✖️' ? 'M-19 -19 L19 19 M19 -19 L-19 19' : 'M-6 -27 L-24 -10 L-6 7 M-20 -10 H9 C34 -10 32 22 10 22 H-8';
+      ink(d, null, OUT, 18); ink(d, null, '#fff', 11); break;
+    }
+    case '🏁': ctx.rotate(0.17); drawFlag(t); break;
+    case '🎲':
+      ctx.rotate(-0.25);
+      box(-27, -22, 54, 53, 11, '#9ca7ce', OUT, 4);
+      box(-27, -30, 54, 53, 11, '#fffdf1', OUT, 4);
+      for (const a of [-13, 13]) for (const b of [-16, 10]) circ(a, b, 5, OUT);
+      circ(0, -3, 5, '#ff496c');
+      break;
+    case '📯':
+      ctx.rotate(-0.45);
+      ink('M-16 -7 Q7 -7 20 -25 V24 Q8 7 -16 7Z', fade(-21, 21, '#fffce1', '#ffde31', '#fb843e'));
+      box(14, -27, 11, 54, 5, '#ffde36', OUT, 4);
+      circ(-21, 0, 14, '#f83f66', true); circ(-25, -5, 4, '#ffb8be');
+      ink('M33 -11 L39 -15 M33 0 H42 M33 11 L39 15', null, OUT, 3.5);
+      break;
+    case '🚀':
+      ctx.rotate(0.73);
+      ink('M-10 15 Q-13 30 0 42 Q14 29 9 15Z', '#ffb42c');
+      ink('M-15 -1 Q-30 6 -26 26 L-8 16 H8 L26 26 Q30 6 15 -1', '#ff4259');
+      ink('M0 -39 Q-26 -21 -12 18 H12 Q26 -21 0 -39Z', fade(-36, 20, '#fff', '#fff', '#adcaed'));
+      ink('M-12 -24 Q-7 -35 0 -39 Q8 -33 12 -24Z', '#fa4866', OUT, 3);
+      circ(0, -6, 9, '#45c9ff', true); circ(-3, -9, 3, '#fff');
+      break;
+    case '🏠':
+      box(-25, -11, 50, 42, 4, '#fff3ce', OUT, 5);
+      ink('M-35 -7 L0 -36 L35 -7 L28 1 L0 -21 L-28 1 Z', '#ff6663', OUT, 5);
+      box(-8, 6, 16, 25, 4, '#65ccff', OUT, 4); break;
+    case '🔊': case '🔇':
+      ink('M-32 -11 H-21 L-4 -26 V26 L-21 11 H-32 Z', '#fff', '#fff', 5);
+      ink(icon === '🔊' ? 'M9 -14 Q22 0 9 14 M20 -24 Q43 0 20 24' : 'M11 -12 L33 12 M33 -12 L11 12', null, '#fff', 7);
+      break;
+    case '🎨':
+      [0, 2, 3, 4, 6].forEach((ci, i) => {
+        const a = i / 5 * TAU - Math.PI / 2 + t * 0.5;
+        ctx.lineWidth = 3; circ(Math.cos(a) * 24, Math.sin(a) * 24, 10, COLORS[ci][0], true);
+      });
+      circ(0, 0, 13, COLORS[car.color][0], true); circ(-4, -4, 4, '#ffffffb0'); break;
+    case '🎩': {
+      const k = car.hat === 11 ? 0.5 : 0.64;
+      ctx.translate(0, 21); ctx.scale(k, k); drawHat(car.hat || 1, t); break;
+    }
+    case '🚙': {
+      const mini = { ...car, hat: 0, squash: 0 };
+      drawCar(mini, 0, 19, fitCar(mini, 0.225, 54), { t }); break;
+    }
+    case '🐞':
+      ctx.rotate(0.35);
+      ink('M-5 -23 L-14 -36 M5 -23 L14 -36', null);
+      circ(0, -17, 15, OUT);
+      ell(0, 5, 23, 26, 0, '#ff4554', true);
+      ink('M0 -20 V29', null);
+      for (const a of [-10, 10]) { circ(a, 0, 5, OUT); circ(a, 15, 4, OUT); }
+      circ(-6, -25, 2.8, '#fff'); circ(6, -25, 2.8, '#fff');
+      break;
+    case '😜':
+      circ(0, 0, 30, fade(-30, 30, '#fff68b', '#ffbf23'), true);
+      if (Math.sin(t * 3) > 0.8) ink('M-18 -6 Q-12 -14 -6 -6', null);
+      else ell(-12, -7, 4, 6, 0, OUT);
+      circ(12, -8, 10, '#fff', true); circ(11, -7, 5, OUT);
+      ink('M-15 7 Q0 12 15 7 Q1 33 -15 7Z', OUT);
+      ink('M-1 13 Q13 9 14 15 C15 30 -1 28 -1 13Z', '#ff6a8e', OUT, 2.5);
+      break;
+    case '🌈':
+      for (const [i, c] of ['#ff436c', '#ff9e26', '#ffe955', '#49d990', '#4685ff', '#9165d9'].entries()) {
+        ctx.beginPath(); ctx.arc(0, 12, 34 - 5 * i, Math.PI, TAU);
+        ctx.strokeStyle = c; ctx.lineWidth = 6; ctx.stroke();
+      }
+      for (const a of [-24, 24]) { circ(a, 12, 10, '#fff'); circ(a - 8, 16, 7, '#fff'); circ(a + 8, 16, 7, '#fff'); }
+      break;
+    default: emoji(icon, 0, 0, 52);
+  }
+  ctx.restore();
+}
 class Button {
   constructor(o) { Object.assign(this, { r: 50, bg: '#4dabf7', press: 0, wiggle: 0, visible: true, grow: 1 }, o); }
   hit(p) { return this.visible && this.grow > 0.5 && Math.hypot(p.x - this.x, p.y - this.y) < this.r * 1.08; }
@@ -1875,14 +2029,18 @@ class Button {
     const sc = (1 - this.press * 0.18) * hov * pulse * el;
     ctx.save(); ctx.translate(this.x, this.y); ctx.scale(sc, sc);
     ctx.rotate(Math.sin(t * 2 + this.x) * 0.03 + (this.press ? Math.sin(this.press * 20) * 0.15 : 0));
-    circ(0, 7, this.r, 'rgba(0,0,0,0.25)');
-    ctx.lineWidth = 6; ctx.strokeStyle = '#fff';
-    circ(0, 0, this.r, this.bg, true);
-    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, this.r, 0, TAU); ctx.clip();
-    ell(-this.r * 0.25, -this.r * 0.55, this.r * 0.7, this.r * 0.35, -0.3, 'rgba(255,255,255,0.28)');
-    ctx.restore();
-    if (this.drawIcon) this.drawIcon(t, this.r);
-    else if (this.icon) emoji(this.icon, 0, 0, this.r * 1.05);
+    const r = this.r, rim = r > 42 ? 5 : 3.5;
+    circ(0, r * 0.12, r + rim, '#2924404d');
+    ctx.lineWidth = rim; ctx.strokeStyle = '#fffdf4';
+    circ(0, 0, r, this.bg, true);
+    circ(0, 0, r - rim / 2, fade(-r, r, '#ffffff69', '#ffffff00', '#2e155338'));
+    ctx.lineWidth = 0.08 * r; ctx.lineCap = 'round'; ctx.strokeStyle = '#ffffffab';
+    ctx.beginPath(); ctx.arc(0, 0, 0.82 * r, 3.84, 4.58); ctx.stroke();
+    circ(-0.73 * r, -0.37 * r, 0.045 * r, '#ffffffab');
+    ctx.lineWidth = 0.07 * r; ctx.strokeStyle = '#36175325';
+    ctx.beginPath(); ctx.arc(0, 0, 0.89 * r, 0.65, 2.49); ctx.stroke();
+    if (this.drawIcon) this.drawIcon(t, r);
+    else if (this.icon) drawSymbol(this.icon, 0, 0, r, t);
     ctx.restore();
   }
 }
@@ -1891,19 +2049,23 @@ function drawRoundIconWheel(type, r, t) {
 }
 
 // ============================================================ arka planlar
-function drawSky(top = '#62bdff', bot = '#d8f3ff') {
-  const g = ctx.createLinearGradient(0, 0, 0, 430);
-  g.addColorStop(0, top); g.addColorStop(1, bot);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 440);
+function drawSky(th = THEMES.gunduz) {
+  ctx.fillStyle = fade(0, 400, ...th.sky);
+  ctx.fillRect(0, 0, W, 440);
 }
 function drawSun(x, y, t) {
   ctx.save(); ctx.translate(x, y);
-  ctx.save(); ctx.rotate(t * 0.3);
-  ctx.fillStyle = 'rgba(255,214,60,0.55)';
-  for (let i = 0; i < 12; i++) { ctx.rotate(TAU / 12); ctx.beginPath(); ctx.moveTo(-10, -62); ctx.lineTo(0, -92); ctx.lineTo(10, -62); ctx.fill(); }
+  glow(0, 0, 152, '#fff998ce');
+  ctx.save(); ctx.rotate(t * 0.23);
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(TAU / 12);
+    box(-6, -83 - 4 * Math.sin(t * 2 + i), 12, 21, 6, '#ffdc47', '#fffab7', 3);
+  }
   ctx.restore();
-  ctx.lineWidth = 5; ctx.strokeStyle = '#f0a500';
-  circ(0, 0, 54, '#ffd93b', true);
+  ctx.lineWidth = 5; ctx.strokeStyle = '#fff8bd';
+  circ(0, 0, 55, fade(-54, 54, '#fff684', '#ffdd37', '#ffac28'), true);
+  ell(-20, -35, 13, 5, -0.5, '#fffbc4');
+  circ(-36, -22, 4, '#fffbd2');
   ctx.strokeStyle = OUT; ctx.lineWidth = 4; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.arc(-18, -6, 8, Math.PI + 0.3, TAU - 0.3); ctx.stroke();
   ctx.beginPath(); ctx.arc(18, -6, 8, Math.PI + 0.3, TAU - 0.3); ctx.stroke();
@@ -1919,56 +2081,101 @@ function drawButterfly(x, y, t, col) {
   ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(0, 9); ctx.stroke();
   ctx.restore();
 }
-function drawCloud(x, y, s) {
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  ctx.arc(x, y, 34 * s, 0, TAU); ctx.arc(x + 40 * s, y - 14 * s, 42 * s, 0, TAU);
-  ctx.arc(x + 85 * s, y, 32 * s, 0, TAU); ctx.arc(x + 42 * s, y + 14 * s, 34 * s, 0, TAU);
-  ctx.fill();
+function drawCloud(x, y, s, th = THEMES.gunduz) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ink('M-16 20 C-59 13 -41 -36 -8 -29 C5 -82 76 -76 80 -28 C119 -43 144 15 100 21 Q48 26 -16 20Z',
+    fade(-34, 24, th.cloud, th.cloud, th.mist), null);
+  ink('M-20 9 Q-5 16 22 11 T67 9', null, '#ffffff47', 4);
+  ctx.restore();
 }
-function drawClouds(off) {
-  const cl = [[100, 90, 1], [430, 160, 0.75], [760, 70, 1.15], [1060, 175, 0.85], [1420, 110, 1]];
+function drawClouds(off, th) {
+  const cl = [[100, 92, 1], [430, 180, 0.75], [760, 92, 1.15], [1060, 175, 0.85], [1420, 120, 1]];
   const span = W + 500;
-  for (const c of cl) { const x = ((c[0] - off) % span + span) % span - 250; drawCloud(x, c[1], c[2]); }
+  for (const c of cl) {
+    const x = ((c[0] - off) % span + span) % span - 250;
+    drawCloud(x, c[1], c[2], th);
+  }
 }
 function drawHills(off, baseY, amp, col, f) {
-  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, 440);
   for (let x = 0; x <= W + 16; x += 16) {
     const u = x + off;
     ctx.lineTo(x, baseY - amp * (0.6 * Math.sin(u * f) + 0.4 * Math.sin(u * f * 2.3 + 1)));
   }
-  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  ctx.lineTo(W, 440); ctx.closePath(); ctx.fill();
 }
-function drawTree(x, y, s, k, snow) {
-  ctx.lineWidth = 4; ctx.strokeStyle = OUT;
-  ctx.beginPath(); rr(x - 7 * s, y - 50 * s, 14 * s, 50 * s, 4); ctx.fillStyle = '#9a6a3a'; ctx.fill(); ctx.stroke();
-  const g = ['#3fae49', '#56c35b', '#2f9e44'][k % 3];
-  if (k % 2) { circ(x, y - 72 * s, 34 * s, g, true); circ(x - 10 * s, y - 80 * s, 8 * s, 'rgba(255,255,255,0.25)'); for (let i = 0; i < 3; i++) circ(x + (i - 1) * 16 * s, y - 64 * s + (i % 2) * 14 * s, 5 * s, '#ff4d5e'); }
-  else { ctx.beginPath(); ctx.moveTo(x - 32 * s, y - 38 * s); ctx.lineTo(x, y - 120 * s); ctx.lineTo(x + 32 * s, y - 38 * s); ctx.closePath(); ctx.fillStyle = g; ctx.fill(); ctx.stroke(); }
-  if (snow) {
-    if (k % 2) { ctx.beginPath(); ctx.arc(x, y - 72 * s, 34 * s, Math.PI * 1.1, Math.PI * 1.9); ctx.lineWidth = 10 * s; ctx.strokeStyle = '#fff'; ctx.stroke(); }
-    else { ctx.beginPath(); ctx.moveTo(x - 12 * s, y - 92 * s); ctx.lineTo(x, y - 120 * s); ctx.lineTo(x + 12 * s, y - 92 * s); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); }
+function drawValley(dist, th) {
+  const off = dist * 0.095;
+  for (let i = Math.floor(off / 264) - 1; i * 264 - off < W + 240; i++) {
+    ctx.save(); ctx.translate(i * 264 - off, 380);
+    ctx.scale(1, (0.55 + hash(i + 8) * 0.5) * (th === THEMES.kar ? 1.2 : 1));
+    ink('M-215 0 L-48 -144 Q0 -211 45 -151 L211 0Z', fade(-175, 0, th.peak, th.sky[th.sky.length - 1]), null);
+    ink('M-5 -177 Q19 -183 45 -151 L211 0 L42 0Z', '#534fb41a', null);
+    ink('M-76 -120 L-48 -144 Q0 -211 45 -151 L87 -113 L37 -130 Q29 -135 21 -125 L8 -113 Q0 -105 -11 -118 L-29 -136Z', th.cap, null);
+    ctx.restore();
   }
+  drawHills(dist * 0.15, 322, 44, fade(286, 400, th.hills[0], th.hills[1]), 0.006);
+  drawHills(dist * 0.28, 372, 31, fade(340, 420, th.hills[1], th.grass), 0.008);
 }
-function drawHouse(x, y, k, night, snow) {
-  ctx.lineWidth = 4; ctx.strokeStyle = OUT;
-  const c = ['#ffd6a5', '#caffbf', '#a0c4ff', '#ffc6ff'][k % 4];
-  ctx.beginPath(); rr(x - 50, y - 80, 100, 80, 4); ctx.fillStyle = c; ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x - 62, y - 78); ctx.lineTo(x, y - 128); ctx.lineTo(x + 62, y - 78); ctx.closePath(); ctx.fillStyle = '#ff6b6b'; ctx.fill(); ctx.stroke();
-  if (snow) { ctx.beginPath(); ctx.moveTo(x - 62, y - 78); ctx.lineTo(x, y - 128); ctx.lineTo(x + 62, y - 78); ctx.lineTo(x + 44, y - 86); ctx.lineTo(x, y - 116); ctx.lineTo(x - 44, y - 86); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); }
-  ctx.beginPath(); rr(x - 34, y - 62, 26, 24, 3); ctx.fillStyle = night ? '#ffe066' : GLASS; ctx.fill(); ctx.stroke();
-  ctx.beginPath(); rr(x + 8, y - 50, 24, 50, 3); ctx.fillStyle = '#9a6a3a'; ctx.fill(); ctx.stroke();
+function drawTree(x, y, s, k, th) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const snow = th === THEMES.kar, edge = th.edge;
+  box(-7, -56, 14, 56, 6, '#ae7656', edge);
+  if (k % 2) {
+    ink('M-18 -35 C-50 -35 -57 -74 -33 -86 C-35 -132 29 -136 34 -87 C63 -65 41 -25 12 -35 Q-3 -26 -18 -35Z',
+      fade(-117, -31, th.leaf[0], th.leaf[1]), edge, 3.5);
+    ink('M-35 -65 Q-32 -74 -21 -75 Q-23 -105 3 -106', null, '#ffffff54', 8);
+    if (snow) ink('M-38 -82 Q-32 -126 1 -122 Q34 -120 39 -80 Q22 -67 14 -87 Q-3 -69 -14 -86 Q-32 -68 -38 -82Z', '#fff', edge, 3);
+    else for (const [ax, ay] of [[-21, -59], [12, -89], [22, -55]]) {
+      circ(ax, ay, 6.5, '#ff5858'); circ(ax - 2, ay - 2, 2, '#fff9bd');
+    }
+  } else {
+    for (let i = 0; i < 3; i++) {
+      ctx.save(); ctx.translate(0, -30 - i * 27); ctx.scale(1 - i * 0.17, 1 - i * 0.13);
+      ink('M-40 -9 L-6 -62 Q0 -73 6 -62 L40 -9 Q46 2 28 1 Q0 5 -28 1 Q-46 2 -40 -9Z',
+        fade(-60, 2, th.leaf[0], th.leaf[1]), edge, 3.5);
+      if (snow) ink('M-31 -26 L-6 -62 Q0 -73 6 -62 L31 -26 Q19 -21 9 -34 Q0 -20 -10 -34 Q-25 -20 -31 -26Z', '#fff', null);
+      else ink('M-27 -12 L-12 -35', null, '#ffffff46', 5);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+function drawHouse(x, y, k, th) {
+  ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round';
+  const night = th === THEMES.gece, edge = th.edge;
+  const wall = night ? '#6772a4' : ['#ffe2ac', '#ffede1', '#b2ecf6', '#fff8cd'][k & 3];
+  const roof = night ? '#594989' : ['#ff875a', '#a881e2', '#ff747a'][Math.abs(k) % 3];
+  box(-48, -85, 96, 88, 6, wall, edge);
+  box(23, -118, 14, 39, 3, wall, edge);
+  box(19, -121, 22, 9, 3, roof, edge);
+  ink('M-58 -80 L-6 -126 Q0 -131 6 -126 L58 -80 Q65 -72 55 -72 H-55 Q-65 -72 -58 -80Z', roof, edge, 3.5);
+  ink('M-50 -84 L0 -126 L50 -84', null, th === THEMES.kar ? '#fff' : '#ffffff66', th === THEMES.kar ? 11 : 4);
+  ctx.lineWidth = 3; ctx.strokeStyle = edge;
+  circ(0, -96, 10, night ? '#ffe678' : '#fff3cb', true);
+  box(-47, -70, 94, 7, 0, '#54245822');
+  box(-37, -55, 30, 28, 5, night ? '#ffe377' : '#89ddfc', edge);
+  if (night) glow(-21, -42, 48, '#ffcf5599');
+  ink('M-22 -54 V-28 M-36 -41 H-8', null, '#fff6db', 3);
+  box(-40, -26, 36, 5, 2, '#fffbde', edge, 2);
+  box(9, -52, 26, 53, 12, roof, edge);
+  circ(28, -29, 3, '#ffefac');
+  ctx.restore();
 }
 const ROAD_TOP = 425, ROAD_BOT = 700;
 const THEMES = {
-  gunduz: { sky: ['#62bdff', '#d8f3ff'], hills: ['#9fe0a0', '#74cc72'], grass: '#66c466', grass2: '#5fb85f', say: 'Hadi gidelim!' },
-  aksam: { sky: ['#ff7eb3', '#ffd29a'], hills: ['#d7a1d9', '#8fcf7e'], grass: '#76c46a', grass2: '#6ab65e', say: 'Gün batımı yarışı!' },
-  gece: { sky: ['#101848', '#3a3f8f'], hills: ['#2f4f7a', '#2c6b52'], grass: '#2f7d4c', grass2: '#2a6e44', say: 'Gece yarışı!' },
-  kar: { sky: ['#8fcaff', '#eef8ff'], hills: ['#ffffff', '#e3eefa'], grass: '#f4f9ff', grass2: '#e8f1fb', say: 'Karlı yol!' },
+  gunduz: { sky: ['#38baff', '#fffed4'], cloud: '#fffefa', mist: '#c4edff', peak: '#7ecae7', cap: '#e5faff',
+    hills: ['#76d8bb', '#a0e468'], leaf: ['#c5ec59', '#2ab574'], edge: '#347677', grass: '#8ada58', grass2: '#41ba74', road: ['#525676', '#777e99', '#565977'], say: 'Hadi gidelim!' },
+  aksam: { sky: ['#a575e4', '#ff98a0', '#ffe184'], cloud: '#ffe9bb', mist: '#ffac9a', peak: '#c78cba', cap: '#ffd7be',
+    hills: ['#b988b9', '#ec9c68'], leaf: ['#ffd157', '#ef7356'], edge: '#8c4f6c', grass: '#ecaf67', grass2: '#c57364', road: ['#594460', '#91758a', '#624d6a'], say: 'Gün batımı yarışı!' },
+  gece: { sky: ['#19174e', '#41419c', '#9d77c5'], cloud: '#575aa7', mist: '#454490', peak: '#514d93', cap: '#8879bb',
+    hills: ['#334886', '#286783'], leaf: ['#4ba9ac', '#2b5b81'], edge: '#273663', grass: '#368387', grass2: '#245372', road: ['#242848', '#495279', '#303557'], say: 'Gece yarışı!' },
+  kar: { sky: ['#739cf2', '#fdffff'], cloud: '#fff', mist: '#daecff', peak: '#86b4e1', cap: '#fff',
+    hills: ['#c2e9ff', '#fafcff'], leaf: ['#8cdddf', '#5185bc'], edge: '#43699b', grass: '#f5ffff', grass2: '#b3d9fa', road: ['#526684', '#829dbb', '#60799a'], say: 'Karlı yol!' },
 };
 function drawMoon(x, y, t) {
   ctx.save(); ctx.translate(x, y);
-  ctx.fillStyle = 'rgba(255,250,200,0.15)'; circ(0, 0, 80, 'rgba(255,250,200,0.15)');
+  circ(0, 0, 80, 'rgba(255,250,200,0.15)');
   ctx.lineWidth = 4; ctx.strokeStyle = '#d9cf8f'; circ(0, 0, 50, '#fff6c8', true);
   circ(18, -18, 8, '#efe3a8'); circ(-20, 20, 6, '#efe3a8');
   ctx.strokeStyle = OUT; ctx.lineWidth = 4; ctx.lineCap = 'round';
@@ -1977,22 +2184,31 @@ function drawMoon(x, y, t) {
   ctx.restore();
 }
 // ---- yol kenarında ara sıra çıkan simge yerler (manzara tekrar etmesin)
-function drawWindmill(x, y, t, snow, pk = 0) {
-  ctx.lineWidth = 4; ctx.strokeStyle = OUT;
-  ctx.beginPath(); ctx.moveTo(x - 34, y); ctx.lineTo(x - 22, y - 120); ctx.lineTo(x + 22, y - 120); ctx.lineTo(x + 34, y); ctx.closePath(); ctx.fillStyle = '#fff3e0'; ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x - 30, y - 118); ctx.lineTo(x, y - 150); ctx.lineTo(x + 30, y - 118); ctx.closePath(); ctx.fillStyle = snow ? '#fff' : '#e8590c'; ctx.fill(); ctx.stroke();
-  ctx.beginPath(); rr(x - 10, y - 34, 20, 34, 8); ctx.fillStyle = '#9a6a3a'; ctx.fill(); ctx.stroke();
+function drawWindmill(x, y, t, th, pk = 0) {
+  const night = th === THEMES.gece, snow = th === THEMES.kar;
+  ctx.lineWidth = 3; ctx.strokeStyle = th.edge;
+  ctx.beginPath(); ctx.moveTo(x - 34, y); ctx.lineTo(x - 22, y - 120); ctx.lineTo(x + 22, y - 120); ctx.lineTo(x + 34, y); ctx.closePath();
+  ctx.fillStyle = night ? '#8084b8' : fade(y - 120, y, '#fff3e0', '#ffd39a'); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 30, y - 118); ctx.lineTo(x, y - 150); ctx.lineTo(x + 30, y - 118); ctx.closePath();
+  ctx.fillStyle = snow ? '#fff' : night ? '#ac668e' : '#f77853'; ctx.fill(); ctx.stroke();
+  box(x - 10, y - 34, 20, 34, 8, '#9a6a3a', th.edge);
+  circ(x, y - 61, 9, night ? '#ffe974' : GLASS, true);
   ctx.save(); ctx.translate(x, y - 118); ctx.rotate(t * 1.5 + (1 - pk * pk) * (pk > 0 ? TAU * 2 : 0));
-  for (let i = 0; i < 4; i++) { ctx.rotate(TAU / 4); ctx.beginPath(); rr(-8, -84, 16, 70, 4); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke(); }
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(TAU / 4);
+    box(-8, -84, 16, 79, 5, night ? '#bcbde4' : th.cloud, th.edge);
+    box(-7, -74, 14, 8, 0, night ? '#887bd3' : '#ff9877');
+  }
   circ(0, 0, 8, '#ffd23f', true); ctx.restore();
   // ahır
-  ctx.beginPath(); rr(x + 44, y - 60, 76, 60, 3); ctx.fillStyle = '#e03131'; ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x + 38, y - 58); ctx.lineTo(x + 82, y - 92); ctx.lineTo(x + 126, y - 58); ctx.closePath(); ctx.fillStyle = snow ? '#fff' : '#a61e4d'; ctx.fill(); ctx.stroke();
-  ctx.beginPath(); rr(x + 66, y - 36, 32, 36, 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+  box(x + 44, y - 60, 76, 60, 3, night ? '#995887' : '#ff736a', th.edge);
+  ctx.beginPath(); ctx.moveTo(x + 38, y - 58); ctx.lineTo(x + 82, y - 92); ctx.lineTo(x + 126, y - 58); ctx.closePath(); ctx.fillStyle = snow ? '#fff' : night ? '#654983' : '#c8485a'; ctx.fill(); ctx.stroke();
+  box(x + 66, y - 36, 32, 36, 2, night ? '#baabd7' : '#fff', th.edge);
   ctx.beginPath(); ctx.moveTo(x + 66, y - 36); ctx.lineTo(x + 98, y); ctx.moveTo(x + 98, y - 36); ctx.lineTo(x + 66, y); ctx.stroke();
 }
-function drawPond(x, y, t, snow, pk = 0) {
-  ctx.lineWidth = 4; ctx.strokeStyle = OUT;
+function drawPond(x, y, t, th, pk = 0) {
+  const snow = th === THEMES.kar;
+  ctx.lineWidth = 3; ctx.strokeStyle = th.edge;
   ell(x, y - 14, 90, 18, 0, snow ? '#d0ebff' : '#4dabf7', true);
   ell(x - 30, y - 18, 30, 5, 0, 'rgba(255,255,255,0.5)');
   if (!snow) for (let i = 0; i < 2; i++) { // yüzen ördekler
@@ -2003,38 +2219,45 @@ function drawPond(x, y, t, snow, pk = 0) {
   for (let i = 0; i < 4; i++) { const rx = x + 70 + i * 6; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(rx, y - 8); ctx.lineTo(rx + (i - 1.5) * 3, y - 50 - (i % 2) * 10); ctx.strokeStyle = '#2f9e44'; ctx.stroke(); }
   ctx.lineWidth = 3; ctx.strokeStyle = OUT; ell(x + 74, y - 54, 4, 10, 0, '#8b5a2b', true);
 }
-function drawIceStand(x, y, t, snow, pk = 0) {
-  ctx.lineWidth = 4; ctx.strokeStyle = OUT;
-  ctx.beginPath(); rr(x - 46, y - 56, 92, 56, 8); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+function drawIceStand(x, y, t, th, pk = 0) {
+  ctx.lineWidth = 3; ctx.strokeStyle = th.edge;
+  box(x - 46, y - 56, 92, 56, 8, th === THEMES.gece ? '#9894c8' : '#fff', th.edge);
   for (let i = 0; i < 3; i++) { ctx.fillStyle = ['#ff9ccf', '#9ff0c8', '#ffe066'][i]; ctx.fillRect(x - 40 + i * 28, y - 50, 22, 12); }
   ctx.beginPath(); ctx.moveTo(x, y - 56); ctx.lineTo(x, y - 110); ctx.stroke();
   for (let i = 0; i < 6; i++) { // şemsiye
     ctx.beginPath(); ctx.moveTo(x, y - 140); ctx.arc(x, y - 110, 60, Math.PI + i * Math.PI / 6, Math.PI + (i + 1) * Math.PI / 6); ctx.closePath();
-    ctx.fillStyle = i % 2 ? '#fff' : '#ff6b6b'; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = i % 2 ? th.cloud : '#ff6b6b'; ctx.fill(); ctx.stroke();
   }
   const b = Math.abs(Math.sin(t * 3)) * 4 + pk * Math.abs(Math.sin(t * 10)) * 30; // kocaman külah
   ctx.beginPath(); ctx.moveTo(x + 58, y - 30 - b); ctx.lineTo(x + 70, y - b); ctx.lineTo(x + 82, y - 30 - b); ctx.closePath(); ctx.fillStyle = '#e0a15a'; ctx.fill(); ctx.stroke();
   circ(x + 70, y - 40 - b, 14, '#ff9ccf', true);
 }
-function drawSwing(x, y, t, snow, pk = 0) {
-  ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.lineCap = 'round';
+function drawSwing(x, y, t, th, pk = 0) {
+  ctx.lineWidth = 4; ctx.strokeStyle = th.edge; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(x - 50, y); ctx.lineTo(x - 36, y - 100); ctx.lineTo(x + 36, y - 100); ctx.lineTo(x + 50, y); ctx.stroke();
   ctx.lineWidth = 7; ctx.strokeStyle = '#4dabf7'; ctx.beginPath(); ctx.moveTo(x - 36, y - 100); ctx.lineTo(x + 36, y - 100); ctx.stroke();
   const a = Math.sin(t * 2.4) * (0.5 + pk * 0.7);
   ctx.save(); ctx.translate(x, y - 100); ctx.rotate(a);
-  ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(-12, 70); ctx.moveTo(12, 0); ctx.lineTo(12, 70); ctx.stroke();
+  ctx.lineWidth = 3; ctx.strokeStyle = th.edge; ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(-12, 70); ctx.moveTo(12, 0); ctx.lineTo(12, 70); ctx.stroke();
   ctx.beginPath(); rr(-18, 68, 36, 8, 3); ctx.fillStyle = '#ffd23f'; ctx.fill(); ctx.stroke(); ctx.restore();
   // kaydırak
-  ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.moveTo(x + 80, y); ctx.lineTo(x + 80, y - 80); ctx.stroke();
+  ctx.lineWidth = 4; ctx.strokeStyle = th.edge; ctx.beginPath(); ctx.moveTo(x + 80, y); ctx.lineTo(x + 80, y - 80); ctx.stroke();
   ctx.lineWidth = 10; ctx.strokeStyle = '#ff6fb5'; ctx.beginPath(); ctx.moveTo(x + 80, y - 80); ctx.quadraticCurveTo(x + 120, y - 60, x + 150, y - 4); ctx.stroke();
 }
 // partiyi veren arkadaşın evi: balonlar, bayrak ve pencerede o (yarışın sonunda görünür, partide arkada durur)
 function drawHostHouse(x, y, t, host) {
   const F = FRIENDS[host];
   ctx.lineWidth = 5; ctx.strokeStyle = OUT;
-  ctx.beginPath(); rr(x - 80, y - 120, 160, 120, 6); ctx.fillStyle = '#fff3e0'; ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x - 96, y - 116); ctx.lineTo(x, y - 190); ctx.lineTo(x + 96, y - 116); ctx.closePath(); ctx.fillStyle = F.party; ctx.fill(); ctx.stroke();
-  ctx.beginPath(); rr(x + 18, y - 70, 40, 70, 4); ctx.fillStyle = '#9a6a3a'; ctx.fill(); ctx.stroke();
+  box(x - 80, y - 120, 160, 120, 6, fade(y - 120, y, '#ffc98e', '#fff9e4', '#fff0be'), OUT, 5);
+  ctx.save(); ctx.translate(x, y);
+  ink('M-96 -116 L-8 -185 Q0 -192 8 -185 L96 -116 Q102 -109 91 -109 H-91 Q-102 -109 -96 -116Z',
+    fade(-190, -108, shade(F.party, 0.47), F.party), OUT, 5);
+  ink('M-87 -121 L0 -188 L87 -121', null, '#fff3cb', 7);
+  heartPath(0, -141, 15); ctx.fillStyle = '#fff6db'; ctx.fill();
+  box(18, -70, 40, 70, 15, '#ba6a4e', OUT, 4);
+  circ(29, -36, 4, '#ffd23f');
+  box(-69, -40, 70, 8, 4, F.party, OUT);
+  ctx.restore();
   drawFriendHead(host, x - 34, y - 70, 30, t, 'wave', GLASS);
   for (let i = 0; i < 3; i++) { // çatıdaki balonlar
     const bx = x - 50 + i * 50 + Math.sin(t * 2 + i) * 6, by = y - 250 - (i % 2) * 24 + Math.sin(t * 3 + i) * 5;
@@ -2053,61 +2276,74 @@ function pokeLandmark(p, t) {
   }
   return false;
 }
-function drawWorld(dist, t, theme, extra) {
+function drawWorld(dist, t, theme, { extra, garden, cover } = {}) {
   LM.seen = [];
   const th = THEMES[theme] || THEMES.gunduz, night = theme === 'gece', snow = theme === 'kar';
-  drawSky(th.sky[0], th.sky[1]);
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  drawSky(th);
   if (night) {
-    for (let i = 0; i < 60; i++) { const tw = 0.5 + Math.sin(t * 3 + i) * 0.5; ctx.globalAlpha = 0.4 + tw * 0.6; circ(hash(i) * W, hash(i + 50) * 360, 1.5 + hash(i + 9) * 2, '#fff'); }
-    ctx.globalAlpha = 1; drawMoon(1110, 105, t);
-  } else if (theme === 'aksam') drawSun(1060, 300, t);
-  else drawSun(1110, 105, t);
-  if (night) ctx.globalAlpha = 0.25;
-  drawClouds(dist * 0.06 + t * 12);
-  ctx.globalAlpha = 1;
+    for (let i = 0; i < 64; i++) {
+      const x = hash(i) * W, y = hash(i + 50) * 295, tw = 0.6 + Math.sin(t * 2 + i) * 0.4;
+      ctx.globalAlpha = 0.42 + tw * 0.58;
+      if (i % 5) circ(x, y, 1 + hash(i + 9) * 1.8, '#fff');
+      else glint(x, y, 3 + tw * 4, '#fff6bb');
+    }
+    ctx.globalAlpha = 1;
+  }
+  drawClouds(dist * 0.06 + t * 12, th);
+  const sx = garden ? 389 : cover ? 1195 : 1102;
+  const sy = garden ? 216 : cover ? 243 : theme === 'aksam' ? 214 : 165;
+  drawValley(dist, th);
+  if (night) { glow(sx, sy, 170, '#ffefac87'); drawMoon(sx, sy, t); }
+  else {
+    ctx.save(); ctx.translate(sx, sy);
+    if (cover) ctx.scale(0.74, 0.74);
+    drawSun(0, 0, t); ctx.restore();
+  }
   // gökyüzünde kanat çırpan kuşlar (gece: ateş böcekleri)
   if (!night) for (let i = 0; i < 3; i++) {
     const per = 14 + i * 5, ph = ((t + i * 6.3) % per) / per;
     const x = W + 60 - ph * (W + 160), y = 150 + i * 48 + Math.sin(t * 1.4 + i) * 14, f = Math.sin(t * 11 + i * 2);
-    ctx.lineWidth = 3.5; ctx.strokeStyle = OUT; ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.globalAlpha = clamp((Math.abs(x - sx) - 65) / 55, 0, 1);
+    ctx.lineWidth = 3; ctx.strokeStyle = '#534b74a6'; ctx.beginPath();
     ctx.moveTo(x - 15, y - 8 * f); ctx.quadraticCurveTo(x - 7, y - 5, x, y); ctx.quadraticCurveTo(x + 7, y - 5, x + 15, y - 8 * f); ctx.stroke();
+    ctx.globalAlpha = 1;
   }
   else for (let i = 0; i < 14; i++) {
     const x = ((hash(i + 40) * W + Math.sin(t * 0.5 + i) * 60 - dist * 0.2) % W + W) % W, y = 300 + hash(i + 41) * 110 + Math.sin(t * 0.9 + i * 2) * 14;
     const a = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2.2 + i * 1.7));
     circ(x, y, 9, `rgba(255,240,120,${0.25 * a})`); circ(x, y, 3.2, `rgba(255,250,170,${a})`);
   }
-  drawHills(dist * 0.12, 345, 34, th.hills[0], 0.0042);
-  drawHills(dist * 0.3, 395, 26, th.hills[1], 0.0065);
   // ağaçlar ve evler
   const off = dist * 0.55, sp = 170;
   const lm = k => k > 2 && hash(k * 13.7 + 3) < 0.09; // ara sıra bir simge yer (yanındaki boş kalır)
   for (let k = Math.floor(off / sp) - 2; k * sp - off < W + 100; k++) {
     const x = k * sp - off, h = hash(k);
-    if (lm(k)) { const pk = LM.poke[k] !== undefined ? clamp(1 - (t - LM.poke[k]) / 1.6, 0, 1) : 0; [drawWindmill, drawPond, drawIceStand, drawSwing][k % 4](x, 420, t, snow, pk); LM.seen.push({ k, x, kind: k % 4 }); continue; }
+    if (garden && x > 680 && x < 1140) continue;
+    if (lm(k)) {
+      const pk = LM.poke[k] !== undefined ? clamp(1 - (t - LM.poke[k]) / 1.6, 0, 1) : 0;
+      [drawWindmill, drawPond, drawIceStand, drawSwing][k % 4](x, 420, t, th, pk);
+      LM.seen.push({ k, x, kind: k % 4 });
+      continue;
+    }
     if (lm(k - 1)) continue;
-    if (h < 0.18) drawHouse(x, 418, k, night, snow);
-    else if (h < 0.75) drawTree(x + h * 40, 420, 0.8 + h * 0.4, k, snow);
+    if (h < 0.18) drawHouse(x, 411, k, th);
+    else if (h < 0.75) drawTree(x + h * 40, 412, 0.84 + h * 0.43, k, th);
   }
+  // Ön plandaki araba ve yolcular, hareketli kır manzarasından ayrı dursun.
+  if (!garden) glow(cover ? 640 : CARX, 340, cover ? 345 : 232, night ? '#858ed2a8' : '#fff9dc96');
   if (extra) extra();
-  ctx.fillStyle = th.grass; ctx.fillRect(0, 405, W, 25);
-  // çiçekler
-  for (let k = Math.floor(dist / 60) - 1; k * 60 - dist < W + 40; k++) {
-    const x = k * 60 - dist + hash(k * 7) * 40;
-    if (hash(k * 3) < 0.5) { circ(x, 414 + hash(k) * 8, 5, ['#ff6fb5', '#ffd23f', '#fff', '#ff4747'][k & 3]); circ(x, 414 + hash(k) * 8, 2, '#ffb000'); }
+  ctx.fillStyle = fade(401, 426, th.grass, th.grass2); ctx.fillRect(0, 405, W, 26);
+  for (let k = Math.floor(dist / 55) - 1; k * 55 - dist < W + 40; k++) {
+    const x = k * 55 - dist + hash(k * 7) * 33;
+    ell(x, 405, 20, 3 + hash(k) * 4, 0, th.grass);
+    if (!snow && hash(k * 3) < 0.5) {
+      ell(x, 411, 7, 3, 0.5, th.grass2); ell(x + 11, 410, 7, 3, -0.5, th.grass2);
+      circ(x + 4, 407, 5, ['#ff89bd', '#ffed75', '#fff', '#ff737a'][k & 3]); circ(x + 4, 407, 2, '#ffac28');
+    }
   }
-  // yol
-  ctx.fillStyle = '#5f6370'; ctx.fillRect(0, ROAD_TOP, W, ROAD_BOT - ROAD_TOP);
-  ctx.fillStyle = '#6a6e7c'; ctx.fillRect(0, ROAD_TOP + 8, W, 30);
-  const cOff = dist % 80;
-  for (let x = -cOff; x < W; x += 80) {
-    ctx.fillStyle = '#ff5a5a'; ctx.fillRect(x, ROAD_TOP - 6, 40, 12); ctx.fillStyle = '#fff'; ctx.fillRect(x + 40, ROAD_TOP - 6, 40, 12);
-    ctx.fillStyle = '#ff5a5a'; ctx.fillRect(x, ROAD_BOT - 4, 40, 12); ctx.fillStyle = '#fff'; ctx.fillRect(x + 40, ROAD_BOT - 4, 40, 12);
-  }
-  const dOff = dist % 100;
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  for (let x = -dOff; x < W; x += 100) { ctx.fillRect(x, 512, 54, 7); ctx.fillRect(x, 606, 54, 7); }
-  ctx.fillStyle = th.grass2; ctx.fillRect(0, ROAD_BOT + 8, W, H - ROAD_BOT);
+  if (!garden) drawRoad(dist, th);
+  ctx.restore();
   if (snow) {
     for (let i = 0; i < 70; i++) {
       const sp2 = 30 + hash(i) * 50;
@@ -2115,6 +2351,32 @@ function drawWorld(dist, t, theme, extra) {
       const y = ((hash(i + 7) * H + t * sp2) % H);
       circ(x + Math.sin(t * 2 + i) * 8, y, 2 + hash(i + 11) * 3, 'rgba(255,255,255,0.9)');
     }
+  }
+}
+
+function drawRoad(dist, th) {
+  ctx.fillStyle = fade(ROAD_TOP, ROAD_BOT, ...th.road);
+  ctx.fillRect(0, ROAD_TOP, W, ROAD_BOT - ROAD_TOP);
+  ctx.fillStyle = th.grass2; ctx.fillRect(0, ROAD_BOT, W, H - ROAD_BOT);
+  for (const y of [ROAD_TOP - 7, ROAD_BOT - 5]) {
+    ctx.fillStyle = '#28244766'; ctx.fillRect(0, y + 6, W, 14);
+    ctx.fillStyle = '#fff6db'; ctx.fillRect(0, y, W, 14);
+    for (let x = -(dist % 88); x < W; x += 88) {
+      ctx.fillStyle = '#ff5762'; ctx.fillRect(x, y, 44, 14);
+    }
+    ctx.fillStyle = '#41133c40'; ctx.fillRect(0, y + 9, W, 5);
+    ctx.fillStyle = '#ffffff52'; ctx.fillRect(0, y, W, 3);
+  }
+  for (const y of [515, 609]) {
+    ctx.beginPath();
+    for (let x = -(dist % 106); x < W; x += 106) { ctx.moveTo(x, y); ctx.lineTo(x + 50, y); }
+    ctx.lineWidth = 7; ctx.strokeStyle = '#fffaf1cf'; ctx.stroke();
+  }
+  // Uzakta kalan hafif lastik izleri.
+  ctx.fillStyle = '#2c27520e';
+  for (const y of [461, 554, 647]) ctx.fillRect(0, y, W, 18);
+  for (let k = Math.floor(dist / 48) - 1; k * 48 - dist < W; k++) {
+    box(k * 48 - dist, 444 + hash(k) * 236, 12 + hash(k + 3) * 26, 4, 2, '#ffffff13');
   }
 }
 
@@ -2189,19 +2451,26 @@ function drawAnimal(kind, t, state, st, lw = 4) {
   }
 }
 
-function drawStar3d(x, y, r, t) {
-  const sx = Math.cos(t * 3);
-  const hg = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * 1.7);
-  hg.addColorStop(0, 'rgba(255,250,200,0.75)'); hg.addColorStop(1, 'rgba(255,250,200,0)');
-  ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(x, y, r * 1.7, 0, TAU); ctx.fill();
-  ctx.save(); ctx.translate(x, y); ctx.scale(Math.abs(sx) * 0.75 + 0.25, 1);
-  starPath(0, 0, r, r * 0.48); ctx.fillStyle = sx > 0 ? '#ffd93b' : '#ffc400'; ctx.fill();
-  ctx.lineWidth = 4; ctx.strokeStyle = '#c58a00'; ctx.stroke();
+function drawStar3d(x, y, r, t, spin = true) {
+  const sx = spin ? Math.cos(t * 3) : 1;
+  if (spin) glow(x, y, r * 1.65, '#fff493db');
+  ctx.save(); ctx.translate(x, y); ctx.scale(Math.abs(sx) * 0.65 + 0.35, 1);
+  ctx.lineJoin = 'round';
+  starPath(0, 3, r, r * 0.55); ctx.fillStyle = '#e98912'; ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = spin ? '#a85617' : OUT; ctx.stroke();
+  starPath(0, 0, r, r * 0.55); ctx.fillStyle = fade(-r, r, '#fff7b2', '#ffe448', '#ffae13'); ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#fff6a2'; ctx.stroke();
   circ(-r * 0.2, -r * 0.1, r * 0.1, OUT); circ(r * 0.2, -r * 0.1, r * 0.1, OUT);
   ctx.lineWidth = 2.5; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.arc(0, r * 0.08, r * 0.18, 0.3, Math.PI - 0.3); ctx.stroke();
   ctx.restore();
 }
 
+function drawStarCount(n, pulse, t) {
+  const sp = 1 + pulse * 0.28;
+  box(26, 22, n >= 100 ? 175 : 148, 57, 28, '#302747bf', '#fffcef', 4);
+  drawStar3d(58, 49, 32 * sp, t, false);
+  text(String(n), 99, 55, 46, '#fff', { align: 'left', stroke: OUT, lw: 7 });
+}
 function drawGift(t, col) {
   const b = -Math.abs(Math.sin(t * 4)) * 14;
   ctx.save(); ctx.translate(0, b);
@@ -2286,7 +2555,8 @@ function drawArm(x, y, ang, len, col, lw) {
 }
 function drawBalloon(x, y, col, lw = 4) {
   ctx.lineWidth = lw; ctx.strokeStyle = OUT;
-  ell(x, y, 26, 32, 0, col, true);
+  ell(x, y, 26, 32, 0, fade(y - 32, y + 32, shade(col, 0.4), col, shade(col, -0.19)), true);
+  circ(x - 15, y + 3, 3, '#ffffffae');
   ell(x - 8, y - 11, 7, 11, -0.4, 'rgba(255,255,255,0.6)');
   ctx.beginPath(); ctx.moveTo(x - 5, y + 36); ctx.lineTo(x, y + 30); ctx.lineTo(x + 5, y + 36); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.stroke();
 }
@@ -2405,11 +2675,25 @@ function towerLayout(c, x, y, s, list, o = {}) {
   out.top = { x: base.x + lean, y: base.y - (n ? list[n - 1].ly - FRIENDS[list[n - 1].kind].stand * RS : 0) * s };
   return out;
 }
+// İlk binişte aynı renkteki parıltılar arkadaşla yuvasını eşleştirir.
+function welcomeGlints(x, y, radius, col, pop) {
+  const size = 10 * Math.sin(pop * Math.PI);
+  const d = radius * (1.55 - 0.45 * pop);
+  for (let i = 0; i < 6; i++) {
+    const a = TAU * i / 6 + pop * 0.4;
+    const gx = x + d * Math.cos(a), gy = y + d * Math.sin(a);
+    glint(gx, gy, size * 1.55); glint(gx, gy, size, col);
+  }
+}
 /* Arabanın üstündeki hayvan kulesi. Arabanın şapkasını en üstteki takar. */
 function drawTower(c, x, y, s, list, o = {}) {
   if (!list.length) return;
   const t = o.t || 0, B = BODIES[c.body], lay = towerLayout(c, x, y, s, list, o);
   const sc = s * RS, lw = clamp(2.6 / sc, 4, 8);
+  if (o.welcome) {
+    const p = lay.find(q => q.r.kind === o.welcome.kind);
+    if (p) welcomeGlints(p.x, p.y - 60 * sc, 110 * sc, FRIENDS[p.r.kind].party, o.welcome.pop);
+  }
   lay.forEach((p, i) => {
     const r = p.r, top = i === lay.length - 1;
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(-sc, sc);
@@ -2430,6 +2714,62 @@ function go(s) { if (scene && scene.exit) scene.exit(); scene = s; P = []; RIB =
 const car = newCar();
 
 // ---------------- Başlık
+function drawFlag(t) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ink('M-25 34 V-32', null, OUT, 8);
+  ink('M-25 31 V-32', null, '#d6e5f1', 3);
+  circ(-25, -34, 4.5, '#ffc545');
+  // Birbirine bitişik karelerin kenarları aynı dalgayı izler.
+  const y = x => Math.sin(x / 10 - t * 3) * 4 - 28;
+  for (let i = 0; i < 5; i++) {
+    const x = i * 11 - 23;
+    for (let j = 0; j < 3; j++) {
+      const a = y(x) + j * 12, b = y(x + 11) + j * 12;
+      ctx.beginPath(); ctx.moveTo(x, a); ctx.lineTo(x + 11, b); ctx.lineTo(x + 11, b + 12); ctx.lineTo(x, a + 12); ctx.closePath();
+      ctx.fillStyle = (i + j) % 2 ? OUT : '#fff'; ctx.fill();
+      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.9; ctx.stroke();
+    }
+  }
+  ctx.beginPath();
+  for (let i = -23; i <= 32; i += 11) ctx.lineTo(i, y(i));
+  for (let i = 32; i >= -23; i -= 11) ctx.lineTo(i, y(i) + 36);
+  ctx.closePath(); ctx.strokeStyle = OUT; ctx.lineWidth = 3.8; ctx.stroke();
+  ctx.restore();
+}
+function drawLogo(t) {
+  const title = 'ÇILGIN ARABALAR', colors = ['#ff4f67', '#ff9236', '#ffd634', '#52d56d', '#4294ff', '#a775ff', '#ff6fb5'];
+  const size = 108;
+  ctx.font = `800 ${size}px ${FONT}`;
+  const widths = Array.from(title, ch => ctx.measureText(ch).width + 1);
+  const half = widths.reduce((a, b) => a + b) / 2;
+  for (const dir of [-1, 1]) {
+    ctx.save(); ctx.translate(640 + (half + 45) * dir, 135); ctx.scale(1.48 * dir, 1.48);
+    ctx.rotate(0.35 + Math.sin(t * 3) * 0.04); drawFlag(t); ctx.restore();
+  }
+  // Konturları önce hep birlikte çiz: beyaz kenar komşu harfi kesmesin.
+  for (let layer = 0; layer < 4; layer++) {
+    let x = -half;
+    for (let i = 0; i < title.length; i++) {
+      const w = widths[i], u = (x + w / 2) / half, c = colors[i % 7];
+      ctx.save(); ctx.translate(640 + x + w / 2, 87 + u * u * 38 + Math.sin(t * 3 + i * 0.65) * 5);
+      ctx.rotate(u * 0.16 + Math.sin(t * 2.5 + i) * 0.045);
+      if (layer === 3) text(title[i], 0, 0, size, fade(-44, 29, shade(c, 0.42), c, c), { stroke: OUT, lw: 6 });
+      else {
+        const col = ['#33568770', '#fffdf1', OUT][layer];
+        text(title[i], 0, [14, 4, 7][layer], size, col, { stroke: col, lw: [24, 23, 8][layer] });
+      }
+      ctx.restore(); x += w;
+    }
+  }
+  for (const [x, y] of [[266, 187], [392, 34], [880, 165], [987, 44], [326, 202]]) {
+    glint(x, y, 10 + Math.sin(t * 4 + x) * 5);
+  }
+}
+function fitCar(c, scale, height) {
+  // Dondurma külahı, büyük lastikler ve şapka da başlığın altında kalsın.
+  const hat = c.hat === 11 ? 122 : c.hat ? 92 : 20;
+  return Math.min(scale, height / (hat - BODIES[c.body].hat.y + (WHEEL_R[c.wheels] - 30) * 1.6));
+}
 const Title = {
   enter() { this.t = 0; this.changeT = 1; this.car = newCar(); this.car.color = 4; this.car.hat = 1; this.car.face = 2; this.car.trail = 1;
     this.play = new Button({ x: 640, y: 640, r: 62, bg: '#40c057', icon: '▶️', pulse: true });
@@ -2443,28 +2783,16 @@ const Title = {
       randomOther(c, pick(['color', 'body', 'wheels', 'face', 'hat', 'trail', 'pattern']));
       c.squash = 0.5; poof(640, 400, 1.2);
     }
-    emitTrail(c, 640, 540, 1.05, dt, -300);
+    emitTrail(c, 640, 540, fitCar(c, 1.58, 366), dt, -510);
   },
   draw() {
     const t = this.t;
-    drawWorld(t * 300, t, 'gunduz');
-    ell(640, 545, 170, 18, 0, 'rgba(0,0,0,0.2)');
-    drawP();
-    drawCar(this.car, 640, 540, 1.05, { t, bob: Math.sin(t * 10) * 3 });
-    const title = 'ÇILGIN ARABALAR';
-    ctx.font = `800 96px ${FONT}`;
-    let tw = ctx.measureText(title).width, x = 640 - tw / 2;
-    const cols = ['#ff4747', '#ff9f1c', '#ffd23f', '#4cc95a', '#3d8bff', '#9b5de5', '#ff6fb5'];
-    for (let i = 0; i < title.length; i++) {
-      const ch = title[i]; const w = ctx.measureText(ch).width;
-      const y = 92 + Math.sin(t * 4 + i * 0.6) * 10;
-      ctx.save(); ctx.translate(x + w / 2, y); ctx.rotate(Math.sin(t * 3 + i) * 0.08);
-      text(ch, 0, 0, 96, cols[i % cols.length], { stroke: '#fff', lw: 16 });
-      text(ch, 0, 0, 96, cols[i % cols.length], { stroke: OUT, lw: 6 });
-      ctx.restore();
-      ctx.font = `800 96px ${FONT}`;
-      x += w;
-    }
+    drawWorld(t * 300, t, 'gunduz', { cover: true });
+    const s = fitCar(this.car, 1.58, 366);
+    ell(640, 544, 152 * s, 17 * s, 0, '#241a464a');
+    drawRib(); drawP();
+    drawCar(this.car, 640, 540, s, { t, bob: Math.sin(t * 10) * 3 });
+    drawLogo(t);
     this.play.draw(t);
   },
   click(p) { this.play.press = 1; Snd.pop(); go(Garage); },
@@ -2473,10 +2801,144 @@ const Title = {
 };
 
 // ---------------- Garaj (arabanı değiştir!)
+function workshopHeading(label, x, y, size) {
+  text(label, x, y + 5, size, '#fff', { stroke: '#58335040', lw: 16 });
+  text(label, x, y, size, '#fff', { stroke: '#fffbed', lw: 15 });
+  text(label, x, y + 3, size, OUT, { stroke: OUT, lw: 5 });
+  text(label, x, y, size, fade(y - 27, y + 13, '#ffb2b9', '#ff4b80', '#f63769'), { stroke: OUT, lw: 4 });
+}
+function workshopPanel(x, y, w, h, color) {
+  box(x, y + 6, w, h, 34, '#37264a46', '#37264a46', 10);
+  box(x, y, w, h, 34, fade(y, y + h, '#fffff4', '#ffefcd'), color, 9);
+  box(x + 6, y + 6, w - 12, h - 12, 27, null, '#fff', 3);
+}
+function drawWorkshopWall(t, wig) {
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.fillStyle = fade(0, 422, '#f2a25f', '#ffdb91', '#ffefc0'); ctx.fillRect(0, 0, W, 422);
+  ctx.strokeStyle = '#b8553726'; ctx.lineWidth = 3; ctx.beginPath();
+  for (let y = 16, row = 0; y < 398; y += 52, row++) {
+    ctx.moveTo(0, y); ctx.lineTo(W, y);
+    for (let x = (row % 2) * 70; x < W; x += 140) { ctx.moveTo(x, y); ctx.lineTo(x, y + 52); }
+  }
+  ctx.stroke();
+  ctx.fillStyle = fade(398, 520, '#55c9cb', '#28789d'); ctx.fillRect(0, 398, W, 122);
+  ctx.fillStyle = '#19577e40';
+  for (let x = 0; x < W; x += 60) ctx.fillRect(x, 398, 5, 120);
+  box(-4, 377, W + 8, 24, 0, '#fff8d4', '#407796', 4);
+  ctx.fillStyle = '#4789a5';
+  for (let x = 0; x < W; x += 24) { ctx.fillRect(x, 379, 12, 10); ctx.fillRect(x + 12, 389, 12, 10); }
+  box(-5, 505, W + 10, 17, 0, '#275473');
+  // Tavandan sarkan lambalar
+  for (const x of [293, 987]) {
+    ctx.save(); ctx.translate(x, 60);
+    ink('M0 -60 V-9', null, '#58405a', 6);
+    ink('M-34 20 H34 L162 316 H-162 Z', fade(20, 316, '#fffacf90', '#fffacf00'), null);
+    glow(0, 26, 79, '#ffffbcdb');
+    circ(0, 22, 16, '#fffbd0');
+    box(-14, -20, 28, 26, 6, '#2b7299', OUT, 4);
+    ink('M-41 19 Q-32 -9 0 -9 Q32 -9 41 19 Z', fade(-9, 20, '#67eeeb', '#179fba'));
+    box(-46, 16, 92, 10, 5, '#a4f8e9', OUT, 4); ctx.restore();
+  }
+  // Manzaralı pencere: güneşin ortasından çıta geçmesin.
+  box(458, 141, 364, 192, 27, '#b87247', '#87504a', 5);
+  box(463, 140, 354, 185, 23, '#fff3cb');
+  ctx.save();
+  box(473, 150, 334, 165, 16, fade(150, 315, '#3bb9fb', '#c4f6ff'), '#734848', 4);
+  ctx.clip();
+  drawCloud(385 + t * 15 % 500, 217, 0.63);
+  drawCloud(385 + (t * 15 + 235) % 500, 254, 0.43);
+  ctx.save(); ctx.translate(740, 214); ctx.rotate(Math.sin(wig.sun * 14) * wig.sun * 0.6);
+  const s = 0.7 + wig.sun * 0.12; ctx.scale(s, s); drawSun(0, 0, t); ctx.restore();
+  drawHills(25, 295, 31, '#61cda5', 0.016);
+  drawHills(70, 309, 22, '#a4e665', 0.023);
+  ink('M534 150 L466 276 V315 H478 L568 150Z M580 150 L491 315 H503 L592 150Z', '#ffffff40', null);
+  ctx.restore();
+  box(633, 148, 14, 171, 4, '#fff5ce', '#98584c');
+  box(446, 315, 388, 18, 8, '#ffd28c', '#975349', 4);
+  // Zemin karoları
+  ctx.fillStyle = fade(520, H, '#a76961', '#f7ac77'); ctx.fillRect(0, 520, W, H - 520);
+  ctx.strokeStyle = '#7833494d'; ctx.lineWidth = 4; ctx.beginPath();
+  for (let i = -7; i <= 7; i++) { ctx.moveTo(640 + i * 95, 520); ctx.lineTo(640 + i * 195, H); }
+  for (const y of [546, 588, 646, 718]) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  ctx.stroke(); ctx.restore();
+}
+function drawBoard(x, fill) {
+  box(x, 148, 224, 201, 16, '#993f354a');
+  box(x, 140, 220, 200, 15, fade(140, 340, '#ffdc9b', '#d48549'), '#814744', 5);
+  box(x + 10, 150, 200, 180, 8, fill, '#b16448');
+  for (const dx of [7, 213]) for (const y of [148, 332]) circ(x + dx, y, 2.5, '#804749');
+}
+function drawTools(wiggle) {
+  drawBoard(190, '#c77951');
+  for (let x = 210; x < 400; x += 20) for (let y = 160; y < 330; y += 20) circ(x, y, 2.7, '#934b3e8c');
+  for (let k = 0; k < 4; k++) {
+    const a = Math.sin(wiggle * 18 + k) * wiggle * 0.5;
+    ctx.save(); ctx.translate(250 + k % 2 * 96, 201 + Math.floor(k / 2) * 83 - Math.abs(a) * 30);
+    ctx.rotate(a + [-0.71, 0.64, -0.61, 0.13][k]);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const steel = fade(-28, 25, '#fff', '#a0bad4');
+    if (k === 0) {
+      ink('M-7 -32 L-7 -17 Q0 -11 7 -17 V-32 C23 -25 23 -6 7 -1 V27 Q0 37 -7 27 V-1 C-23 -7 -23 -25 -7 -32Z', steel);
+      circ(0, 22, 3.5, OUT);
+    } else if (k === 1) {
+      box(-7, -21, 14, 55, 6, '#ffd152', OUT, 4);
+      ink('M-27 -30 H9 Q23 -29 30 -9 L10 -15 H-8 V-8 H-27Z', steel);
+    } else if (k === 2) {
+      ink('M-4 5 V-17 L-7 -22 V-31 H7 V-22 L4 -17 V5Z', steel);
+      box(-10, -6, 20, 40, 9, '#45c9ff', OUT, 4);
+      box(-14, -9, 28, 9, 4, '#9df2ff', OUT, 4); box(-4, 6, 4, 17, 2, '#fff');
+    } else {
+      ink('M-21 -10 C-23 -39 23 -39 21 -10', null);
+      ink('M-26 -11 L-20 23 Q0 32 20 23 L26 -11Z', fade(-10, 32, '#6bf2ec', '#0086ba'));
+      box(-29, -16, 58, 11, 5, '#a8feff', OUT, 4); box(-16, 0, 6, 17, 3, '#aff');
+    }
+    ctx.restore();
+  }
+}
+function drawSupplies(wig) {
+  ell(1040, 570, 59, 12, 0, '#47214252');
+  for (let i = 0; i < 3; i++) {
+    ctx.save(); ctx.translate(1040 + Math.sin(wig.tyres * 16 + i) * wig.tyres * 14 * i, 554 - i * (25 + wig.tyres * 10));
+    box(-45, -1, 90, 22, 9, fade(0, 22, '#545575', '#302e48'), OUT, 4);
+    for (let x = -34; x < 44; x += 14) box(x, 6, 4, 12, 2, '#262337');
+    ell(0, 0, 45, 12, 0, '#585b7b', true); ell(0, 0, 23, 6, 0, OUT);
+    ctx.restore();
+  }
+  for (let i = 0; i < 3; i++) {
+    const w = wig.cans[i], col = COLORS[[0, 4, 2][i]][0], x = 230 + i * 62;
+    ell(x, 567, 30, 8, 0, '#47214252');
+    ctx.save(); ctx.translate(x, 566); ctx.rotate(Math.sin(w * 15) * w * 0.4); ctx.scale(1 + w * 0.15, 1 - w * 0.15);
+    box(-24, -54, 48, 54, 6, fade(-54, 0, shade(col, 0.28), col, shade(col, -0.2)), OUT, 4);
+    box(-25, -6, 50, 8, 4, '#c4d5e6', OUT);
+    ell(0, -55, 25, 9, 0, '#fff5da', true); ell(0, -54, 20, 6, 0, col);
+    box(-15, -42, 6, 23, 3, '#ffffff9c'); box(5, -53, 8, 22, 4, col);
+    ctx.restore();
+  }
+}
+function drawTurntable(t, shine) {
+  const color = COLORS[car.color][0];
+  ell(640, 587, 255, 40, 0, '#4721424d');
+  ctx.lineWidth = 5; ctx.strokeStyle = OUT;
+  ell(640, 578, 252, 42, 0, fade(560, 619, '#5e74a2', '#334267'), true);
+  ell(640, 565, 252, 41, 0, fade(528, 605, '#faffff', '#81adcf'), true);
+  ctx.lineWidth = 4; ctx.strokeStyle = '#5882aa';
+  ell(640, 565, 224, 31, 0, '#dff7ff', true);
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * TAU + t * 0.8;
+    const x = 640 + Math.cos(a) * 239, y = 566 + Math.sin(a) * 35;
+    circ(x, y, 6, '#364b73'); circ(x, y, 4.5, i % 2 ? '#fff596' : color);
+    if (shine > 0) glint(x, y, 16 * Math.max(0, Math.cos(a - (1 - shine) * TAU)) * Math.sin(shine * Math.PI), '#fff');
+  }
+  if (shine > 0) {
+    ctx.lineWidth = 6 * shine; ctx.strokeStyle = color;
+    ell(640, 565, 219 - shine * 88, 30 - shine * 14, 0, null, true);
+  }
+}
 const JARG = { x: 945, y: 572 };
 const Garage = {
   enter() {
     this.t = 0; this.z = 0; this.vz = 0; this.idle = 0; this.changes = 0;
+    this.shine = 0;
     this.wig = { tools: 0, cans: [0, 0, 0], tyres: 0, sun: 0, jar: 0, stk: {} };
     this.fresh = Bank.fresh; this.freshT = this.fresh >= 0 ? 3 : 0; this.stkHint = this.fresh >= 0;
     car.mud = []; car.hatLift = 0; car.hatV = 0;
@@ -2496,12 +2958,6 @@ const Garage = {
     const cat = CATS[ci];
     const b = new Button({ x, y, r: 58, bg: cat.bg, icon: cat.icon, onClick: () => this.openPicker(cat.key) });
     if (cat.key === 'wheels') b.drawIcon = (t, r) => drawRoundIconWheel(car.wheels, r, t);
-    if (cat.key === 'color') b.drawIcon = (t, r) => {
-      const cs = [0, 2, 3, 4, 6];
-      cs.forEach((ci2, i) => { const a = i / 5 * TAU - Math.PI / 2 + t * 0.5; ctx.lineWidth = 3; ctx.strokeStyle = OUT; circ(Math.cos(a) * r * 0.48, Math.sin(a) * r * 0.48, r * 0.2, COLORS[ci2][0], true); });
-      ctx.lineWidth = 4; circ(0, 0, r * 0.26, COLORS[car.color][0], true);
-    };
-    if (cat.key === 'hat') b.drawIcon = (t, r) => { ctx.save(); ctx.translate(0, r * 0.38); ctx.scale(0.75, 0.75); if (car.hat) drawHat(car.hat, t); else emoji('🎩', 0, -r * 0.5, r); ctx.restore(); };
     return b;
   },
   openPicker(key) {
@@ -2526,17 +2982,16 @@ const Garage = {
     ctx.fillStyle = `rgba(30,20,50,${0.45 * k})`; ctx.fillRect(0, 0, W, H);
     const L = this.pickerLayout();
     ctx.save(); ctx.translate(640, 400); ctx.scale(0.85 + 0.15 * k, 0.85 + 0.15 * k); ctx.translate(-640, -400);
-    ctx.lineWidth = 8; ctx.strokeStyle = cat.bg;
-    ctx.beginPath(); rr(150, L.top - 20, 980, L.bot - L.top + 40, 34); ctx.fillStyle = '#fffaf0'; ctx.fill(); ctx.stroke();
+    workshopPanel(150, L.top - 20, 980, L.bot - L.top + 26, cat.bg);
     // kategori simgesi + kapat
     ctx.lineWidth = 6; ctx.strokeStyle = '#fff'; circ(190, L.top - 20, 44, cat.bg, true);
-    if (key === 'wheels') drawWheel(car.wheels, 190, L.top - 20, 26, t * 2, true); else emoji(cat.icon, 190, L.top - 20, 46);
+    if (key === 'wheels') drawWheel(car.wheels, 190, L.top - 20, 26, t * 2, true); else drawSymbol(cat.icon, 190, L.top - 20, 44, t);
     this.pickClose.y = L.top - 20; this.pickClose.draw(t);
     for (const c of L.cells) {
       const sel = car[key] === c.i;
       ctx.save();
-      ctx.beginPath(); rr(c.x, c.y, c.w, c.h, 22); ctx.fillStyle = sel ? '#fff3bf' : '#ffffff'; ctx.fill();
-      ctx.lineWidth = sel ? 7 : 4; ctx.strokeStyle = sel ? '#ffb000' : '#e2d6c4'; ctx.stroke();
+      box(c.x, c.y + 4, c.w, c.h, 22, '#d7b493');
+      box(c.x, c.y, c.w, c.h, 22, sel ? '#fff3bf' : '#fff', sel ? '#ffad15' : '#ead7bf', sel ? 7 : 3);
       ctx.clip();
       const cx = c.x + c.w / 2, cy = c.y + c.h / 2, m = Math.min(c.w, c.h);
       if (key === 'color') { ctx.lineWidth = 5; ctx.strokeStyle = OUT; circ(cx, cy, m * 0.32, COLORS[c.i][0], true); ell(cx - m * 0.1, cy - m * 0.12, m * 0.08, m * 0.05, -0.6, 'rgba(255,255,255,0.6)'); }
@@ -2552,14 +3007,19 @@ const Garage = {
           const B = BODIES[tmp.body], lift = (WHEEL_R[tmp.wheels] - 30) * 1.6;
           const mo = B.mouth || B.eye;
           const ax = key === 'face' ? (B.eye.x + mo.x) / 2 : B.hat.x, ay = (key === 'face' ? (B.eye.y + mo.y) / 2 : B.hat.y - 34) - lift;
-          const sc = m / (key === 'face' ? 165 : 150);
+          const sc = m / (key === 'face' ? 165 : tmp.hat === 11 ? 194 : 150);
           drawCar(tmp, cx - ax * sc, cy - ay * sc, sc, { t });
         } else {
-          const sc = Math.min(c.w / 360, c.h / 340);
+          const sc = fitCar(tmp, c.w / 365, c.h - 22);
           drawCar(tmp, cx, c.y + c.h - 14, sc, { t });
         }
       }
       ctx.restore();
+      if (sel) {
+        ctx.lineWidth = 3; ctx.strokeStyle = '#fff';
+        circ(c.x + 19, c.y + 19, 16, '#31bf78', true);
+        drawSymbol('✅', c.x + 19, c.y + 19, 16, t);
+      }
     }
     ctx.restore();
   },
@@ -2580,8 +3040,9 @@ const Garage = {
     }
     if (p.x < 150 || p.x > 1130 || p.y < L.top - 20 || p.y > L.bot + 20) { this.picker = null; Snd.click(); }
   },
+  carScale() { return fitCar(car, 1.2, 376); },
   partPos(key) {
-    const s = 1.2, x = 640, y = 560 - this.z;
+    const s = this.carScale(), x = 640, y = 560 - this.z;
     const B = BODIES[car.body];
     switch (key) {
       case 'wheels': return { x: x + B.wheels[0] * s, y: y - 30 * s };
@@ -2598,17 +3059,19 @@ const Garage = {
     if (key !== 'horn') say(name);
   },
   afterChange(key) {
+    this.shine = 1;
     this.changes++;
     this.idle = 0;
     const p = this.partPos(key);
     if (key === 'body' || key === 'color' || key === 'pattern') { Snd.poof(); poof(640, 460 - this.z, 1.5); }
     else { Snd.pop(); poof(p.x, p.y, 0.8); }
-    if (key === 'horn') { honk(car, 640, 560 - this.z, 1.2); }
-    if (key === 'trail') { for (let i = 0; i < 30; i++) emitTrail(car, 640 + rand(-10, 10), 560 - this.z, 1.2, 0.1, -250); }
+    if (key === 'horn') { honk(car, 640, 560 - this.z, this.carScale()); }
+    if (key === 'trail') { for (let i = 0; i < 30; i++) emitTrail(car, 640 + rand(-10, 10), 560 - this.z, this.carScale(), 0.1, -250); }
     if (this.z <= 0) this.vz = 520;
     car.squash = 0.45; car.hatV += 300;
   },
   randomAll() {
+    this.shine = 1;
     for (const c of CATS) if (Math.random() < 0.85) randomOther(car, c.key);
     Snd.magic(); poof(640, 440, 2.2); confetti(30, 300, 980, 200);
     if (this.z <= 0) this.vz = 700;
@@ -2625,8 +3088,7 @@ const Garage = {
     return out;
   },
   drawStickerBoard(t) {
-    ctx.fillStyle = '#c9905a'; ctx.beginPath(); rr(870, 140, 220, 200, 12); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#8b5a2b'; ctx.stroke();
-    ctx.fillStyle = '#fff8e6'; ctx.beginPath(); rr(880, 150, 200, 180, 8); ctx.fill();
+    drawBoard(870, '#fff8e6');
     for (const sl of this.stickerSlots()) {
       if (sl.i < 0) { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(160,110,60,0.35)'; ctx.setLineDash([6, 6]); circ(sl.x, sl.y, 20, null, true); ctx.setLineDash([]); continue; }
       const w = this.wig.stk[sl.k] || 0, fresh = sl.i === this.fresh && this.freshT > 0;
@@ -2679,7 +3141,7 @@ const Garage = {
       this.wig.stk[k] = 1; this.stkHint = false; Snd.whee(); say(STICKER_NAMES[i], true);
       const st = car.stickers || (car.stickers = []);
       const n = stkSpots(car).length, tgtK = st.includes(i) ? st.indexOf(i) : Math.min(st.length, n - 1);
-      const sc = 1.2, sp = stkSpots(car)[tgtK] || stkSpots(car)[0], tx = 640 + sp[0] * sc, ty = 560 - this.z + (sp[1] - carRide(car).lift) * sc;
+      const sc = this.carScale(), sp = stkSpots(car)[tgtK] || stkSpots(car)[0], tx = 640 + sp[0] * sc, ty = 560 - this.z + (sp[1] - carRide(car).lift) * sc;
       addP({ kind: 'flyemo', str: STICKERS[i], sx: sl.x, sy: sl.y, tx, ty, t: 0, dur: 0.6, life: 2, size: 34, size2: 46, onDone: () => {
         if (scene !== this) return;
         if (!st.includes(i)) { if (st.length >= 3) st.shift(); st.push(i); }
@@ -2689,13 +3151,14 @@ const Garage = {
   },
   update(dt) {
     this.t += dt; this.idle += dt;
+    this.shine = Math.max(0, this.shine - dt * 1.65);
     updateCarAnim(car, dt);
     if (this.z > 0 || this.vz > 0) {
       this.vz -= 2200 * dt; this.z += this.vz * dt;
       if (this.z <= 0) { this.z = 0; this.vz = 0; car.squash = 0.5; }
     }
     car.wheelA += dt * 1.5;
-    emitTrail(car, 640, 560 - this.z, 1.2, dt * 0.5, -160);
+    emitTrail(car, 640, 560 - this.z, this.carScale(), dt * 0.5, -160);
     const w = this.wig, dk = v => Math.max(0, v - dt * 2.5);
     w.tools = dk(w.tools); w.tyres = dk(w.tyres); w.sun = dk(w.sun); w.jar = dk(w.jar); w.cans = w.cans.map(dk);
     for (const k in w.stk) w.stk[k] = dk(w.stk[k]);
@@ -2706,34 +3169,10 @@ const Garage = {
   },
   draw() {
     const t = this.t;
-    // duvar
-    const g = ctx.createLinearGradient(0, 0, 0, 520); g.addColorStop(0, '#ffe8c2'); g.addColorStop(1, '#ffd59a');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 520);
-    // tuğla deseni
-    ctx.strokeStyle = 'rgba(200,140,80,0.25)'; ctx.lineWidth = 3;
-    for (let y = 30, r = 0; y < 520; y += 46, r++) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-      for (let x = (r % 2) * 60; x < W; x += 120) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 46); ctx.stroke(); } }
-    // pencere
-    ctx.lineWidth = 8; ctx.strokeStyle = '#8b5a2b';
-    ctx.save(); ctx.beginPath(); rr(470, 150, 340, 170, 20); ctx.clip();
-    drawSky(); ctx.save(); ctx.translate(740, 210); ctx.rotate(Math.sin(this.wig.sun * 14) * this.wig.sun * 0.6); ctx.scale(1 + this.wig.sun * 0.2, 1 + this.wig.sun * 0.2); drawSun(0, 0, t); ctx.restore();
-    drawCloud(520 + (t * 15) % 320, 230, 0.6); ctx.restore();
-    ctx.beginPath(); rr(470, 150, 340, 170, 20); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(640, 150); ctx.lineTo(640, 320); ctx.moveTo(470, 235); ctx.lineTo(810, 235); ctx.stroke();
-    // alet panosu
-    ctx.fillStyle = '#c9905a'; ctx.beginPath(); rr(190, 140, 220, 200, 12); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#8b5a2b'; ctx.stroke();
-    { const wt = this.wig.tools, tw = k => Math.sin(wt * 18 + k) * wt * 0.5;
-      [['🔧', 240, 200, 52], ['🔨', 330, 205, 52], ['🪛', 245, 285, 46], ['🪣', 335, 285, 52]].forEach(([e, x, y, sz], k) => {
-        ctx.save(); ctx.translate(x, y - Math.abs(tw(k)) * 30); ctx.rotate(tw(k)); emoji(e, 0, 0, sz); ctx.restore(); }); }
+    drawWorkshopWall(t, this.wig);
+    drawTools(this.wig.tools);
     this.drawStickerBoard(t);
-    // zemin
-    ctx.fillStyle = '#b97a45'; ctx.fillRect(0, 520, W, 200);
-    ctx.strokeStyle = 'rgba(80,40,10,0.25)'; ctx.lineWidth = 3;
-    for (let y = 545; y < H; y += 36) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-    // lastik yığını ve boya kutuları
-    for (let i = 0; i < 3; i++) { const b = Math.sin(this.wig.tyres * 16 + i) * this.wig.tyres * 14 * i; ctx.lineWidth = 4; ctx.strokeStyle = OUT; ell(1040 + b, 560 - i * 26 - this.wig.tyres * i * 10, 46, 16, 0, '#33323d', true); ell(1040 + b, 560 - i * 26 - this.wig.tyres * i * 10, 20, 6, 0, '#55545f'); }
-    for (let i = 0; i < 3; i++) { const x = 230 + i * 62, w = this.wig.cans[i]; ctx.save(); ctx.translate(x, 566); ctx.rotate(Math.sin(w * 15) * w * 0.4); ctx.scale(1 + w * 0.15, 1 - w * 0.15); ctx.translate(-x, -566);
-      ctx.beginPath(); rr(x - 24, 510, 48, 56, 6); ctx.fillStyle = ['#ff4747', '#3d8bff', '#ffd23f'][i]; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke(); ell(x, 510, 24, 7, 0, '#ddd', true); ctx.restore(); }
+    drawSupplies(this.wig);
     drawJar(JARG.x, JARG.y, Bank.stars / JAR_CAP, t, 0.9 + this.wig.jar * 0.15, this.wig.jar);
     { // kavanoz dolunca çıkacak çıkartmanın gölgesi
       const nx = STICKERS.findIndex((_, i) => !Bank.got.includes(i));
@@ -2741,21 +3180,16 @@ const Garage = {
         ctx.lineWidth = 4; ctx.strokeStyle = OUT; circ(0, 0, 30, '#fff', true); ctx.drawImage(silhouette(nx), -24, -24, 48, 48);
         text('?', 20, -20, 24, '#ffd93b', { stroke: OUT, lw: 6 }); ctx.restore(); }
     }
-    // döner platform
-    ctx.lineWidth = 6; ctx.strokeStyle = OUT;
-    ell(640, 572, 250, 40, 0, '#8d96a8', true);
-    ell(640, 566, 236, 32, 0, '#b7c0cf');
-    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + t; circ(640 + Math.cos(a) * 243, 572 + Math.sin(a) * 36, 5, Math.floor(t * 4 + i) % 2 ? '#ffd93b' : '#ff6b6b'); }
+    drawTurntable(t, this.shine);
     // başlık
     const ts = 1 + Math.sin(t * 3) * 0.03;
-    ctx.save(); ctx.translate(640, 62); ctx.scale(ts, ts);
-    text('ARABANI DEĞİŞTİR!', 0, 0, 64, '#ff5a8a', { stroke: '#fff', lw: 14 });
-    text('ARABANI DEĞİŞTİR!', 0, 0, 64, '#ff5a8a', { stroke: OUT, lw: 5 });
+    ctx.save(); ctx.translate(640, 67); ctx.scale(ts, ts);
+    workshopHeading('ARABANI DEĞİŞTİR!', 0, 0, 56);
     ctx.restore();
     // araba
-    ell(640, 566, 190 * (1 - this.z / 600), 22, 0, 'rgba(0,0,0,0.25)');
-    drawP();
-    drawCar(car, 640, 560 - this.z, 1.2, { t });
+    ell(640, 566, 152 * this.carScale() * (1 - this.z / 600), 18, 0, '#36345745');
+    drawRib(); drawP();
+    drawCar(car, 640, 560 - this.z, this.carScale(), { t, shine: this.shine });
     for (const b of this.btns) b.draw(t);
     if (!this.picker && !this.stkHint && (this.changes >= 3 || this.t > 9)) emoji('👈', 880 + Math.abs(Math.sin(t * 5)) * 18, 652, 54);
     if (this.picker) this.drawPicker(t);
@@ -2765,14 +3199,14 @@ const Garage = {
     for (const b of this.btns) if (b.hit(p)) { b.press = 1; b.onClick(); return; }
     const d = this.decoAt(p); if (d) { this.pokeDeco(d); return; }
     // arabaya tıkla = korna
-    if (p.x > 420 && p.x < 860 && p.y > 160 && p.y < 600) { honk(car, 640, 560 - this.z, 1.2); if (this.z <= 0) this.vz = 380; this.idle = 0; }
+    if (p.x > 420 && p.x < 860 && p.y > 160 && p.y < 600) { honk(car, 640, 560 - this.z, this.carScale()); if (this.z <= 0) this.vz = 380; this.idle = 0; }
   },
   key(e) {
     const k = e.key;
     if (e.repeat) return;
     if (this.picker) { this.picker = null; Snd.click(); return; }
     if (k === 'Enter') { this.goBtn.press = 1; this.start(); return; }
-    if (k === ' ') { honk(car, 640, 560 - this.z, 1.2); if (this.z <= 0) this.vz = 380; this.idle = 0; return; }
+    if (k === ' ') { honk(car, 640, 560 - this.z, this.carScale()); if (this.z <= 0) this.vz = 380; this.idle = 0; return; }
     if (k >= '1' && k <= '8') { const b = this.btns[+k - 1]; b.press = 1; this.change(CATS[[0, 1, 2, 3, 4, 5, 6, 7][+k - 1]].key, +1); return; }
     if (k.length === 1 || k.startsWith('Arrow')) {
       // rastgele tuşa basmak = rastgele bir şey değişir
@@ -2960,21 +3394,14 @@ const WheelStudio = {
 
   draw() {
     const t = this.t, shape = this.mode === 'shape';
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#cdeaff'); g.addColorStop(1, '#a5d8ff');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = fade(0, H, '#a0ebf9', '#71b4f4'); ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < 14; i++) {
       const x = (i * 137 + t * 14) % (W + 240) - 120, y = 60 + (i % 5) * 142;
       circ(x, y, 26 + (i % 3) * 24, 'rgba(255,255,255,0.4)');
     }
-    // başlık
-    text('TEKERLEK ATÖLYESİ', 640, 58, 50, '#ff5a8a', { stroke: '#fff', lw: 14 });
-    text('TEKERLEK ATÖLYESİ', 640, 58, 50, '#ff5a8a', { stroke: OUT, lw: 5 });
-    // panel
-    ctx.lineWidth = 8; ctx.strokeStyle = '#4dabf7';
-    ctx.beginPath(); rr(690, 108, 560, 556, 34); ctx.fillStyle = '#fffaf0'; ctx.fill(); ctx.stroke();
-    if (shape) this.drawShapePanel(t); else {
-    }
+    workshopHeading('TEKERLEK ATÖLYESİ', 640, 62, 50);
+    workshopPanel(690, 108, 560, 556, '#4dabf7');
+    if (shape) this.drawShapePanel(t);
     // tekerlek
     ell(WS_CX, WS_CY + WS_R + 20, WS_R * 0.8, 20, 0, 'rgba(30,60,110,0.16)');
     ctx.save(); ctx.translate(WS_CX, WS_CY);
@@ -3044,7 +3471,8 @@ const WheelStudio = {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.setLineDash([22, 18]); ctx.lineDashOffset = (t * 160) % 40;
     ctx.beginPath(); ctx.moveTo(826, gy + 8); ctx.lineTo(1066, gy + 8); ctx.stroke(); ctx.setLineDash([]);
     const tmp = Object.assign({}, car, { wheels: 10, mud: [], honkT: 0, squash: 0, hatLift: 0, hatV: 0, wheelA: t * 6 });
-    const ch = this.carHop || 0; drawCar(tmp, 946, gy - Math.sin(ch * Math.PI) * 60, 0.36, { t, rot: (1 - ch) * ch * 4 * (ch > 0 ? -0.6 : 0) });
+    const ch = this.carHop || 0, jump = Math.sin(ch * Math.PI);
+    drawCar(tmp, 946, gy - jump * 22, fitCar(tmp, 0.36, 90), { t, rot: -jump * 0.35 });
     ctx.restore();
   },
 
@@ -3230,7 +3658,7 @@ const Drive = {
     updateCarAnim(car, dt);
     this.starPulse = Math.max(0, this.starPulse - dt * 3);
     this.shake = Math.max(0, this.shake - dt * 3);
-    for (let i = 0; i < 4; i++) this.slotPop[i] = Math.max(0, this.slotPop[i] - dt * 3);
+    for (let i = 0; i < 4; i++) this.slotPop[i] = Math.max(0, this.slotPop[i] - dt * 2);
     this.voice.update(dt); // sıradaki cümleler (sahne değişince kendiliğinden biter)
     this.updateRiders(dt);
     const s = this.carS();
@@ -3277,7 +3705,7 @@ const Drive = {
     if ((this.pedal || this.pedalT > 0) && !this.finished && Math.random() < 0.6) { // gaz pedalı: küçük alevler ve hız çizgileri
       const a = carAnchor(car, CARX, this.carY(), s, 'trail');
       addP({ x: a.x, y: a.y + rand(-6, 6), vx: -this.speed - 150, vy: rand(-20, 20), size: rand(6, 11), grow: -10, life: 0.25, col: pick(['#ff922b', '#ffd000']) });
-      addP({ kind: 'rect', x: W + 20, y: rand(440, 700), vx: -1800, vy: 0, size: rand(60, 120), h: 4, life: 0.8, col: 'rgba(255,255,255,0.7)' });
+      addP({ kind: 'rect', x: W + 20, y: rand(440, 700), vx: -1800, vy: 0, size: rand(45, 80), h: 3, life: 0.8, col: 'rgba(255,255,255,0.24)' });
     }
     if (this.boostT > 0) {
       const a = carAnchor(car, CARX, this.carY(), s, 'trail');
@@ -3986,7 +4414,12 @@ const Drive = {
     const t = this.t;
     const shx = this.shake ? rand(-1, 1) * this.shake * 6 : 0, shy = this.shake ? rand(-1, 1) * this.shake * 6 : 0;
     ctx.save(); ctx.translate(shx, shy);
-    drawWorld(this.dist, t, this.theme, () => { const hx = 1010 + (COURSE_LEN - CARX - 300 - this.dist) * 0.55; if (hx < W + 300) drawHostHouse(hx, 418, t, this.party.bday); });
+    drawWorld(this.dist, t, this.theme, { extra: () => {
+      const hx = 1010 + (COURSE_LEN - CARX - 300 - this.dist) * 0.55;
+      if (hx < W + 300) drawHostHouse(hx, 418, t, this.party.bday);
+    } });
+    const slot = this.slotPop.findIndex(v => v > 0);
+    const welcome = slot < 0 ? null : { kind: this.party.guests[slot], pop: this.slotPop[slot] };
     const vis = [];
     for (const o of this.objs) {
       const sx = o.x - this.dist;
@@ -4002,13 +4435,23 @@ const Drive = {
     list.push({ y: this.ly + 0.5, car: true });
     list.sort((a, b) => a.y - b.y);
     const s = this.carS();
+    drawRib();
     for (const it of list) {
       if (it.car) {
         const shw = 120 * s * Math.max(0.3, 1 - this.z / 400);
         ell(CARX, this.ly + 2, shw * 1.2, 12 * s * 1.5, 0, 'rgba(0,0,0,0.25)');
         let x = CARX; if (this.startT > 0) x += Math.sin(t * 70) * 1.5;
+        if (this.speed > 475 && !this.finished) {
+          const a = carAnchor(car, x, this.carY(), s, 'trail');
+          const power = clamp((this.speed - 475) / 170, 0, 1);
+          for (let i = 0; i < 5; i++) {
+            const u = (t * 3 + i * 0.38) % 1;
+            const y = a.y + (i % 2 ? -1 : 1) * (37 + i * 10) * s;
+            box(a.x - 16 - u * 93, y, 14 + u * 42, 4, 2, 'rgba(255,255,255,' + power * (1 - u) + ')');
+          }
+        }
         drawCar(car, x, this.carY(), s, { t, rot: this.rot, noHat: this.tower.length > 0 });
-        if (this.air <= 0) drawTower(car, x, this.carY(), s, this.tower, { t, sway: this.sway, air: 0 });
+        if (this.air <= 0) drawTower(car, x, this.carY(), s, this.tower, { t, sway: this.sway, air: 0, welcome });
       } else this.drawObj(it.o, it.sx, t);
     }
     for (const [o, sx] of vis) if (o.span) this.drawSpan(o, sx, t, true);
@@ -4017,34 +4460,43 @@ const Drive = {
     ctx.restore();
     this.drawHUD(t);
     // rampada havadaki sıra en üstte: üstteki göstergelerin altında kalmasın
-    if (this.air > 0) { ctx.save(); ctx.translate(shx, shy); drawTower(car, CARX, this.carY(), s, this.tower, { t, sway: this.sway, air: this.air }); ctx.restore(); }
+    if (this.air > 0) { ctx.save(); ctx.translate(shx, shy); drawTower(car, CARX, this.carY(), s, this.tower, { t, sway: this.sway, air: this.air, welcome }); ctx.restore(); }
   },
   drawHUD(t) {
     // yıldız sayacı
-    const sp = 1 + this.starPulse * 0.35;
-    ctx.save(); ctx.translate(60, 52); ctx.scale(sp, sp);
-    ctx.lineWidth = 5; ctx.strokeStyle = '#b8860b'; starPath(0, 0, 34, 16); ctx.fillStyle = '#ffd93b'; ctx.fill(); ctx.stroke();
-    ctx.restore();
-    text(String(this.stars), 104, 56, 54, '#fff', { align: 'left', stroke: OUT, lw: 10 });
+    drawStarCount(this.stars, this.starPulse, t);
     // ilerleme çubuğu
     const p = clamp((this.dist + CARX) / COURSE_LEN, 0, 1);
     const bx = 400, bw = 480, by = 40;
-    ctx.lineWidth = 5; ctx.strokeStyle = OUT;
-    ctx.beginPath(); rr(bx, by, bw, 22, 11); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill(); ctx.stroke();
-    ctx.beginPath(); rr(bx + 3, by + 3, Math.max(16, (bw - 6) * p), 16, 8); ctx.fillStyle = '#69db7c'; ctx.fill();
-    emoji('🏁', bx + bw + 22, by + 8, 40);
-    if (this.startT <= 2.25) { const k = (1 + Math.sin(t * 3) * 0.06) * 0.2; ctx.save(); ctx.translate(952, 70 - Math.abs(Math.sin(t * 2)) * 3); ctx.scale(k, k); drawTieredCake(FRIENDS[this.party.bday].party, true, t); ctx.restore(); }
+    box(bx - 3, by - 3, bw + 6, 28, 14, '#fffcef', OUT, 4);
+    box(bx + 2, by + 2, bw - 4, 18, 9, '#c3d6e8');
+    box(bx + 2, by + 2, Math.max(18, (bw - 4) * p), 18, 9, fade(by, by + 21, '#d7ff72', '#2dcc71'));
+    drawSymbol('🏁', bx + bw + 23, by + 6, 28, t);
+    if (this.startT <= 2.25) { const k = (1 + Math.sin(t * 3) * 0.06) * 0.2; ctx.save(); ctx.translate(952, 70 - Math.abs(Math.sin(t * 2)) * 3); ctx.scale(k, k); drawTieredCake(FRIENDS[this.party.bday].party, true, t, true); ctx.restore(); }
     // arkadaş yuvaları: binen arkadaş parlar
+    const lastPop = this.allIn ? Math.max(...this.slotPop) : 0;
+    const slotX = i => 44 + i * 58, y = 118;
+    // Önce bütün ışıkları çiz. Komşu yüzdeki gözler hep önde kalsın.
+    this.slotPop.forEach((pop, i) => {
+      if (!pop && !lastPop) return;
+      const x = slotX(i), a = Math.sin(Math.max(pop, lastPop) * Math.PI);
+      ctx.save(); ctx.globalAlpha = a;
+      glow(x, y, 56, '#fff6a6ed');
+      ctx.lineWidth = 3 + a * 6; ctx.strokeStyle = '#fff38e';
+      circ(x, y, 25 + pop * 10, null, true);
+      ctx.restore();
+      if (pop) welcomeGlints(x, y, 32, FRIENDS[this.party.guests[i]].party, pop);
+    });
     this.party.guests.forEach((k, i) => {
-      const x = 44 + i * 58, y = 118, on = !!this.boarded[k], sp = 1 + this.slotPop[i] * 0.4;
-      ctx.save(); ctx.translate(x, y); ctx.scale(sp, sp);
+      const on = !!this.boarded[k], sp = 1 + this.slotPop[i] * 0.4;
+      ctx.save(); ctx.translate(slotX(i), y); ctx.scale(sp, sp);
       drawFriendHead(k, 0, 0, 25, t + i, on ? 'yay' : 'idle', on ? '#fff3bf' : '#e9ecef');
       if (!on) circ(0, 0, 23, 'rgba(240,242,245,0.5)');
       else { ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; circ(17, 17, 10, '#40c057', true); text('✓', 17, 17, 15, '#fff'); }
       ctx.restore();
     });
     ctx.save(); const mc = { ...car, hatLift: 0, honkT: 0, squash: 0, mud: car.mud };
-    drawCar(mc, bx + bw * p, by + 18, 0.2, { t }); ctx.restore();
+    drawCar(mc, bx + bw * p, by + 18, fitCar(mc, 0.2, 53), { t }); ctx.restore();
     // ipuçları
     if (this.startT <= 0 && this.t < 14 && !this.finished && !touchUsed) {
       const a = clamp((14 - this.t) / 2, 0, 1);
@@ -4053,9 +4505,9 @@ const Drive = {
       ctx.save(); ctx.translate(372, 0);
       ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); rr(0, 84, 536, 76, 18); ctx.fill();
       kc(36, 122, '▲'); kc(90, 122, '▼');
-      kc(160, 122, '◀'); kc(214, 122, '▶'); emoji('🚀', 266, 122, 36);
+      kc(160, 122, '◀'); kc(214, 122, '▶'); drawSymbol('🚀', 266, 122, 27, t);
       ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.beginPath(); rr(318, 100, 140, 44, 10); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(340, 112); ctx.lineTo(340, 130); ctx.lineTo(436, 130); ctx.lineTo(436, 112); ctx.stroke(); emoji('📯', 496, 122, 40);
+      ctx.beginPath(); ctx.moveTo(340, 112); ctx.lineTo(340, 130); ctx.lineTo(436, 130); ctx.lineTo(436, 112); ctx.stroke(); drawSymbol('📯', 496, 122, 29, t);
       ctx.restore();
       ctx.globalAlpha = 1;
     }
@@ -4092,8 +4544,9 @@ const Drive = {
     const x = lerp(640, 952, fe), y = lerp(230, 50, fe), sc = (0.4 + 0.6 * pop) * (1 - fe * 0.93) * (pop < 1 ? 1 + Math.sin(pop * Math.PI) * 0.15 : 1);
     ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.rotate(Math.sin(t * 2) * 0.03);
     ctx.globalAlpha = 1 - fe * 0.4;
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); rr(-256, -102, 520, 220, 28); ctx.fill();
-    ctx.lineWidth = 6; ctx.strokeStyle = OUT; ctx.beginPath(); rr(-260, -110, 520, 220, 28); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+    box(-256, -100, 520, 220, 28, '#35275555');
+    box(-260, -110, 520, 220, 28, fade(-110, 110, '#fffef3', '#ffedca'), OUT, 6);
+    box(-240, -90, 480, 180, 20, '#fffdf5', '#ffce80');
     // konfeti kenarlık
     const cols = ['#ff4747', '#ffd23f', '#4cc95a', '#3d8bff', '#ff6fb5', '#9b5de5'];
     for (let i = 0; i < 40; i++) {
@@ -4118,29 +4571,56 @@ const _du = Drive.update;
 Drive.update = function (dt) { if (this.startT <= 0 && this.startT > -1) this.startT -= dt; _du.call(this, dt); };
 
 // üç katlı doğum günü pastası (ctx: pastanın tabanı ortası)
-function drawTieredCake(col, candles, t) {
-  ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.lineJoin = 'round';
-  const tiers = [[180, 60], [136, 50], [92, 42]];
+function drawTieredCake(col, candles, t, tiny = false) {
+  ctx.save(); ctx.strokeStyle = OUT; ctx.lineJoin = 'round';
   let y = 0;
-  tiers.forEach(([w, h], i) => {
-    ctx.beginPath(); rr(-w / 2, y - h, w, h, 12); ctx.fillStyle = ['#fff3e0', '#ffe8a3', '#fff3e0'][i]; ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-w / 2, y - h + 10);
-    const n = Math.round(w / 18), sw = w / n; // kenara tam otursun
-    for (let k = 0; k < n; k++) { const x = -w / 2 + k * sw; ctx.quadraticCurveTo(x + sw / 2, y - h + 24 + hash(x + i) * 8, x + sw, y - h + 10); }
-    ctx.lineTo(w / 2, y - h + 4); ctx.lineTo(-w / 2, y - h + 4); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 3; ctx.stroke(); ctx.lineWidth = 5;
-    for (let k = 0; k < 3; k++) circ(-w / 3 + k * w / 3, y - h / 2 + 6, 6, ['#ff3b5c', '#ffd23f', '#4cc95a'][(k + i) % 3]);
-    y -= h;
-  });
-  // mumlar
+  for (const [w, h] of [[180, 60], [136, 50], [92, 42]]) {
+    const top = y - h;
+    box(-w / 2, top, w, h, 11, fade(top, y, '#ffb478', '#fff5cb', '#ffe4b2'), OUT, 5);
+    if (!tiny) box(-w / 2 + 5, y - 11, w - 10, 7, 3, '#f698693d');
+    ctx.beginPath(); ctx.moveTo(-w / 2, top + 10);
+    const n = Math.round(w / 18), sw = w / n;
+    for (let k = 0; k < n; k++) {
+      const x = -w / 2 + k * sw;
+      ctx.quadraticCurveTo(x + sw / 2, top + 22 + hash(k + h) * 12, x + sw, top + 10);
+    }
+    ctx.quadraticCurveTo(w / 2 + 1, top - 4, w / 2 - 12, top - 4);
+    ctx.lineTo(-w / 2 + 12, top - 4); ctx.quadraticCurveTo(-w / 2, top - 4, -w / 2, top + 10);
+    ctx.fillStyle = fade(top - 4, top + 20, shade(col, 0.45), col, shade(col, -0.12)); ctx.fill();
+    ctx.lineWidth = 3.5; ctx.stroke();
+    if (!tiny) {
+      box(-w / 2 + 6, top, w / 4, 4, 2, '#fffaf1bb');
+      for (let k = -1; k <= 1; k++) {
+        const x = k * w / 3, cy = y - h / 2 + 7;
+        circ(x, cy, 6, ['#ff5275', '#ffbc21', '#3cc889'][k + 1]); circ(x - 2, cy - 2, 2, '#fff');
+      }
+    }
+    y = top;
+  }
+  if (candles && !tiny) glow(0, y - 40, 85 + Math.sin(t * 7) * 4, '#fff5aee6');
   for (let i = 0; i < 5; i++) {
     const x = -36 + i * 18;
-    ctx.lineWidth = 3; ctx.beginPath(); rr(x - 5, y - 30, 10, 30, 3); ctx.fillStyle = ['#9ad7ff', '#ff9ccf', '#ffe066', '#9ff0c8', '#d0a8ff'][i]; ctx.fill(); ctx.stroke();
-    if (candles) {
-      const fl = 1 + Math.sin(t * 20 + i * 2) * 0.18;
-      ctx.save(); ctx.translate(x, y - 32); ctx.scale(fl, 1 / fl);
-      ctx.beginPath(); ctx.moveTo(0, -18); ctx.quadraticCurveTo(8, -5, 0, 2); ctx.quadraticCurveTo(-8, -5, 0, -18);
-      ctx.fillStyle = '#ffb020'; ctx.fill(); ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    box(x - 5, y - 32, 10, 30, 3, ['#86d2ff', '#ff85b8', '#ffdc4c', '#71edaf', '#bd8bff'][i], OUT);
+    if (!tiny) {
+      ctx.lineWidth = 4; ctx.strokeStyle = '#ffffffbe'; ctx.beginPath();
+      for (let k = 0; k < 3; k++) { ctx.moveTo(x - 4, y - 23 + k * 8); ctx.lineTo(x + 4, y - 28 + k * 8); }
+      ctx.stroke();
     }
+    if (candles) {
+      const fl = 1 + Math.sin(t * 15 + i * 2) * 0.14;
+      ctx.save(); ctx.translate(x, y - 34); ctx.scale(fl, 1 / fl);
+      ink('M0 -20 C21 6 -19 6 0 -20Z', '#ff9524', '#833431', 2);
+      ell(0, -5, 3, 5, 0, '#fff8a8'); ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+function blowCandles(first) {
+  comic('PUF!', CAKE.x, CAKE.y - 207, '#fffdf5', first ? 70 : 60);
+  for (let i = 0; i < 5; i++) for (let k = 0; k < (first ? 4 : 1); k++) {
+    addP({ kind: 'puff', x: CAKE.x - 36 + i * 18, y: CAKE.y - 116, vx: rand(-30, 30), vy: rand(-85, -50),
+      size: rand(8, 14), grow: 15, life: first ? rand(0.8, 1.3) : 1 });
   }
 }
 
@@ -4169,8 +4649,8 @@ const End = {
     this.garage = new Button({ x: 560, y: 200, r: 56, bg: '#4dabf7', visible: false });
     this.garage.drawIcon = (t, r) => {
       ctx.lineWidth = 3; ctx.strokeStyle = OUT; ell(0, r * 0.42, r * 0.7, r * 0.16, 0, '#b7c0cf', true);
-      const mc = { ...car, hatLift: 0, honkT: 0, squash: 0, stickers: [] };
-      drawCar(mc, 0, r * 0.42, r * 0.0042, { t, noHat: true });
+      const mc = { ...car, hat: 0, hatLift: 0, honkT: 0, squash: 0, stickers: [] };
+      drawCar(mc, 0, r * 0.42, fitCar(mc, r * 0.0042, r * 1.16), { t });
     };
     car.hatLift = 0; car.hatV = 0;
     partySave(partyN + 1);
@@ -4263,8 +4743,7 @@ const End = {
       // şarkının üstünde ses olmasın: konuşan susar, sıradakiler atılır
       Voice.stop(); this.voice.drop();
       this.candles = false; Snd.blow(); Music.stop();
-      comic('PUF!', CAKE.x, CAKE.y - 160, '#ffffff', 70);
-      for (let i = 0; i < 5; i++) for (let k = 0; k < 4; k++) addP({ x: CAKE.x - 40 + i * 20, y: CAKE.y - 100, vx: rand(-30, 30), vy: rand(-120, -60), size: rand(8, 14), grow: 30, life: rand(0.8, 1.3), col: 'rgba(200,200,210,0.8)' });
+      blowCandles(true);
     } else if (p === 'song') {
       this.songD = Snd.birthday(this.sfxBus());
       this.guests.forEach((g, i) => { g.sliceT = -i * 0.15; });
@@ -4353,8 +4832,7 @@ const End = {
   cakeTap() {
     this.idleT = 0;
     if (!this.candles) { this.candles = true; Snd.magic(); sparkle(CAKE.x, 300, 0.8, 10); return; }
-    this.candles = false; Snd.blow(); comic('PUF!', CAKE.x, CAKE.y - 160, '#ffffff', 60);
-    for (let i = 0; i < 5; i++) addP({ x: CAKE.x - 40 + i * 20, y: CAKE.y - 100, vx: rand(-30, 30), vy: rand(-120, -60), size: rand(8, 14), grow: 30, life: 1, col: 'rgba(200,200,210,0.8)' });
+    this.candles = false; Snd.blow(); blowCandles(false);
     const g = pick(this.guests.filter(q => q.state === 'land'));
     if (g) { g.sliceT = 0; g.cake = false; setTimeout(() => { if (scene === this) { Snd.tone(300, 0.08, { type: 'square', vol: 0.06, filter: 900 }); Snd.tone(260, 0.1, { type: 'square', vol: 0.06, filter: 900, delay: 0.14 }); this.hop(g); } }, 520); }
   },
@@ -4455,12 +4933,17 @@ const End = {
     this.updateJar(dt);
   },
   drawLawn(t, th) {
-    // yolun üstüne bahçe çimi
-    ctx.fillStyle = th.grass; ctx.fillRect(0, 418, W, H - 418);
-    ctx.fillStyle = th.grass2;
-    for (let i = 0; i < 6; i++) ctx.fillRect(0, 440 + i * 50, W, 22);
+    ctx.fillStyle = fade(416, H, th.grass, th.grass2); ctx.fillRect(0, 418, W, H - 418);
+    ctx.save(); ctx.translate(0, 293); ctx.scale(1, 0.5);
+    drawHills(0, 301, 35, fade(281, 430, '#ffffff24', '#ffffff00'), 0.011);
+    ctx.restore();
+    for (let i = 0; i < 52; i++) {
+      const x = hash(i) * W, y = 453 + hash(i + 43) * 264;
+      ell(x, y, 11, 3, 0, '#28386210');
+      ell(x, y - 4, 6, 2.5, 0.84, '#efffbd61'); ell(x + 9, y - 5, 7, 3, -0.72, '#efffbd61');
+    }
     // toprak yol
-    ctx.fillStyle = '#c99a5b'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+    ctx.fillStyle = fade(570, 660, '#efa976', '#ffd391'); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.15)';
     ctx.beginPath(); ctx.moveTo(0, 570); ctx.quadraticCurveTo(200, 578, 390, 592); ctx.quadraticCurveTo(410, 615, 390, 640); ctx.quadraticCurveTo(200, 646, 0, 660); ctx.closePath(); ctx.fill(); ctx.stroke();
     for (let k = 0; k < 9; k++) circ(hash(k + 70) * 360, 585 + hash(k + 80) * 60, 4 + hash(k) * 4, '#b5854a');
     // çiçekler
@@ -4473,9 +4956,9 @@ const End = {
     }
   },
   drawBunting(t) {
-    const col = FRIENDS[this.host].party, cols = [col, '#ffd23f', '#fff', '#4cc95a'];
+    const col = FRIENDS[this.host].party, cols = [col, '#ffd23f', '#ffffff', '#4cc95a'];
     for (let seg = 0; seg < 2; seg++) {
-      const x0 = seg * 640, x1 = x0 + 640, y0 = 72, sag = 46;
+      const x0 = seg * 640, x1 = x0 + 640, y0 = 62, sag = 39;
       const yAt = x => { const u = (x - x0) / 640; return y0 + Math.sin(u * Math.PI) * sag + Math.sin(t * 2 + seg) * 3; };
       ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.beginPath();
       for (let x = x0; x <= x1; x += 20) ctx.lineTo(x, yAt(x)); ctx.stroke();
@@ -4483,7 +4966,16 @@ const End = {
         const x = x0 + 30 + i * 50, y = yAt(x), sw = Math.sin(t * 3 + i) * 0.08;
         ctx.save(); ctx.translate(x, y); ctx.rotate(sw);
         ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(18, 0); ctx.lineTo(0, 34); ctx.closePath();
-        ctx.fillStyle = cols[(i + seg) % 4]; ctx.fill(); ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+        const flag = cols[(i + seg) % 4];
+        ctx.fillStyle = fade(0, 34, flag, shade(flag, -0.13));
+        ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+        ink('M-11 5 H11', null, '#ffffff83', 3);
+        ctx.restore();
+        if (i % 2 === 0) {
+          const bx = x + 25, by = yAt(bx) + 6;
+          glow(bx, by, 22 + Math.sin(t * 4 + i) * 5, '#fffca1de');
+          circ(bx, by, 6, '#fffadd', true);
+        }
       }
     }
   },
@@ -4536,7 +5028,7 @@ const End = {
   },
   draw() {
     const t = this.t, th = THEMES[Drive.theme] || THEMES.gunduz;
-    drawWorld(COURSE_LEN - CARX, t, Drive.theme, () => drawHostHouse(845, 418, t, this.host));
+    drawWorld(COURSE_LEN - CARX, t, Drive.theme, { garden: true, extra: () => drawHostHouse(815, 418, t, this.host) });
     this.drawLawn(t, th);
     // bahçede uçuşan kelebekler
     if (Drive.theme !== 'gece' && Drive.theme !== 'kar') for (let i = 0; i < 3; i++) {
@@ -4600,11 +5092,7 @@ const End = {
     this.cntA = left > 0 || this.banked === 0 ? 1 : Math.max(0, (this.cntA == null ? 1 : this.cntA) - 1 / 30);
     if (this.cntA > 0) {
       ctx.globalAlpha = this.cntA;
-      const sp = 1 + this.starPulse * 0.35;
-      ctx.save(); ctx.translate(60, 52); ctx.scale(sp, sp);
-      ctx.lineWidth = 5; ctx.strokeStyle = '#b8860b'; starPath(0, 0, 34, 16); ctx.fillStyle = '#ffd93b'; ctx.fill(); ctx.stroke();
-      ctx.restore();
-      text(String(left), 104, 56, 54, '#fff', { align: 'left', stroke: OUT, lw: 10 });
+      drawStarCount(left, this.starPulse, t);
       ctx.globalAlpha = 1;
     }
     if (this.banked > 0) text('+' + this.banked, JAR.x, JAR.y + 26, 34, '#ffd93b', { stroke: OUT, lw: 8 });
@@ -4694,7 +5182,7 @@ const End = {
 const muteBtn = new Button({ x: 1222, y: 44, r: 28, bg: '#495057' });
 // sesi kapatmak iki dokunuş ister (yanlışlıkla kapanıp sesli yönergeler kaybolmasın); açmak tek dokunuş
 let muteArm = 0;
-muteBtn.drawIcon = (t, r) => emoji(Snd.muted || muteArm > 0 ? '🔇' : '🔊', 0, 0, r * 1.0);
+muteBtn.drawIcon = (t, r) => drawSymbol(Snd.muted || muteArm > 0 ? '🔇' : '🔊', 0, 0, r, t);
 const fsBtn = new Button({ x: 1160, y: 44, r: 28, bg: '#495057' });
 fsBtn.drawIcon = (t, r) => { ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.lineCap = 'round';
   for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.beginPath(); ctx.moveTo(sx * 12, sy * 4); ctx.lineTo(sx * 12, sy * 12); ctx.lineTo(sx * 4, sy * 12); ctx.stroke(); } };
