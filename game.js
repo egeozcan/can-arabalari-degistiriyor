@@ -1157,7 +1157,7 @@ const WHEEL_R = [30, 50, 33, 30, 34, 34, 34, 32, 33, 34, 34];
 const ART_RES = 256;
 const artCv = document.createElement('canvas');
 artCv.width = artCv.height = ART_RES * 2;
-const artCtx = artCv.getContext('2d');
+const artCtx = artCv.getContext('2d', { willReadFrequently: true });
 let artMarks = 0;
 function artClear() { artCtx.setTransform(1, 0, 0, 1, 0, 0); artCtx.clearRect(0, 0, artCv.width, artCv.height); }
 function artSave() {
@@ -1171,7 +1171,10 @@ function artLoad() {
     const s = localStorage.getItem('cade-wheel-art');
     if (!s) return;
     const im = new Image();
-    im.onload = () => { artCtx.setTransform(1, 0, 0, 1, 0, 0); artCtx.drawImage(im, 0, 0, artCv.width, artCv.height); artMarks = 1; };
+    im.onload = () => {
+      if (artMarks) return;
+      artCtx.drawImage(im, 0, 0, artCv.width, artCv.height); artMarks = 1;
+    };
     im.src = s;
   } catch (e) { /* yok say */ }
 }
@@ -1342,28 +1345,36 @@ function drawJar(x, y, fill, t, s = 1, shake = 0) {
   ctx.beginPath(); rr(-w / 2 + 2, -h + 2, w - 4, 16, 6); ctx.fillStyle = '#ff6b6b'; ctx.fill(); ctx.stroke();
   ctx.restore();
 }
-function cwPath(sc, k = 1) {
-  ctx.beginPath();
-  CW.pts.forEach((p, i) => { if (i) ctx.lineTo(p[0] * sc * k, p[1] * sc * k); else ctx.moveTo(p[0] * sc * k, p[1] * sc * k); });
-  ctx.closePath();
+function cwPath(sc, k = 1, pen = ctx, points = CW.pts) {
+  pen.beginPath();
+  for (const [x, y] of points) pen.lineTo(x * sc * k, y * sc * k);
+  pen.closePath();
 }
 // rm: şekil biriminin (1.0) piksel karşılığı
 function drawCustomWheel(rm) {
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 5; ctx.strokeStyle = OUT;
-  cwPath(rm); ctx.fillStyle = '#33323d'; ctx.fill(); ctx.stroke();
-  cwPath(rm, 0.63); ctx.fillStyle = '#dfe4ea'; ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
-  const np = CW.pts.length;
-  for (let i = 0; i < 5; i++) {
-    const p = CW.pts[Math.floor(i * np / 5)], d = Math.hypot(p[0], p[1]) || 1;
-    ctx.beginPath(); ctx.moveTo(p[0] / d * rm * 0.1, p[1] / d * rm * 0.1);
-    ctx.lineTo(p[0] * rm * 0.61, p[1] * rm * 0.61); ctx.stroke();
+  const big = rm > 100, hub = rm * Math.min(0.2, CW.minR * 0.28);
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.strokeStyle = OUT;
+  cwPath(rm); ctx.fillStyle = fade(-rm, rm, '#646787', '#393958', '#242138'); ctx.fill();
+  if (big) {
+    cwPath(rm, 0.925); ctx.strokeStyle = '#ffffff35'; ctx.lineWidth = 6; ctx.stroke();
+    cwPath(rm, 0.76); ctx.strokeStyle = '#1c183552'; ctx.lineWidth = 8; ctx.stroke();
   }
-  circ(0, 0, rm * Math.min(0.2, CW.minR * 0.28), '#ff5a5a', true);
+  ctx.strokeStyle = OUT; ctx.lineWidth = big ? 9 : 3;
+  cwPath(rm, 0.64); ctx.fillStyle = fade(-rm * 0.6, rm * 0.6, '#fff', '#c4e3fb', '#7293c5'); ctx.fill(); ctx.stroke();
+  ctx.save(); ctx.clip();
+  for (let i = 0; i < 5; i++) {
+    const a = cwAng(i, 5);
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * rm, Math.sin(a) * rm); ctx.stroke();
+  }
+  ctx.restore();
+  circ(0, 0, hub, fade(-hub, hub, '#ff929b', '#ff416a', '#c12658'), true);
+  ell(-hub * 0.28, -hub * 0.4, hub * 0.32, hub * 0.17, -0.5, '#fff');
   ctx.save(); cwPath(rm, 0.995); ctx.clip();
   ctx.drawImage(artCv, -rm, -rm, rm * 2, rm * 2);
   ctx.restore();
-  ctx.lineWidth = 5; ctx.strokeStyle = OUT;
+  ctx.lineWidth = big ? 7 : 5; ctx.strokeStyle = OUT;
   cwPath(rm); ctx.stroke();
 }
 
@@ -2839,6 +2850,15 @@ function drawWorkshopWall(t, wig) {
     ink('M-41 19 Q-32 -9 0 -9 Q32 -9 41 19 Z', fade(-9, 20, '#67eeeb', '#179fba'));
     box(-46, 16, 92, 10, 5, '#a4f8e9', OUT, 4); ctx.restore();
   }
+  if (wig) drawWorkshopWindow(t, wig);
+  // Zemin karoları
+  ctx.fillStyle = fade(520, H, '#a76961', '#f7ac77'); ctx.fillRect(0, 520, W, H - 520);
+  ctx.strokeStyle = '#7833494d'; ctx.lineWidth = 4; ctx.beginPath();
+  for (let i = -7; i <= 7; i++) { ctx.moveTo(640 + i * 95, 520); ctx.lineTo(640 + i * 195, H); }
+  for (const y of [546, 588, 646, 718]) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  ctx.stroke(); ctx.restore();
+}
+function drawWorkshopWindow(t, wig) {
   // Manzaralı pencere: güneşin ortasından çıta geçmesin.
   box(458, 141, 364, 192, 27, '#b87247', '#87504a', 5);
   box(463, 140, 354, 185, 23, '#fff3cb');
@@ -2855,12 +2875,6 @@ function drawWorkshopWall(t, wig) {
   ctx.restore();
   box(633, 148, 14, 171, 4, '#fff5ce', '#98584c');
   box(446, 315, 388, 18, 8, '#ffd28c', '#975349', 4);
-  // Zemin karoları
-  ctx.fillStyle = fade(520, H, '#a76961', '#f7ac77'); ctx.fillRect(0, 520, W, H - 520);
-  ctx.strokeStyle = '#7833494d'; ctx.lineWidth = 4; ctx.beginPath();
-  for (let i = -7; i <= 7; i++) { ctx.moveTo(640 + i * 95, 520); ctx.lineTo(640 + i * 195, H); }
-  for (const y of [546, 588, 646, 718]) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
-  ctx.stroke(); ctx.restore();
 }
 function drawBoard(x, fill) {
   box(x, 148, 224, 201, 16, '#993f354a');
@@ -2998,7 +3012,11 @@ const Garage = {
       else if (cat.icons) emoji(cat.icons[c.i], cx, cy, m * 0.5);
       else if (key === 'wheels') {
         drawWheel(c.i, cx, cy, m * 0.3, t * 1.5, true);
-        if (c.i === 10) emoji('✏️', c.x + c.w - 26, c.y + 26, 36);
+        if (c.i === 10) {
+          drawPaintbrush(cx + 50, cy + 40, 0.9, '#ff4081');
+          glint(cx + 51, cy - 44, 13 + 4 * Math.sin(t * 5), '#ffb800');
+          glint(cx - 54, cy - 25, 10, '#33bcff');
+        }
       }
       else {
         const tmp = Object.assign({}, car, { [key]: c.i, mud: [], honkT: 0, squash: 0, hatLift: 0, hatV: 0 });
@@ -3222,303 +3240,535 @@ const Garage = {
 // ---------------- Tekerlek atölyesi (kendi tekerleğinin şeklini ve boyasını yap)
 const WCOLORS = ['#ff4747', '#ff9f1c', '#ffd23f', '#4cc95a', '#3d8bff', '#9b5de5', '#ff6fb5', '#25c4c4', '#ffffff', '#4b4b6e', '#8b5a2b', '#ffe066'];
 const WSTAMPS = ['⭐', '❤️', '🌸', '🌈', '⚡', '🐞', '👑', '🍭'];
-const WS_CX = 396, WS_CY = 396, WS_R = 228;
-const WS_BTN_ON = '#ffd43b', WS_BTN_OFF = '#d0ebff';
+const WS_CX = 390, WS_CY = 380, WS_R = 224;
+const WS_BTN_ON = '#ffd43b', WS_BTN_OFF = '#c6eaff';
 const BUMP_TXT = ['Düz yol', 'Hafif sallanıyor', 'Tümsekli!', 'Çok tümsekli!!', 'ÇILGIN TÜMSEK!!!'];
+const WS_ROAD = { x: 704, y: 488, w: 388, h: 178 };
+const WS_COUNT = { x: 841, y: 355, r: 40 };
+const WS_METER = { x: 717, y: 416, w: 496, h: 53 };
+
+function drawPaintbrush(x, y, scale, color) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.rotate(0.7);
+  ctx.lineJoin = 'round';
+  ink('M-7 6 Q-9 -34 0 -36 Q9 -34 7 6Z', '#ffb52e');
+  ink('M-10 10 Q-20 27 1 36 Q-1 32 9 25 Q16 18 10 10Z', color);
+  box(-11, 0, 22, 12, 3, fade(0, 12, '#fff', '#a7c7e9'), OUT);
+  ell(-6, 20, 2, 4, -0.5, '#ffffffb0');
+  ctx.restore();
+}
+
+function drawPinwheel(t, r) {
+  for (let i = 0; i < 6; i++) {
+    const k = clamp((t % 2.8 - i * 0.1) * 4, 0, 1);
+    ctx.save(); ctx.rotate(i * TAU / 6 + t * 0.6);
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2.5;
+    ell(0, -r * (0.25 + 0.25 * k), r * 0.21, r * (0.12 + 0.24 * k), 0.35, WCOLORS[i], true);
+    ctx.restore();
+  }
+  circ(0, 0, r * 0.19, '#fff', true);
+}
+
+// Şeklin örnekleri eşit açılı. Işın ile o açıdaki kenarın kesişimi,
+// yıldızın girintisinde de çubuğun ucunda da gerçek boyama sınırını verir.
+function wheelEdge(a) {
+  const pts = CW.pts, n = pts.length;
+  const i = Math.floor(((a + Math.PI / 2) / TAU + 2) * n) % n;
+  const [x, y] = pts[i], [u, v] = pts[(i + 1) % n];
+  return WS_R * (x * v - y * u) / (Math.cos(a) * (v - y) - Math.sin(a) * (u - x));
+}
+
+// Sivri uçlarda da boyanın dış çizginin altında kaybolmaması için
+// en yakın kenara olan uzaklığı bul.
+function wheelClearance(x, y) {
+  let minSq = Infinity;
+  for (let i = 0; i < CW.pts.length; i++) {
+    const [ax, ay] = CW.pts[i], [bx, by] = CW.pts[(i + 1) % CW.pts.length];
+    const dx = bx - ax, dy = by - ay, u = x / WS_R - ax, v = y / WS_R - ay;
+    const k = clamp((u * dx + v * dy) / (dx * dx + dy * dy), 0, 1);
+    minSq = Math.min(minSq, (u - k * dx) ** 2 + (v - k * dy) ** 2);
+  }
+  return WS_R * Math.sqrt(minSq);
+}
 
 const WheelStudio = {
+  color: 'rainbow', brushW: 52, kind: 'brush', stamp: 0, mode: 'shape', magic: true,
   enter() {
-    this.t = 0;
-    this.color = this.color || WCOLORS[0];
-    this.brushW = this.brushW || 28;
-    this.kind = this.kind || 'brush';
-    this.stamp = this.stamp || 0;
-    this.mode = this.mode || 'shape';
-    this.drawing = false; this.last = null; this.drag = -1;
+    this.t = this.travel = this.spin = this.boost = this.roadDist = this.carHop = 0;
+    this.polyWig = this.meterWig = 0;
+    this.pointer = null; this.drag = -1;
     this.hist = []; this.lastLv = this.bumpLv(); this.touched = false;
     car.wheels = 10;
+    this.preview = { ...car, mud: [], honkT: 0, squash: 0, hatLift: 0, hatV: 0, wheelA: 0 };
     this.btns = [];
-    const add = (b, mode) => { b.mode = mode; this.btns.push(b); return b; };
-    const reshape = () => { cwBuild(); cwSave(); };
-
-    // sekmeler
-    [['shape', '🔷', 250], ['paint', '🎨', 390]].forEach(([m, ic, y]) => add(new Button({
-      x: 78, y, r: 46, bg: WS_BTN_OFF, icon: ic, sel: () => this.mode === m,
-      onClick: () => { if (this.mode !== m) { say(m === 'shape' ? 'Köşeleri çek!' : 'Boya ve süsle!', true); this.touched = false; } this.mode = m; this.drag = -1; this.drawing = false; Snd.pop(); },
-    })));
-
-    // ---- şekil
-    CW_PRESETS.forEach((pr, i) => add(new Button({
-      x: 755 + (i % 6) * 86, y: 196 + Math.floor(i / 6) * 90, r: 39, bg: WS_BTN_OFF,
-      onClick: () => { this.snap(); CW.sh = pr.make(); reshape(); Snd.pop(); sparkle(WS_CX, WS_CY, 0.8, 8); },
-      drawIcon: (t, r) => {
-        const o = shapeOutline(pr.make()), k = r * 0.8;
-        ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = OUT;
-        ctx.beginPath(); o.forEach((p, j) => j ? ctx.lineTo(p[0] * k, p[1] * k) : ctx.moveTo(p[0] * k, p[1] * k)); ctx.closePath();
-        ctx.fillStyle = '#33323d'; ctx.fill(); ctx.stroke();
-        ctx.beginPath(); o.forEach((p, j) => j ? ctx.lineTo(p[0] * k * 0.5, p[1] * k * 0.5) : ctx.moveTo(p[0] * k * 0.5, p[1] * k * 0.5)); ctx.closePath();
-        ctx.fillStyle = '#dfe4ea'; ctx.fill();
-      },
-    }), 'shape'));
-    const setCount = d => {
-      const n = clamp(CW.sh.r.length + d, 3, 16);
-      if (n === CW.sh.r.length) return;
-      this.snap();
-      CW.sh = { smooth: CW.sh.smooth, r: cwResample(CW.sh.r, n) }; reshape(); Snd.click();
+    const add = (o, mode) => {
+      const b = new Button({ bg: WS_BTN_OFF, ...o, mode });
+      this.btns.push(b); return b;
     };
-    add(new Button({ x: 770, y: 400, r: 38, bg: WS_BTN_OFF, onClick: () => { setCount(-1); say('Daha az köşe!', true); },
-      drawIcon: () => { ctx.fillStyle = OUT; ctx.fillRect(-14, -4, 28, 8); } }), 'shape');
-    add(new Button({ x: 930, y: 400, r: 38, bg: WS_BTN_OFF, onClick: () => { setCount(1); say('Daha çok köşe!', true); },
-      drawIcon: () => { ctx.fillStyle = OUT; ctx.fillRect(-14, -4, 28, 8); ctx.fillRect(-4, -14, 8, 28); } }), 'shape');
-    add(new Button({ x: 1035, y: 400, r: 38, bg: WS_BTN_OFF,
-      onClick: () => { this.snap(); CW.sh = { smooth: !CW.sh.smooth, r: CW.sh.r }; reshape(); Snd.click(); say(CW.sh.smooth ? 'Yumuşak!' : 'Sivri!', true); },
-      drawIcon: () => { // yumuşak: yuvarlak bulut · sivri: dikenli yıldız (yazısız)
+
+    for (const [mode, y] of [['shape', 208], ['paint', 345]]) add({
+      x: 74, y, r: 51, sel: () => this.mode === mode,
+      drawIcon: (t, r) => {
+        if (mode === 'paint') { drawSymbol('🎨', 0, 0, r, t); return; }
+        ctx.lineWidth = 4; ctx.strokeStyle = OUT;
+        starPath(0, 0, 32, 18); ctx.fillStyle = '#4dabf7'; ctx.fill(); ctx.stroke();
+        for (let i = 0; i < 5; i++) circ(32 * Math.cos(cwAng(i, 5)), 32 * Math.sin(cwAng(i, 5)), 5, '#fff', true);
+      },
+      onClick: () => {
+        if (this.mode !== mode) {
+          this.mode = mode; this.touched = false; this.spin = 0;
+          say(mode === 'shape' ? 'Köşeleri çek!' : 'Boya ve süsle!', true);
+          this.syncButtons();
+        }
+        Snd.pop();
+      },
+    });
+
+    // Hazır şekillerin küçük resimleri her karede yeniden hesaplanmaz.
+    CW_PRESETS.forEach((pr, i) => {
+      const shape = pr.make(), pts = shapeOutline(shape);
+      add({
+        x: 743 + (i % 6) * 89, y: 167 + Math.floor(i / 6) * 91, r: 38,
+        sel: () => shape.smooth === CW.sh.smooth && shape.r.length === CW.sh.r.length && shape.r.every((v, j) => v === CW.sh.r[j]),
+        onClick: () => { this.reshape(pr.make()); Snd.pop(); sparkle(WS_CX, WS_CY, 0.8, 8); },
+        drawIcon: (t, r) => {
+          ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = OUT;
+          cwPath(r * 0.78, 1, ctx, pts); ctx.fillStyle = fade(-r, r, '#74799b', '#25223a'); ctx.fill(); ctx.stroke();
+          cwPath(r * 0.78, 0.52, ctx, pts); ctx.fillStyle = '#d6f1ff'; ctx.fill();
+        },
+      }, 'shape');
+    });
+    for (const delta of [-1, 1]) add({
+      x: WS_COUNT.x + delta * 87, y: WS_COUNT.y, r: 37,
+      onClick: () => {
+        const n = clamp(CW.sh.r.length + delta, 3, 16);
+        Snd.click(); this.polyWig = 1;
+        if (n === CW.sh.r.length) return;
+        this.reshape({ smooth: CW.sh.smooth, r: cwResample(CW.sh.r, n) });
+        say(delta < 0 ? 'Daha az köşe!' : 'Daha çok köşe!', true);
+      },
+      drawIcon: () => {
+        box(-16, -4, 32, 8, 4, OUT);
+        if (delta > 0) box(-4, -16, 8, 32, 4, OUT);
+      },
+    }, 'shape');
+    add({ x: 1050, y: 355, r: 38,
+      onClick: () => {
+        this.reshape({ smooth: !CW.sh.smooth, r: CW.sh.r });
+        Snd.click(); say(CW.sh.smooth ? 'Yumuşak!' : 'Sivri!', true);
+      },
+      drawIcon: () => {
         ctx.beginPath();
         if (CW.sh.smooth) for (let i = 0; i <= 60; i++) { const a = i / 60 * TAU, r = 19 + Math.sin(a * 5) * 4; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-        else for (let i = 0; i < 14; i++) { const a = i / 14 * TAU - Math.PI / 2, r = i % 2 ? 11 : 24; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        else starPath(0, 0, 26, 12, 7);
         ctx.closePath(); ctx.fillStyle = CW.sh.smooth ? '#4dabf7' : '#ff6b6b'; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = OUT; ctx.lineJoin = 'round'; ctx.stroke();
-      } }), 'shape');
-    add(new Button({ x: 1140, y: 400, r: 44, bg: '#ff922b', icon: '🎲',
-      onClick: () => { this.snap(); CW.sh = cwRandomShape(); reshape(); Snd.boing(); sparkle(WS_CX, WS_CY, 0.8, 8); } }), 'shape');
+      },
+    }, 'shape');
+    add({ x: 1173, y: 355, r: 42, bg: '#ff922b', icon: '🎲',
+      onClick: () => { this.reshape(cwRandomShape()); Snd.boing(); sparkle(WS_CX, WS_CY, 0.8, 8); } }, 'shape');
 
-    // ---- boya: renkler
-    WCOLORS.forEach((c, i) => add(new Button({
-      x: 755 + (i % 6) * 86, y: 178 + Math.floor(i / 6) * 76, r: 33, bg: WS_BTN_OFF,
-      sel: () => this.kind === 'brush' && this.color === c,
+    // Sağdaki büyük ikili: tek fırça veya altılı çiçek. Silgi hep tek çalışır.
+    for (const magic of [true, false]) add({
+      x: 1189, y: magic ? 162 : 253, r: 39,
+      sel: () => this.kind !== 'erase' && this.magic === magic,
+      drawIcon: (t, r) => magic ? drawPinwheel(t, r) : drawPaintbrush(0, 0, 0.88, this.inkColor(0)),
+      onClick: () => {
+        this.magic = magic;
+        if (this.kind === 'erase') this.kind = 'brush';
+        this.touched = false; Snd.pop();
+      },
+    }, 'paint');
+
+    const colorButton = (c, x, y) => add({
+      x, y, r: 33, sel: () => this.kind === 'brush' && this.color === c,
       onClick: () => { this.color = c; this.kind = 'brush'; Snd.click(); },
-      drawIcon: () => { ctx.lineWidth = 4; ctx.strokeStyle = OUT; circ(0, 0, 23, c, true); },
-    }), 'paint'));
-
-    // çıkartmalar
-    WSTAMPS.forEach((em, i) => add(new Button({
-      x: 790 + (i % 4) * 100, y: 330 + Math.floor(i / 4) * 82, r: 38, bg: WS_BTN_OFF,
+      drawIcon: (t, r) => {
+        ctx.lineWidth = 3; ctx.strokeStyle = OUT;
+        if (c === 'rainbow') {
+          for (let i = 0; i < 6; i++) {
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 24, cwAng(i, 6), cwAng(i + 1, 6) + 0.02);
+            ctx.fillStyle = WCOLORS[i]; ctx.fill();
+          }
+        }
+        circ(0, 0, 24, c === 'rainbow' ? null : c, true); ell(-7, -13, 9, 4, -0.5, '#ffffffaa');
+      },
+    }, 'paint');
+    WCOLORS.forEach((c, i) => colorButton(c, 740 + (i % 6) * 74, 164 + Math.floor(i / 6) * 83));
+    WSTAMPS.forEach((em, i) => add({
+      x: 740 + (i % 4) * 75, y: 337 + Math.floor(i / 4) * 84, r: 34,
       sel: () => this.kind === 'stamp' && this.stamp === i,
       onClick: () => { this.stamp = i; this.kind = 'stamp'; Snd.pop(); },
-      drawIcon: () => emoji(em, 0, 0, 50),
-    }), 'paint'));
-
-    // fırça kalınlıkları
-    [12, 28, 52].forEach((w, i) => add(new Button({
-      x: 764 + i * 82, y: 500, r: 36, bg: WS_BTN_OFF,
+      drawIcon: () => emoji(em, 0, 0, 44),
+    }, 'paint'));
+    [12, 28, 52].forEach((w, i) => add({
+      x: 1046 + i * 75, y: 337, r: 33,
       sel: () => this.kind === 'brush' && this.brushW === w,
       onClick: () => { this.brushW = w; this.kind = 'brush'; Snd.click(); },
-      drawIcon: () => { ctx.lineWidth = 3; ctx.strokeStyle = OUT; circ(0, 0, w * 0.42, this.color, true); },
-    }), 'paint'));
+      drawIcon: () => { ctx.lineWidth = 3; ctx.strokeStyle = OUT; circ(0, 0, w * 0.42, this.inkColor(0), true); },
+    }, 'paint'));
+    colorButton('rainbow', 1046, 421);
+    add({ x: 1121, y: 421, r: 33, icon: '🧽', sel: () => this.kind === 'erase',
+      onClick: () => { this.kind = 'erase'; this.touched = true; Snd.click(); } }, 'paint');
+    add({ x: 1196, y: 421, r: 33, icon: '🗑️',
+      onClick: () => {
+        if (!artMarks) { Snd.click(); return; }
+        this.snap(true); artClear(); artMarks = 0; artSave(); Snd.poof();
+      } }, 'paint');
 
-    add(new Button({ x: 1035, y: 500, r: 36, bg: WS_BTN_OFF, icon: '🧽', sel: () => this.kind === 'erase',
-      onClick: () => { this.kind = 'erase'; Snd.click(); } }), 'paint');
-    add(new Button({ x: 1130, y: 500, r: 36, bg: WS_BTN_OFF, icon: '🗑️',
-      onClick: () => { this.snap(); artClear(); artMarks = 0; artSave(); Snd.poof(); } }), 'paint');
-
-    // ↩️ geri al (son değişikliği geri getirir); çıkış yalnızca ✅
-    this.undoBtn = add(new Button({ x: 762, y: 594, r: 46, bg: '#868e96', icon: '↩️', onClick: () => this.undo() }));
-    add(new Button({ x: 1128, y: 594, r: 56, bg: '#40c057', icon: '✅', onClick: () => this.finish() }));
-
+    this.undoBtn = add({ x: 74, y: 598, r: 48, icon: '↩️', onClick: () => this.undo() });
+    add({ x: 1040, y: 567, r: 34, bg: '#ff922b', icon: '📯', pulse: true, onClick: () => this.testRide() });
+    add({ x: 1172, y: 578, r: 60, bg: '#40c057', icon: '✅', onClick: () => this.finish() });
+    this.syncButtons();
     Music.play('garage');
     say('Tekerleğini yap!', true);
   },
 
-  // geri alma için şimdiki hâli sakla
-  snap() {
-    let art = null;
-    try { art = artCtx.getImageData(0, 0, artCv.width, artCv.height); } catch (e) { /* */ }
-    this.hist.push({ sh: JSON.parse(JSON.stringify(CW.sh)), art, marks: artMarks });
+  syncButtons() {
+    this.undoBtn.bg = this.hist.length ? '#ff922b' : '#adb5bd';
+    for (const b of this.btns) {
+      if (b.mode) b.visible = b.mode === this.mode;
+      if (b.visible && b.sel) b.bg = b.sel() ? WS_BTN_ON : WS_BTN_OFF;
+    }
+  },
+  // Her harekete bir geri alma adımı. Şekil değişirken boyayı kopyalama.
+  snap(paint = false) {
+    this.hist.push(paint
+      ? { art: artCtx.getImageData(0, 0, artCv.width, artCv.height), marks: artMarks }
+      : { sh: { smooth: CW.sh.smooth, r: CW.sh.r.slice() } });
     if (this.hist.length > 15) this.hist.shift();
   },
   undo() {
     const h = this.hist.pop();
     if (!h) { Snd.click(); return; }
-    CW.sh = h.sh; cwBuild(); cwSave();
-    if (h.art) { artCtx.setTransform(1, 0, 0, 1, 0, 0); artCtx.putImageData(h.art, 0, 0); artMarks = h.marks; artSave(); }
+    if (h.sh) { CW.sh = h.sh; cwBuild(); cwSave(); }
+    else { artCtx.putImageData(h.art, 0, 0); artMarks = h.marks; artSave(); }
+    this.spin = 0; this.touched = true;
     Snd.wiu(); poof(WS_CX, WS_CY, 0.8);
   },
+  reshape(sh) {
+    this.snap(); this.spin = 0;
+    CW.sh = sh; cwBuild(); cwSave();
+    this.boost = 0.6;
+  },
   bumpLv() { return CW.bump < 1.5 ? 0 : CW.bump < 5 ? 1 : CW.bump < 10 ? 2 : CW.bump < 17 ? 3 : 4; },
-  // ekran noktası -> çizim kanvası noktası
-  artP(p) { const k = ART_RES / WS_R; return { x: (p.x - WS_CX) * k + ART_RES, y: (p.y - WS_CY) * k + ART_RES }; },
-  clampP(p) {
-    const dx = p.x - WS_CX, dy = p.y - WS_CY, d = Math.hypot(dx, dy), m = WS_R * 0.97;
-    return d <= m ? p : { x: WS_CX + dx / d * m, y: WS_CY + dy / d * m };
+  inkColor(i) {
+    return this.color === 'rainbow' ? WCOLORS[(i + Math.floor(this.travel / 32)) % 6] : this.color;
   },
-  paint(a, b) {
-    const pa = this.artP(a), pb = this.artP(b);
-    const erase = this.kind === 'erase';
-    const w = erase ? 68 : this.brushW;
-    artCtx.setTransform(1, 0, 0, 1, 0, 0);
+  // Tekerleğin merkezine göre, dönüşü geri alınmış ekran noktaları.
+  angle() { return -TAU * this.spin * this.spin; },
+  local(p) {
+    const a = -this.angle(), x = p.x - WS_CX, y = p.y - WS_CY;
+    return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) };
+  },
+  marks(p, bloom = false) {
+    if (this.kind === 'erase') return [{ x: p.x, y: p.y, size: 60 }];
+    const stamp = this.kind === 'stamp', d = Math.hypot(p.x, p.y);
+    const marks = [];
+    for (let i = 0; i < (this.magic ? 6 : 1); i++) {
+      const a = Math.atan2(p.y, p.x) + i * TAU / 6, edge = wheelEdge(a);
+      const dx = Math.cos(a), dy = Math.sin(a);
+      let r = bloom ? edge * 0.56 : Math.min(d, edge - (stamp ? Math.min(46, edge * 0.4) : 9));
+      const margin = stamp ? Math.min(18, edge * 0.2) : 9;
+      let room = wheelClearance(r * dx, r * dy);
+      while (room < margin && r > 8) {
+        r -= 6;
+        room = wheelClearance(r * dx, r * dy);
+      }
+      const size = stamp ? Math.min(84, room * 1.65, this.magic ? r * 0.96 : Infinity)
+        : Math.min(this.brushW * WS_R / ART_RES, bloom ? r * 0.84 : Infinity);
+      marks.push({ x: r * dx, y: r * dy, size });
+    }
+    return marks;
+  },
+  paint(p) {
+    const next = this.marks(p, this.bloom), erase = this.kind === 'erase';
+    const k = ART_RES / WS_R;
+    artCtx.save();
+    artCtx.setTransform(k, 0, 0, k, ART_RES, ART_RES);
+    cwPath(WS_R, 1, artCtx); artCtx.clip();
     artCtx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
-    artCtx.lineCap = 'round'; artCtx.lineJoin = 'round';
-    artCtx.lineWidth = w; artCtx.strokeStyle = erase ? '#000' : this.color;
-    artCtx.beginPath(); artCtx.moveTo(pa.x, pa.y); artCtx.lineTo(pb.x, pb.y); artCtx.stroke();
-    artCtx.beginPath(); artCtx.arc(pb.x, pb.y, w / 2, 0, TAU);
-    artCtx.fillStyle = erase ? '#000' : this.color; artCtx.fill();
-    artCtx.globalCompositeOperation = 'source-over';
-    artMarks++;
+    artCtx.lineCap = 'round';
+    next.forEach(({ x, y, size }, i) => {
+      if (this.kind === 'stamp') {
+        artCtx.font = `${size}px ${EMOJI}`;
+        artCtx.textAlign = 'center'; artCtx.textBaseline = 'middle';
+        artCtx.fillText(WSTAMPS[this.stamp], x, y + size * 0.06);
+      } else {
+        artCtx.lineWidth = size;
+        if (this.last) {
+          const prev = this.last[i];
+          artCtx.strokeStyle = this.inkColor(i);
+          artCtx.beginPath(); artCtx.moveTo(prev.x, prev.y); artCtx.lineTo(x, y); artCtx.stroke();
+        } else {
+          // Tek dokunuşta sıfır uzunluklu çizgi bazı tarayıcılarda görünmez.
+          artCtx.fillStyle = this.inkColor(i);
+          artCtx.beginPath(); artCtx.arc(x, y, artCtx.lineWidth / 2, 0, TAU); artCtx.fill();
+        }
+      }
+    });
+    artCtx.restore();
+    this.last = next; this.previous = p; artMarks++;
   },
-  stampAt(p) {
-    const a = this.artP(p);
-    artCtx.setTransform(1, 0, 0, 1, 0, 0);
-    artCtx.font = `96px ${EMOJI}`;
-    artCtx.textAlign = 'center'; artCtx.textBaseline = 'middle';
-    artCtx.fillStyle = '#000';
-    artCtx.fillText(WSTAMPS[this.stamp], a.x, a.y + 6);
-    artMarks++;
-    sparkle(p.x, p.y, 0.75, 7);
-  },
-  // şekil köşesi (ekran noktası)
+
   handleP(i) {
-    const n = CW.sh.r.length, a = cwAng(i, n), r = CW.sh.r[i] * WS_R;
-    return { x: WS_CX + Math.cos(a) * r, y: WS_CY + Math.sin(a) * r };
+    const a = cwAng(i, CW.sh.r.length), r = CW.sh.r[i] * WS_R;
+    return { x: Math.cos(a) * r, y: Math.sin(a) * r };
   },
-  nearestHandle(p) {
-    let best = -1, bd = 1e9;
-    for (let i = 0; i < CW.sh.r.length; i++) { const h = this.handleP(i), d = Math.hypot(h.x - p.x, h.y - p.y); if (d < bd) { bd = d; best = i; } }
-    return best;
+  grab(p) {
+    let best = Infinity;
+    for (let i = 0; i < CW.sh.r.length; i++) {
+      const h = this.handleP(i), d = Math.hypot(h.x - p.x, h.y - p.y);
+      if (d < best) { this.drag = i; best = d; }
+    }
+    this.pulled = false;
+    this.offset = best < 34 ? CW.sh.r[this.drag] * WS_R - Math.hypot(p.x, p.y) : 0;
+    if (best >= 34) this.pull(p);
+    Snd.click();
   },
   pull(p) {
-    const r = clamp(Math.hypot(p.x - WS_CX, p.y - WS_CY) / WS_R, CW_MIN, 1);
+    const r = clamp((Math.hypot(p.x, p.y) + this.offset) / WS_R, CW_MIN, 1);
+    if (Math.abs(CW.sh.r[this.drag] - r) < 0.01) return;
+    if (!this.pulled) { this.snap(); this.pulled = true; }
     CW.sh.r[this.drag] = Math.round(r * 50) / 50;
     cwBuild();
   },
-
+  testRide() {
+    if (this.carHop > 0 && this.spin > 0) return;
+    this.touched = true;
+    this.spin = this.boost = this.carHop = 1;
+    Snd.boing(); Snd.horn(car.horn);
+  },
   update(dt) {
     this.t += dt;
-    // tümsek ölçeri değişince söylenir (okuyamayan çocuk duyar)
     const lv = this.bumpLv();
-    if (lv !== this.lastLv && this.drag < 0) { this.lastLv = lv; say(BUMP_TXT[lv], true); }
-    this.undoBtn.bg = this.hist.length ? '#ff922b' : '#adb5bd';
-    this.polyWig = Math.max(0, (this.polyWig || 0) - dt * 2.5); this.meterWig = Math.max(0, (this.meterWig || 0) - dt * 1.5); this.carHop = Math.max(0, (this.carHop || 0) - dt * 1.4);
-    for (const b of this.btns) {
-      if (b.mode) b.visible = b.mode === this.mode;
-      if (b.sel) b.bg = b.sel() ? WS_BTN_ON : WS_BTN_OFF;
+    if (lv !== this.lastLv && this.drag < 0) {
+      this.lastLv = lv; this.meterWig = 1;
+      say(BUMP_TXT[lv], true);
     }
+    this.polyWig = Math.max(0, this.polyWig - dt * 2.5);
+    this.meterWig = Math.max(0, this.meterWig - dt * 1.5);
+    if (this.pointer === null) this.spin = Math.max(0, this.spin - dt * 0.95);
+    this.boost = Math.max(0, this.boost - dt);
+    this.roadDist += dt * (106 + this.boost * 330);
+    const c = this.preview;
+    c.wheelA += dt * (5 + this.boost * 16);
+    c.squash = Math.max(0, c.squash - dt * 3);
+    if (this.carHop > 0) {
+      this.carHop = Math.max(0, this.carHop - dt * 1.4);
+      if (!this.carHop) {
+        c.squash = 0.25 + lv * 0.09; Snd.thud();
+        for (let i = 0; i < 5 + lv * 2; i++) {
+          const side = i % 2 ? -1 : 1;
+          addP({ x: WS_ROAD.x + 168 + side * 48, y: WS_ROAD.y + 150, vx: side * rand(40, 140),
+            vy: rand(-120, -40), size: rand(4, 9), grow: 13, life: 0.35, col: '#fff3cb' });
+        }
+      }
+    }
+    this.syncButtons();
   },
 
   draw() {
     const t = this.t, shape = this.mode === 'shape';
-    ctx.fillStyle = fade(0, H, '#a0ebf9', '#71b4f4'); ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < 14; i++) {
-      const x = (i * 137 + t * 14) % (W + 240) - 120, y = 60 + (i % 5) * 142;
-      circ(x, y, 26 + (i % 3) * 24, 'rgba(255,255,255,0.4)');
+    drawWorkshopWall(t);
+    workshopHeading('TEKERLEK ATÖLYESİ', 640, 56, 52);
+    workshopPanel(681, 102, 573, 586, '#278fc4');
+    if (shape) this.drawShapePanel();
+    else {
+      box(1149, 119, 80, 177, 40, '#82c6dc');
+      box(701, 295, 300, 168, 32, '#ffdda3');
+      box(1011, 295, 222, 168, 32, '#bce6ed');
     }
-    workshopHeading('TEKERLEK ATÖLYESİ', 640, 62, 50);
-    workshopPanel(690, 108, 560, 556, '#4dabf7');
-    if (shape) this.drawShapePanel(t);
-    // tekerlek
-    ell(WS_CX, WS_CY + WS_R + 20, WS_R * 0.8, 20, 0, 'rgba(30,60,110,0.16)');
-    ctx.save(); ctx.translate(WS_CX, WS_CY);
-    ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.setLineDash([26, 22]);
-    ctx.beginPath(); ctx.arc(0, 0, WS_R + 22, t * 0.4, t * 0.4 + TAU); ctx.stroke();
-    ctx.setLineDash([]); ctx.restore();
-    ctx.save(); ctx.translate(WS_CX, WS_CY); drawCustomWheel(WS_R); ctx.restore();
+    this.drawRoad(t);
+    this.drawStand(t);
+    ctx.save(); ctx.translate(WS_CX, WS_CY); ctx.rotate(this.angle());
+    drawCustomWheel(WS_R);
     if (shape) this.drawHandles(t);
+    if (!this.touched && this.pointer === null) this.drawHint(t, shape);
+    ctx.restore();
     drawP();
-    // yazı yerine gösteren el: şekilde bir köşeyi çekip iter, boyada karalar (çocuk bir şey yapana dek)
-    if (!this.touched && this.drag < 0 && !this.drawing) {
-      const u = (t % 2) / 2, k = Math.sin(u * Math.PI);
-      const hx = shape ? WS_CX + 10 : WS_CX - 60 + Math.sin(t * 4) * 70, hy = shape ? WS_CY - WS_R - 10 + k * 90 : WS_CY + Math.cos(t * 3) * 40;
-      ctx.save(); ctx.translate(hx + 18, hy + 34); emoji('👆', 0, 0, 60); ctx.restore();
-    }
-    for (const b of this.btns) b.draw(t);
-    // seçili olanın köşesine tik koy
     for (const b of this.btns) {
+      b.draw(t);
       if (!b.visible || !b.sel || !b.sel()) continue;
-      ctx.save(); ctx.translate(b.x + 18, b.y + 18);
+      const x = b.x + b.r * 0.65, y = b.y + b.r * 0.62;
       ctx.lineWidth = 3; ctx.strokeStyle = '#fff';
-      circ(0, 0, 11, '#40c057', true);
-      text('✓', 0, 0, 19, '#fff');
+      circ(x, y, 11, '#31bf78', true);
+      drawSymbol('✅', x, y, 13, t);
+    }
+  },
+
+  drawStand(t) {
+    ctx.save(); ctx.translate(WS_CX, WS_CY);
+    ell(0, 291, 230, 23, 0, '#4e26424f');
+    box(-177, 219, 354, 72, 26, fade(219, 291, '#6ee6ff', '#328db9', '#245789'), OUT, 6);
+    ctx.strokeStyle = OUT; ctx.lineWidth = 6;
+    circ(0, 0, 271, fade(-271, 271, '#85dafa', '#3289ba', '#235384'), true);
+    circ(0, -6, 266, fade(-272, 260, '#ffffff', '#b6e4ff'), true);
+    ctx.lineWidth = 4; ctx.strokeStyle = '#6794bd';
+    circ(0, -2, 247, fade(-248, 245, '#bfe8ff', '#f0fcff'), true);
+    for (let i = 0; i < 24; i++) {
+      const a = i * TAU / 24, x = Math.cos(a) * 256, y = Math.sin(a) * 256 - 5;
+      const light = (i + Math.floor(t * 4 + this.spin * 24)) % 3 === 0;
+      circ(x, y, 6, '#436c98'); circ(x, y, 4.5, light ? '#ffe952' : '#89ddfe');
+      if (light && this.boost) glint(x, y, 14 * this.boost);
+    }
+    ctx.restore();
+  },
+
+  drawHint(t, shape) {
+    const k = Math.abs(Math.sin(t * 1.55));
+    let x = 0, y;
+    if (shape) {
+      const h = this.handleP(0);
+      y = h.y + (h.y < -WS_R * 0.65 ? 78 : -78) * k;
+    } else {
+      if (this.kind === 'erase') return;
+      const a = -Math.PI / 2 + 0.45 * k;
+      const marks = this.marks({ x: Math.cos(a) * 151, y: Math.sin(a) * 151 });
+      x = marks[0].x; y = marks[0].y;
+      ctx.save(); cwPath(WS_R); ctx.clip(); ctx.globalAlpha = 0.3 + k * 0.32;
+      marks.forEach((m, i) => {
+        if (this.kind === 'stamp') emoji(WSTAMPS[this.stamp], m.x, m.y, m.size);
+        else circ(m.x, m.y, m.size / 2, this.inkColor(i));
+      });
       ctx.restore();
     }
+    emoji('👆', x + 7, y + 31, 57);
   },
 
   drawHandles(t) {
     ctx.save();
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(77,171,247,0.7)'; ctx.setLineDash([10, 10]);
-    ctx.beginPath(); ctx.arc(WS_CX, WS_CY, WS_R, 0, TAU); ctx.stroke();
-    ctx.beginPath(); ctx.arc(WS_CX, WS_CY, WS_R * CW_MIN, 0, TAU); ctx.stroke();
-    ctx.setLineDash([]); ctx.restore();
-    for (let i = 0; i < CW.sh.r.length; i++) {
-      const h = this.handleP(i), on = i === this.drag, pul = 1 + Math.sin(t * 5 + i) * 0.06;
-      ctx.lineWidth = 5; ctx.strokeStyle = OUT;
-      circ(h.x, h.y, (on ? 26 : 20) * pul, on ? '#ffd43b' : '#fff', true);
-      circ(h.x, h.y, 6, on ? OUT : '#ff5a8a');
+    ctx.strokeStyle = '#4591c4a8'; ctx.lineWidth = 3; ctx.setLineDash([10, 10]);
+    circ(0, 0, WS_R, null, true);
+    if (this.drag >= 0) {
+      const a = cwAng(this.drag, CW.sh.r.length);
+      ctx.strokeStyle = '#ffbf38'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(WS_R * Math.cos(a), WS_R * Math.sin(a)); ctx.stroke();
     }
+    ctx.setLineDash([]);
+    for (let i = 0; i < CW.sh.r.length; i++) {
+      const h = this.handleP(i), on = i === this.drag;
+      const r = on ? 25 : 19 + Math.sin(t * 5 + i);
+      ctx.lineWidth = 4; ctx.strokeStyle = OUT;
+      circ(h.x, h.y + 3, r, '#4d284879');
+      circ(h.x, h.y, r, on ? '#ffd43b' : '#fff', true);
+      circ(h.x, h.y, 7, on ? OUT : '#ff477a');
+    }
+    ctx.restore();
   },
 
-  drawShapePanel(t) {
-    { // köşe sayısı: sayı yerine o kadar köşeli küçük bir şekil (ve küçük sayı)
-      const n = CW.sh.r.length, pw = this.polyWig || 0; ctx.save(); ctx.translate(850, 400); ctx.rotate(Math.sin(pw * 12) * pw * 0.5); ctx.scale(1 + pw * 0.3, 1 + pw * 0.3); ctx.translate(-850, -408); ctx.beginPath();
-      for (let i = 0; i < n; i++) { const a = cwAng(i, n); ctx.lineTo(850 + Math.cos(a) * 30, 408 + Math.sin(a) * 30); }
-      ctx.closePath(); ctx.fillStyle = '#ffd43b'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.lineJoin = 'round'; ctx.stroke();
-      for (let i = 0; i < n; i++) { const a = cwAng(i, n); circ(850 + Math.cos(a) * 30, 408 + Math.sin(a) * 30, 4.5, '#ff5a8a'); }
-      ctx.restore();
-    }
+  drawShapePanel() {
+    box(702, 308, 269, 94, 47, '#c6e7eb');
+    const n = CW.sh.r.length, pw = this.polyWig;
+    ctx.save(); ctx.translate(WS_COUNT.x, WS_COUNT.y); ctx.rotate(Math.sin(pw * 12) * pw * 0.5);
+    ctx.scale(1 + pw * 0.2, 1 + pw * 0.2);
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) { const a = cwAng(i, n); ctx.lineTo(Math.cos(a) * 30, Math.sin(a) * 30); }
+    ctx.closePath(); ctx.fillStyle = '#ffd43b'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.lineJoin = 'round'; ctx.stroke();
+    for (let i = 0; i < n; i++) { const a = cwAng(i, n); circ(Math.cos(a) * 30, Math.sin(a) * 30, 4.5, '#ff5a8a'); }
+    ctx.restore();
 
-    // tümsek ölçeri
     const lv = this.bumpLv();
-    this.lv = lv;
+    const { x, y, w, h } = WS_METER;
+    box(x, y, w, h, h / 2, '#ffdfa8');
     for (let i = 0; i < 5; i++) {
-      const on = i <= lv && (lv > 0 || i === 0);
-      const x = 785 + i * 40, y = 496 - (this.meterWig || 0) * Math.abs(Math.sin((this.meterWig || 0) * 10 + i)) * 14;
-      ctx.lineWidth = 3; ctx.strokeStyle = OUT;
-      circ(x, y, 9 + i * 2, on ? ['#69db7c', '#c0eb75', '#ffd43b', '#ff922b', '#ff5a5a'][i] : '#e9ecef', true);
+      const bar = 12 + i * 5, wig = this.meterWig * Math.abs(Math.sin(this.meterWig * 10 + i)) * 11;
+      box(x + 22 + i * 78, y + (h - bar) / 2 - wig, 70, bar, bar / 2, i <= lv ? ['#69db7c', '#c0eb75', '#ffd43b', '#ff922b', '#ff5a5a'][i] : '#fff7de', OUT, 3);
     }
-    emoji(['🙂', '😊', '😄', '😆', '🤪'][lv], 1050, 496, 40); // ölçerin sonunda yazı yerine yüz (seviye söylenir)
-    // yol denemesi
-    ctx.save();
-    ctx.beginPath(); rr(826, 520, 240, 130, 18); ctx.clip();
-    const gy = 640;
-    ctx.fillStyle = '#d8f3ff'; ctx.fillRect(826, 520, 240, 130);
-    ctx.fillStyle = '#74c69d'; ctx.fillRect(826, gy, 240, 16);
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.setLineDash([22, 18]); ctx.lineDashOffset = (t * 160) % 40;
-    ctx.beginPath(); ctx.moveTo(826, gy + 8); ctx.lineTo(1066, gy + 8); ctx.stroke(); ctx.setLineDash([]);
-    const tmp = Object.assign({}, car, { wheels: 10, mud: [], honkT: 0, squash: 0, hatLift: 0, hatV: 0, wheelA: t * 6 });
-    const ch = this.carHop || 0, jump = Math.sin(ch * Math.PI);
-    drawCar(tmp, 946, gy - jump * 22, fitCar(tmp, 0.36, 90), { t, rot: -jump * 0.35 });
+    emoji(['🙂', '😊', '😄', '😆', '🤪'][lv], x + w - 43, y + h / 2, 42);
+  },
+
+  drawRoad(t) {
+    const { x, y, w, h } = WS_ROAD, dist = this.roadDist, gy = h - 28;
+    ctx.save(); ctx.translate(x, y);
+    box(0, 0, w, h, 23, fade(0, gy, '#4acbff', '#dcf9ff'), '#3977a1', 6);
+    ctx.clip();
+    ctx.save(); ctx.translate(49, 45); ctx.scale(0.45, 0.45); drawSun(0, 0, t); ctx.restore();
+    drawCloud(w + 20 - dist * 0.13 % (w + 96), 49, 0.55);
+    drawHills(dist * 0.22, 111, 28, '#48cda7', 0.019);
+    drawHills(dist * 0.38, 127, 21, '#a7e363', 0.029);
+    const off = dist * 0.7;
+    for (let i = Math.floor(off / 193); 193 * i < off + w + 24; i++) drawTree(193 * i - off, gy - 5, 0.37, i, THEMES.gunduz);
+    ctx.fillStyle = '#596183'; ctx.fillRect(0, gy - 4, w, 36);
+    ctx.fillStyle = '#fff6db';
+    for (let i = 0; i < w + 62; i += 62) ctx.fillRect(i - dist % 62, gy + 12, 35, 5);
+    const jump = Math.sin(this.carHop * Math.PI), c = this.preview;
+    ell(168, gy, 80 - jump * 22, 7, 0, '#21204055');
+    c.honkT = this.carHop;
+    drawCar(c, 168, gy - jump * (16 + this.bumpLv() * 4), fitCar(c, 0.55, 121), { t, rot: -jump * 0.28 });
     ctx.restore();
   },
 
   click(p) {
+    if (this.pointer !== null) return;
     for (const b of this.btns) if (b.hit(p)) { b.press = 1; b.onClick(); return; }
-    if (Math.hypot(p.x - WS_CX, p.y - WS_CY) < WS_R * 1.15) this.touched = true;
-    if (this.mode === 'shape') { // panodaki göstergeler de dokunulunca bir şey yapar
-      if (Math.hypot(p.x - 850, p.y - 400) < 36) { say(CW.sh.r.length + ' köşe!', true); this.polyWig = 1; Snd.pop(); return; }
-      if (p.x > 760 && p.x < 1080 && p.y > 468 && p.y < 524) { say(BUMP_TXT[this.bumpLv()], true); this.meterWig = 1; Snd.boing(); return; }
-      if (p.x > 826 && p.x < 1066 && p.y > 524 && p.y < 650) { if (!(this.carHop > 0)) { this.carHop = 1; Snd.boing(); Snd.horn(car.horn); } return; }
-    }
+    const { x, y, w, h } = WS_ROAD;
+    if (p.x > x && p.x < x + w && p.y > y && p.y < y + h) { this.testRide(); return; }
     if (this.mode === 'shape') {
-      if (Math.hypot(p.x - WS_CX, p.y - WS_CY) > WS_R * 1.15) return;
-      this.snap(); this.drag = this.nearestHandle(p); this.pull(p); Snd.click();
-      return;
+      if (Math.hypot(p.x - WS_COUNT.x, p.y - WS_COUNT.y) < WS_COUNT.r) { say(CW.sh.r.length + ' köşe!', true); this.polyWig = 1; Snd.pop(); return; }
+      const m = WS_METER;
+      if (p.x > m.x && p.x < m.x + m.w && p.y > m.y - 7 && p.y < m.y + m.h + 7) { say(BUMP_TXT[this.bumpLv()], true); this.meterWig = 1; Snd.boing(); return; }
     }
-    if (Math.hypot(p.x - WS_CX, p.y - WS_CY) > WS_R * 0.99) return;
-    const q = this.clampP(p);
-    this.snap();
-    if (this.kind === 'stamp') { this.stampAt(q); Snd.pop(); return; }
-    this.drawing = true; this.last = q;
-    this.paint(q, q);
+    const q = this.local(p);
+    if (Math.hypot(q.x, q.y) > WS_R + 24) return;
+    this.touched = true;
+    // Bazı tarayıcılarda fare ve dokunma aynı sayısal kimliği kullanabilir.
+    this.pointer = p;
+    if (p.id != null) cv.setPointerCapture(p.id);
+    if (this.mode === 'shape') { this.grab(q); return; }
+    this.snap(true);
+    this.bloom = this.magic && this.kind !== 'erase' && Math.hypot(q.x, q.y) < 48;
+    this.last = null; this.travel = 0;
+    this.paint(q);
+    // Çıkartmayı hemen kaydet, ama parmak kalkıncaya kadar dönüş durur.
+    if (this.kind === 'stamp') this.commitPaint();
   },
   move(p) {
-    if (this.drag >= 0) { this.pull(p); return; }
-    if (!this.drawing) return;
-    const q = this.clampP(p);
-    this.paint(this.last, q);
-    this.last = q;
+    if (!this.pointer || p.id !== this.pointer.id || p.pointerType !== this.pointer.pointerType) return;
+    const q = this.local(p);
+    if (this.drag >= 0) { this.pull(q); return; }
+    if (this.kind === 'stamp') return;
+    const distance = Math.hypot(q.x - this.previous.x, q.y - this.previous.y);
+    if (this.bloom) {
+      // Titreyen parmak tek dokunuş sayılsın. Gerçek çizgi göbekten başlar.
+      if (distance < 10) return;
+      artCtx.putImageData(this.hist[this.hist.length - 1].art, 0, 0);
+      this.last = null; this.bloom = false;
+      this.paint(this.previous);
+    }
+    this.travel += distance;
+    this.paint(q);
   },
-  up() {
-    if (this.drag >= 0) { this.drag = -1; cwSave(); Snd.pop(); return; }
-    if (!this.drawing) return;
-    this.drawing = false; this.last = null;
+  up(e) {
+    if (!this.pointer || (e && (e.pointerId !== this.pointer.id || e.pointerType !== this.pointer.pointerType))) return;
+    this.pointer = null;
+    if (this.drag >= 0) {
+      this.drag = -1;
+      if (this.pulled) { cwSave(); this.boost = 0.6; }
+      Snd.pop(); return;
+    }
+    if (this.kind !== 'stamp') this.commitPaint();
+  },
+  commitPaint() {
     artSave();
+    if (this.kind !== 'erase') {
+      this.boost = 0.75;
+      if (this.magic) Snd.ding(); else Snd.pop();
+      const a = this.angle();
+      for (const m of this.last) sparkle(WS_CX + m.x * Math.cos(a) - m.y * Math.sin(a), WS_CY + m.x * Math.sin(a) + m.y * Math.cos(a), 0.55, this.magic ? 3 : 7);
+    }
+    this.last = null;
   },
 
   finish() {
-    artSave(); cwSave(); Snd.whoosh();
-    go(Garage);
-    poof(WS_CX, WS_CY, 1.3);
+    this.up(); Snd.whoosh(); go(Garage);
+    const s = Garage.carScale();
+    Garage.shine = 1;
+    for (const wx of wheelXs(car)) sparkle(640 + wx * s, 560 - 34 * s, 1, 14);
     say('Tekerleğin hazır!', true);
   },
   key(e) {
-    if (e.key === 'Backspace') this.undo();
+    if (e.key === 'Backspace') { this.up(); this.undo(); }
     else if (e.key === 'Escape' || e.key === 'Enter') this.finish();
+    else if (e.key === ' ' && !e.repeat && this.pointer === null) this.testRide();
   },
   buttons() { return this.btns; },
 };
@@ -5222,7 +5472,7 @@ addEventListener('orientationchange', () => setTimeout(resize, 300));
 
 // ============================================================ girdi
 const keys = {};
-function toLogical(e) { return { x: (e.clientX - OX) / SC, y: (e.clientY - OY) / SC, id: e.pointerId }; }
+function toLogical(e) { return { x: (e.clientX - OX) / SC, y: (e.clientY - OY) / SC, id: e.pointerId, pointerType: e.pointerType }; }
 addEventListener('keydown', e => {
   unlockAudio();
   if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace', "'", '/'].includes(e.key)) e.preventDefault();
@@ -5232,7 +5482,10 @@ addEventListener('keydown', e => {
   if (scene && scene.key) scene.key(e);
 });
 addEventListener('keyup', e => { keys[e.key] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('blur', () => {
+  for (const k in keys) keys[k] = false;
+  if (scene === WheelStudio) WheelStudio.up();
+});
 cv.addEventListener('pointerdown', e => {
   e.preventDefault();
   unlockAudio(); cv.focus();

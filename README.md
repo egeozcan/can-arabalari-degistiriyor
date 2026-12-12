@@ -12,18 +12,18 @@ ya da `index.html` dosyasını tarayıcıda açın. Kurulum yok, internet gerekm
 **1. Garaj — Arabanı değiştir!** Büyük bir düğmeye dokun, tüm seçenekler resimli olarak açılır, birini seç:
 - 🎨 16 renk · 🐞 10 desen (benekli, alevli, zebra, dama, inek desenli…)
 - 🚙 12 araç: araba, kamyon, otobüs, yarış, dondurma, ördek, pasta, itfaiye, traktör, küvet, roket, ayakkabı!
-- 10 tekerlek: kocaman, donut, kare, çiçek, karpuz, pizza, kurabiye, portakal, top… ve **✏️ kendi tekerleğin!**
+- 10 hazır tekerlek (kocaman, donut, kare, çiçek, karpuz, pizza, kurabiye, portakal, top…) ve **🖌️ kendi tekerleğin!**
 - 😜 12 yüz · 🎩 16 şapka (korsan, cadı, saksı çiçek, lastik ördek, tek boynuz, palyaço peruğu…)
 - 🌈 12 egzoz (gökkuşağı, baloncuk, pırt bulutu, notalar, ateş, kar…) · 📯 13 korna (möö, pırt, miyav, hav hav, tren, aslan…)
 
 🎲 her şeyi rastgele değiştirir. Garajdaki her şeye dokunulabilir: boya kutusu arabayı o renge boyar, lastik yığını tekerleği değiştirir, alet panosu rastgele bir şey değiştirir, penceredeki güneş döner. Sağdaki **çıkartma panosundaki** bir çıkartmaya dokununca çıkartma uçup arabaya yapışır (en çok 3). Yerdeki **yıldız kavanozu** bir sonraki çıkartmaya ne kadar kaldığını gösterir. Klavyede bir harfe basmak da rastgele bir şey değiştirir, 1–8 tuşları sıradakine geçer. 🏁 (veya Enter) yarışa başlatır.
 
-**✏️ Tekerlek atölyesi:** tekerlekler listesindeki son seçenek (**Kendi tekerleğim**) atölyeyi açar. İki sekmesi var:
+**🖌️ Tekerlek atölyesi:** tekerlekler listesindeki fırçalı son seçenek (**Kendi tekerleğim**) atölyeyi açar. İki sekmesi var:
 
-- **🔷 Şekil:** tekerlek yuvarlak olmak zorunda değil! 12 hazır şekil (daire, oval, yumurta, çubuk, üçgen, kare, yıldız, dişli, çiçek, testere, zikzak, taş) ya da 🎲 rastgele. Köşeleri parmakla/fareyle çekip iterek istediğin şekli yap, ➖/➕ ile köşe sayısını (3–16) değiştir, 🔺/🔵 ile kenarları keskin ya da yumuşak yap. Şeklin kenarları yolda gerçekten hissedilir: tekerlek döndükçe araba iner, kalkar, öne arkaya sallanır, her inişte "tak!" sesi, toz ve sarsıntı olur. Ölçer ne kadar tümsekli olduğunu gösterir; köşede yolu deneyen küçük bir araba var.
-- **🎨 Boya:** tekerleğin üstüne parmakla/fareyle boya yapılır, 12 renk, 3 fırça kalınlığı, silgi, 🗑️ temizle ve 8 çıkartma (⭐❤️🌸🌈⚡🐞👑🍭) var.
+- **⭐ Şekil** — 12 hazır şekilden birini seç (daire, oval, yumurta, çubuk, üçgen, kare, yıldız, dişli, çiçek, testere, zikzak, taş) ya da 🎲 ile şansını dene. Pembe noktaları parmağınla veya fareyle çekip it. ➖/➕ ile köşe sayısını (3–16) değiştir, bulut ve yıldız düğmesiyle kenarları yumuşat veya sivrilt. Ölçer ne kadar sarsılacağını gösterir. Yolda tekerlek döndükçe araba iner, kalkar, öne arkaya sallanır.
+- **🎨 Boya** — İlk açılışta renkli çiçek seçili. Ortaya bir kere dokun, altı renkli benek açılsın! Parmağını gezdirince altı fırça birlikte çizer. Bir çıkartma seçip dokunursan tekerleğe altı tane yapışır. Tek tek çizmek veya yapıştırmak için çiçeğin altındaki 🖌️ fırçaya dokun. 12 düz renk, renk değiştiren gökkuşağı, 3 kalınlık ve 8 çıkartma var. 🧽 yalnızca dokunduğun yeri siler, 🗑️ bütün boyayı ve çıkartmaları temizler.
 
-Atölyede yazı yok: 👆 bir el ne yapılacağını gösterir, seviye ve köşe sayısı sesli söylenir. ↩️ son değişikliği geri alır. ✅ ile bitince tasarım garaja döner ve arabada o tekerlek kullanılır; şekil ve boya tarayıcıda saklanır, oyunu kapatıp açsan bile durur.
+İki sekmede de küçük arabaya veya 📯 kornaya dokun (ya da boşluk tuşuna bas). Araba zıplar, büyük tekerlek döner. Dönerken bile tutup değiştirebilirsin. 👆 el nasıl başlayacağını gösterir. ↩️ son hareketi geri alır. ✅ ile tekerleğini arabana takıp garaja dönersin. Şekil, boya ve çıkartmalar tarayıcıda saklanır.
 
 **2. Yol — Yarış!** Önce bir davetiye gelir: bugün beş arkadaştan birinin doğum günü! (🐮 Benek, 🦆 Paytak, 🐔 Gıdık, 🐷 Pembiş, 🐑 Pamuk sırayla parti verir; sıra oyunu kapatıp açınca da devam eder.) Davetiyeye dokunmak ya da bir tuşa basmak onu geçer. Sonra ışık yanar ve araba kendi gider.
 - ⬆️ ⬇️ şerit değiştir (soldaki mavi oklar, ya da arabanın üstüne/altına dokun; tavandaki ya da düşüp koşan arkadaşa dokununca o kıkırdar)
