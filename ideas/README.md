@@ -4,6 +4,8 @@ These are alternative directions for further developing the game that were explo
 
 **Implemented instead:** "Yolcu Partisi v2: animal tower, guaranteed splash payoff, tight party" (`2-yolcu-partisi`, avg 8.5).
 
+**Also implemented:** [Büyük Pasta Macerası](6-buyuk-pasta-macerasi.md): decorate the cake, chase the raccoon who steals it, drive through a sleeping giant. Its plan ends with ideas left for later.
+
 | Idea | Description | Best avg |
 |---|---|---|
 | [Sihirli Harita: Diyarlara Yolculuk](1-harita-diyarlar.md) | A world map after the Garage leads to themed lands (space, dinosaurs, seaside, ...), each with its own scenery, animals, gags and music. | 8.33 |
