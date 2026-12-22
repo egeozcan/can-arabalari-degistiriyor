@@ -2597,16 +2597,19 @@ const FRIENDS = {
     sayHi: 'Ben Pamuk! Merhaba!', sayFun: 'Yünlerim uçuyor!',
     sayThx: 'Teşekkürler, çok eğlendim!', sayIyi: 'İyi ki doğdun Pamuk!' },
 };
-// partide anlatılan anılar (öncelik sırasıyla); bayrak, olay arkadaş araçtayken olunca konur
+// partide anlatılan anılar (öncelik sırasıyla); bayrak, olay arkadaş araçtayken olunca konur. ico: emoji ya da çizen fonksiyon (t)
 const MEMORY = [
-  // macera anıları (adv: bir partide en çok ikisi anlatılır); pastaya konurken arabada olan anlatır
+  // adv: macera anısı, bir partide en çok ikisi anlatılır (muz ve sihirli şapka da sıra bulsun)
+  { k: 'dev', adv: true, say: 'Dev hapşırdı, uçtuk!', ico: () => drawMemoDev('sneeze') },
+  { k: 'devgul', adv: true, say: 'Dev güldü, uçtuk!', ico: () => drawMemoDev('laugh') },
+  { k: 'rakun', adv: true, say: 'Rakun pastamızı kaptı!', ico: t => drawRaccoon(5, 46, 0.66, t, { mouth: 'tongue' }) },
   { k: 'cilek', adv: true, say: 'Çilekler çok tatlıydı!', ico: 'cilek' },
   { k: 'biber', adv: true, say: 'Biber çok acıydı!', ico: 'biber' },
   { k: 'misir', adv: true, say: 'Mısırlar pat pat patladı!', ico: 'misir' },
   { k: 'sakiz', adv: true, say: 'Sakızla uçtum!', ico: 'sakiz' },
   { k: 'corap', adv: true, say: 'Pastadan çorap çıktı!', ico: 'corap' },
   { k: 'limon', adv: true, say: 'Limon çok ekşiydi!', ico: 'limon' },
-  { k: 'rakun', adv: true, say: 'Rakun pastamızı kaptı!', ico: t => drawRaccoon(5, 46, 0.66, t, { mouth: 'tongue' }) },
+  { k: 'magara', adv: true, say: 'Mağarada dans ettik!', ico: t => drawMirrorBall(0, 0, 34, t) },
   { k: 'fell', say: 'Muzdan düştüm, çok güldüm!', ico: '🍌' },
   { k: 'hat', say: 'Sihirli şapkama bak!', ico: '🎩' },
   { k: 'balloon', say: 'Balonuma bak!', ico: '🎈' },
@@ -3989,7 +3992,10 @@ const ADV_T = {
   caught: 1.8, caughtAt: { burst: 0.28, talk: 0.45, gift: 0.75, give: 1.05, plop: 1.45, tie: 1.35 }, confess: 3.4,
   // mağara
   cave: { sink: 0.45, enter: 3.6, eyes1: 2.5, eyes1Max: 5, reveal1: 1.2, reveal1Solo: 1.6, eyes2: 2.5, eyes2Max: 5, eyes2MaxC: 4.5, eyes2Try: 7, tryLane: 2, tryRight: 2.5, late: 1,
-    reveal2: 1, reveal2C: 1.4, disco: 4, heykel: 1.8, sneeze: 1.6, puff: 0.18, land: 0.9, wave: 2.5, cakeBack: 0.5 },
+    reveal2: 1, reveal2C: 1.4, disco: 4, heykel: 1.8, sneeze: 1.6, puff: 0.18, land: 0.9, wave: 2.5, cakeBack: 0.5,
+    riseT: 0.6, awakeV: 560, stareAt: 800, stareV: 110, stare: 1.05, // doğrulma · uyanık devin bakışı: hızlar (px/sn), başladığı yer, süresi
+    eyesWallX: 900, eyesLaneX: 980, answer: 0.35, // gözlerin yeri, korna halkasının gözlere varması
+    tileAt: [0.4, 2.1], heykelAt: 1.1, crystalAt: 0.5, change: 0.42 }, // disko: yıldız kareler, heykel, kristal mumlar · hapşırıkta arabanın değiştiği an
   // parti
   tat: 4.1, tatAt: { push: 0.4, chew: 1.0, guests: 2.1, pan: 2.4, host: 3.7, back: 4.1 },
   taste: { chew: 0.6, len: 2.8, host: 2.1, later: 2.52 }, // çiğneme, sonra süsün tadı: misafirler, ev sahibi, sonradan uçan dilimler
@@ -4087,12 +4093,12 @@ ctx.restore = () => { if (ctxDepth > ctxFloor) { ctxDepth--; CanvasRenderingCont
 /* Yarışın yönetmeni. Yolu tutar (hold): dist durur, scroll = dist + held akmaya devam eder; manzara, yol ve tekerlekler scroll'u,
    yoldaki şeyler ve çarpışma dist'i izler. Cake, Raccoon ve Cave yalnızca buradan (safe ile) çağrılır.
    Modül kancaları (hepsi isteğe bağlı, yalnızca `on` iken çağrılır):
-     start(ctx0) update(dt) stop() · drawBehind(t) drawRoom(t) drawBack(t) drawFront(t) drawHud(t) drawBar(t, p)
+     start(ctx0) update(dt) stop() · drawBehind(t) drawNear(t) (çitin arkası, ağaçların önü) drawRoom(t) drawBack(t) drawFront(t) drawHud(t) drawBar(t, p)
      honk() click(p) boost() → true: hallettim · input(kind) 'lane'|'honk'|'gas'|'tap' · mood(i, r) → yolcunun hâli ya da null
      released() yol yeniden açıldı · (yalnızca Cave) rise() uzaktaki dev doğrulsun · (yalnızca Cake) open/pick/duck/drawTray/drawMini
      partyStart() partyUpdate(dt) partyDraw(layer, t) partyClick(p) partyHonk() · partyBusy() true: 🏁'nın daveti beklesin · partyEnd() partiden çıkılıyor */
 const Story = {
-  race: 0, ep: '', layout: 1, cake: null, cakeAt: 'hud', hold: false, held: 0, scrollV: ADV_T.holdV, targets: [], jobs: [], rows: {}, slow: null, capV: 0,
+  race: 0, ep: '', layout: 1, cake: null, cakeAt: 'hud', hold: false, held: 0, still: 0, scrollV: ADV_T.holdV, targets: [], jobs: [], rows: {}, slow: null, capV: 0,
   mods() { return [Cake, Raccoon, Cave]; },
 
   /* fn'i korumalı çalıştırır: çizim durumu (saydamlık, kırpma, save/restore) dışarı sızmaz; hata olursa fallback döner ve sahne hemen biter */
@@ -5754,40 +5760,827 @@ const Raccoon = {
   },
 };
 
-// ---- 3: "Uyuyan Dev" (geçici: mor bir mağara, parmak ucunda bir süre, hapşırık)
+// ---- 3: "Uyuyan Dev" resimleri
+const devSkin = (y0, y1) => fade(y0, y1, '#b9a8f0', '#8f7fd6', '#6a58b8');
+const devStripe = i => (i % 2 ? '#fff3e0' : '#ff6b81');
+/* Tepelerin ardındaki dev; (x, y): çenesinin altı, yüzü sola (yola) bakar. face: sleep | sneeze | laugh | wow | smile
+   o: { look: göz bebeği -1..1, cap: 0..1 takke ne kadar havada, wave: 0..1 el sallama, mouth: 0..1 ağzın açıklığı } */
+function drawFarGiant(x, y, s, t, face = 'sleep', o = {}) {
+  const { cap = 0, wave = 0, mouth = 1 } = o, open = face === 'sneeze' || face === 'laugh';
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (wave > 0) { // tepenin ardından çıkan kocaman el
+    ctx.save(); ctx.translate(640, lerp(260, 0, easeOut(wave))); ctx.rotate(0.12 + Math.sin(t * 9) * 0.22);
+    ink('M0 40 L10 -330', null, OUT, 118); ink('M0 40 L10 -330', null, '#8f7fd6', 100);
+    for (const [a, b, c, d] of [[-34, -360, -62, -430], [-4, -380, -10, -462], [34, -370, 48, -446], [48, -320, 104, -352]]) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.lineWidth = 50; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 34; ctx.strokeStyle = '#a897ea'; ctx.stroke(); }
+    ctx.lineWidth = 9; ctx.strokeStyle = OUT; circ(10, -350, 64, '#a897ea', true); circ(10, -346, 26, '#ffb3d0');
+    ctx.restore();
+  }
+  ink('M700 0 C690 -240 560 -400 330 -420 C230 -430 140 -390 110 -310 C-20 -350 -110 -230 -20 -150 C-70 -120 -60 -80 -10 -78 C-60 -50 -50 0 0 0Z', devSkin(-420, 0), OUT, 9);
+  for (const [a, b, w] of [[500, -250, 70], [420, -120, 90], [590, -90, 60]]) ell(a, b, w, 10, 0, '#ffffff30');
+  glow(190, -150, 62, '#ff8fb5dd');
+  ell(-42, -196, 17, 11, 0.4, '#4b3a8c'); ell(-34, -262, 34, 14, -0.4, '#ffffff66');
+  // ağız
+  if (open) {
+    ctx.save(); ctx.translate(18, -88); ctx.scale(lerp(0.4, 1, mouth), lerp(0.25, 1, mouth));
+    const d = face === 'laugh' ? 'M-78 -34 Q20 -22 112 -56 C126 40 60 84 6 78 C-50 72 -84 20 -78 -34Z' : 'M-82 -10 C-84 -70 -20 -84 34 -72 C100 -60 122 -10 104 34 C84 84 0 92 -44 72 C-76 56 -82 24 -82 -10Z';
+    ink(d, '#54206b', OUT, 32); ink(d, '#54206b', '#ff9dbd', 17);
+    ctx.save(); ctx.clip(paths.get(d)); ell(14, 74, 74, 42, 0, '#ff86aa'); ell(14, 60, 46, 9, 0, '#ffb0c8'); ctx.restore();
+    if (face === 'sneeze') box(4, -72, 26, 32, 8, '#fffdf2', OUT, 5); else box(-6, -34, 26, 30, 8, '#fffdf2', OUT, 5);
+    ctx.restore();
+  } else if (face === 'wow') { ctx.lineWidth = 8; ctx.strokeStyle = OUT; ell(24, -100, 24, 30, 0, '#54206b', true); }
+  else if (face === 'smile') { ink('M-26 -124 Q30 -56 122 -128', null, OUT, 9); ink('M112 -140 Q126 -132 124 -118', null, OUT, 8); }
+  else ink('M-22 -110 Q30 -90 90 -104', null, OUT, 8);
+  // gözler: uyurken yandan tek göz, açılınca ikisi
+  if (face === 'sneeze') { ink('M82 -296 L134 -262 L80 -236 M268 -296 L214 -262 L270 -232', null, OUT, 13); ink('M74 -330 Q104 -334 134 -308 M280 -330 Q246 -334 218 -308', null, '#5a47a5', 12); }
+  else if (face === 'laugh') { ink('M78 -244 Q108 -296 138 -244 M204 -244 Q236 -300 270 -244', null, OUT, 12); for (const [a, k] of [[62, -1], [288, 1]]) { const u = (t * 1.7 + (k > 0 ? 0.5 : 0)) % 1; ell(a + k * u * 40, -250 + u * u * 90, 10, 14, k * 0.4, '#8fdcff', true); } }
+  else if (face === 'wow' || face === 'smile') {
+    const b = face === 'smile' && t % 1.7 < 0.13, lk = o.look || 0;
+    ctx.lineWidth = 8; ctx.strokeStyle = OUT;
+    for (const [a, r] of [[110, 32], [230, 38]]) {
+      if (b) { ctx.beginPath(); ctx.arc(a, -266, r * 0.8, 0.2, Math.PI - 0.2); ctx.stroke(); continue; }
+      ell(a, -262, r, r * 1.08, 0, '#fff', true); circ(a - 9 + lk * 10, -258, r * (face === 'wow' ? 0.42 : 0.6), '#ffb13d'); circ(a - 11 + lk * 10, -258, r * (face === 'wow' ? 0.24 : 0.36), OUT); circ(a - 16 + lk * 10, -268, r * 0.16, '#fff');
+    }
+    ink('M74 -326 Q104 -346 136 -326 M196 -326 Q232 -350 270 -326', null, '#5a47a5', 12);
+  } else {
+    ctx.lineWidth = 9; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.arc(190, -255, 36, 0.2, Math.PI - 0.2); ctx.stroke();
+    ink('M217 -231 L230 -218 M191 -217 L192 -199 M164 -230 L151 -217', null, OUT, 9);
+    ink('M142 -300 Q190 -326 236 -300', null, '#5a47a5', 12);
+  }
+  // takke; hapşırınca fırlar, altından yosun saçlar görünür
+  ctx.lineWidth = 8; ctx.strokeStyle = OUT;
+  if (cap > 0.02) for (const [a, b, r] of [[250, -424, -0.4], [300, -436, -0.1], [350, -434, 0.2], [398, -420, 0.5]]) ell(a, b, 16, 34, r, '#7fd67a', true);
+  ctx.save(); ctx.translate(330 - cap * 30, -408 - Math.sin(clamp(cap, 0, 1) * Math.PI * 0.5) * 210); ctx.rotate(0.12 - cap * 0.5);
+  const C = 'M-150 30 C-120 -90 -20 -160 90 -130 C190 -110 240 -30 250 60 C190 -10 160 -20 150 20Z';
+  ink(C, '#ff6b81', OUT, 9);
+  ctx.save(); ctx.clip(paths.get(C)); ctx.rotate(0.35); for (let i = 0; i < 6; i++) { ctx.fillStyle = devStripe(i); ctx.fillRect(-190 + i * 70, -260, 36, 420); } ctx.restore();
+  ink(C, null, OUT, 9); ink('M-168 34 Q-10 -30 160 24', null, OUT, 44); ink('M-168 34 Q-10 -30 160 24', null, '#fffaf0', 30);
+  ctx.lineWidth = 8; ctx.strokeStyle = OUT; circ(252 + Math.sin(t * 1.4) * 8, 72, 30, '#fffaf0', true); ctx.restore();
+  ctx.restore();
+  if (face === 'sleep' && !o.quiet) for (let i = 0; i < 3; i++) {
+    const u = (t * 0.35 + i / 3) % 1;
+    ctx.save(); ctx.globalAlpha = Math.sin(u * Math.PI); text('Z', x - 40 - u * 70 + Math.sin(u * 9) * 8, y - 280 * s - u * 110, 24 + u * 30, '#fff', { stroke: OUT, lw: 8 }); ctx.restore();
+  }
+}
+
+/* Yakından ağız. Her şey ağzın sol kenarı m'ye göre çizilir (translate); open 0..1. Boğaz eğrisi dudağın, duvardaki
+   deliğin ve mağaranın ortak kenarıdır. Hiçbir şey yarı saydam değildir: mağara, boğaz ile sağa kayan pembe halka arasında açılır. */
+const devLip = open => lerp(560, 165, open);
+const devRing = m => { const u = clamp((330 - m) / 330, 0, 1); return m > 330 ? 0 : 648 + 792 * u * u * (3 - 2 * u); };
+function throatTo(top, d = 0) { ctx.quadraticCurveTo(310 - d, top + 40, 318 - d, top + 150); ctx.quadraticCurveTo(330 - d, 600, 250 - d, 712); }
+// ağzın içi ve esnerken halı gibi açılan dil; rip: 0..1 dalgalanma
+function drawDevMouth(open, t, rip) {
+  const top = devLip(open);
+  ctx.save(); ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(-6, 712); ctx.quadraticCurveTo(60, 430, 4, top + 40); ctx.quadraticCurveTo(90, top, 200, top + 10); throatTo(top, 8); ctx.closePath();
+  ctx.fillStyle = fade(top, 712, '#54206b', '#8e3b88', '#c9587f'); ctx.fill();
+  ctx.save(); ctx.clip(); glow(330, 440, 230, '#ffb8f0cc'); ctx.restore();
+  const L = lerp(250, -120, easeOut(clamp((open - 0.25) / 0.75, 0, 1))), tip = clamp((1 - open) / 0.75, 0, 1) * 34; // ucu açılırken yukarı kıvrık
+  const wv = x => (rip > 0 ? Math.sin(x * 0.05 + t * 20) * rip * 13 : 0);
+  ctx.beginPath(); ctx.moveTo(-260, 0); ctx.lineTo(308, 0); ctx.lineTo(308, top + 150); ctx.quadraticCurveTo(320, 600, 242, 712); ctx.lineTo(-260, 712); ctx.closePath(); ctx.clip();
+  ctx.beginPath(); ctx.moveTo(340, 452);
+  for (let x = 320; x > L + 110; x -= 24) ctx.lineTo(x, 451 + wv(x));
+  ctx.lineTo(L + 110, 450 + wv(L + 110)); ctx.bezierCurveTo(L + 30, 446, L - 34, 500 - tip, L - 30, 572 - tip); ctx.bezierCurveTo(L - 28, 650 - tip * 0.4, L + 30, 692, L + 110, 692); ctx.lineTo(300, 694); ctx.closePath();
+  ctx.fillStyle = fade(450, 700, '#ffb0c8', '#ff86aa', '#f0668f'); ctx.fill(); ctx.lineWidth = 7; ctx.strokeStyle = OUT; ctx.stroke();
+  ctx.clip(); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(L + 70, 572 - tip * 0.4); ctx.quadraticCurveTo(L + 170, 584 + wv(60), 340, 572); ctx.lineWidth = 9; ctx.strokeStyle = '#d94f7c'; ctx.stroke();
+  for (let i = 0; i < 16; i++) { const x = L + 60 + i * 34 + hash(i) * 12; ell(x, 490 + (i * 53) % 170 + wv(x), 8, 5, 0, '#ffd0de'); }
+  ctx.beginPath(); ctx.moveTo(L + 110, 466); ctx.bezierCurveTo(L + 40, 464, L - 14, 510 - tip, L - 14, 560 - tip); ctx.lineWidth = 12; ctx.strokeStyle = '#ffffff66'; ctx.stroke();
+  ctx.restore();
+}
+// yüz: sol kenarında ağız biçimli delik olan, dümdüz durmayan mor duvar. eye: { open 0..1, look } ya da null (uyuyor); joy: gıdıklanınca
+function drawDevFace(open, t, eye, joy) {
+  const top = devLip(open), sway = Math.sin(t * 2), br = Math.sin(open * Math.PI * 0.5) * 12;
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(90, -20); ctx.bezierCurveTo(40, 20, 30, 40, 10, top - 120); ctx.lineTo(60, top + 30); ctx.quadraticCurveTo(120, top + 10, 200, top + 22); throatTo(top);
+  ctx.lineTo(250, H + 20); ctx.lineTo(1500, H + 20); ctx.lineTo(1500, -20); ctx.closePath();
+  ctx.fillStyle = devSkin(-20, H); ctx.fill(); ctx.lineWidth = 7; ctx.strokeStyle = OUT; ctx.stroke();
+  for (const [a, b, r, c] of [[470, 430, 250, '#ffffff30'], [700, 120, 230, '#4a3a9440'], [980, 560, 300, '#4a3a9440']]) glow(a, b, r, c);
+  for (const [x, y, w] of [[520, 150, 75], [700, 330, 90], [480, 560, 85], [760, 560, 65], [860, 120, 65], [1100, 260, 75], [1200, 520, 80]]) ell(x, y, w, 16, 0, '#ffffff26');
+  // kulak, çiller, gamze, yosun benekleri
+  ink('M760 150 C700 40 900 10 930 140 C950 250 860 330 800 290 C760 260 800 210 770 190Z', '#a897ea', '#5a47a5', 10); ink('M800 150 C790 80 890 80 885 160 C880 210 840 220 842 250', null, '#5a47a5', 11);
+  glow(470, 390, 95 + joy * 26, joy > 0 ? '#ff7fabee' : '#ff8fb5cc');
+  for (const [a, b, c] of [[418, 330, 7], [452, 316, 8], [490, 326, 7], [436, 352, 6], [474, 350, 6]]) circ(a, b, c, '#5a47a566');
+  ink('M372 300 q-22 60 6 118', null, '#5a47a5aa', 9);
+  for (let i = 0; i < 5; i++) { const x = 610 + i * 32 + hash(i + 4) * 90, y = 440 + hash(i) * 150; ell(x, y, 26 + hash(i) * 16, 14, 0, '#7c69c8'); ell(x - 4, y - 3, 20 + hash(i) * 12, 9, 0, '#a896e6'); }
+  // göz: kapalıyken kirpikli yay, gıdıklanınca gülen yay
+  const k = eye ? eye.open : 0;
+  if (k > 0.25) {
+    ctx.save(); ctx.translate(440, 205);
+    ell(0, 0, 78, 74, 0, '#9a8add'); ell(0, 4, 58, 54, 0, '#fff');
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0, 4, 58, 54, 0, 0, TAU); ctx.clip();
+    circ(eye.look, 12, 33, '#ffb13d'); circ(eye.look - 3, 12, 20, OUT); circ(eye.look - 12, 0, 9, '#fff'); circ(eye.look + 8, 22, 4, '#fff');
+    ctx.fillStyle = '#7a69c8'; ctx.beginPath(); ctx.moveTo(-70, -70); ctx.lineTo(70, -70); ctx.lineTo(70, lerp(62, -34, k)); ctx.quadraticCurveTo(0, lerp(78, -62, k), -70, lerp(62, -34, k)); ctx.closePath(); ctx.fill(); ctx.lineWidth = 7; ctx.strokeStyle = OUT; ctx.stroke();
+    ctx.restore();
+    ctx.lineWidth = 8; ctx.strokeStyle = OUT; ell(0, 4, 58, 54, 0, null, true); ctx.restore();
+  } else if (joy > 0) { ctx.lineWidth = 11; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.arc(440, 238, 48, Math.PI + 0.25, TAU - 0.25); ctx.stroke(); }
+  else { ctx.lineWidth = 11; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.arc(440, 205, 52, 0.2, Math.PI - 0.2); ctx.stroke(); ink('M487 231 L510 242 M463 254 L475 279 M429 258 L424 283 M395 235 L374 250', null, OUT, 11); }
+  for (let i = 0; i < 7; i++) { const q = i / 6; ell(370 + q * 140, 140 - br - (k + joy) * 12 - Math.sin(q * Math.PI) * 30, 20, 13, (q - 0.5) * 0.8, i % 2 ? '#7fd67a' : '#5fc070'); }
+  // yara bandı, çiçekli sarmaşık, uğur böceği, mantarlar, yosun
+  ctx.save(); ctx.translate(640, 360); ctx.rotate(-0.5); box(-58, -17, 116, 34, 16, '#ffd3a6', OUT, 5); box(-19, -15, 38, 30, 4, '#fff1de'); for (const [a, b] of [[-8, -5], [8, -5], [-8, 6], [8, 6]]) circ(a, b, 2.4, '#d99a66'); ctx.restore();
+  ink('M590 -10 C560 60 640 110 600 190 S640 250 612 280', null, '#3f9c55', 8);
+  for (const [a, b, c] of [[586, 40, 0], [618, 96, 1], [606, 170, 0], [622, 236, 1]]) { ell(a + (c ? 16 : -16), b + 10, 15, 8, c ? 0.5 : -0.5, '#7fd67a'); for (let i = 0; i < 5; i++) { const an = i * TAU / 5 + t * 0.3; circ(a + Math.cos(an) * 9, b + Math.sin(an) * 9, 7, c ? '#ffe14d' : '#ff8fc0'); } circ(a, b, 5, c ? '#ff8f3c' : '#ffe14d'); }
+  ctx.save(); ctx.translate(520 + Math.sin(t) * 20, 520); ctx.lineWidth = 4; ctx.strokeStyle = OUT; circ(-15, -3, 8, OUT); circ(0, -5, 15, '#ff4d5e', true); ink('M0 -20 V10', null, OUT, 3); for (const [a, b] of [[-7, -9], [7, -9], [-6, 2], [7, 2]]) circ(a, b, 2.8, OUT); ctx.restore();
+  for (const [a, b, s] of [[610, H - 52, 1], [656, H - 44, 0.7]]) { ctx.save(); ctx.translate(a, b); ctx.scale(s, s); drawShroom('#fff3dc', '#ff5f7a'); ctx.restore(); }
+  for (let i = 0; i < 14; i++) ell(430 + i * 80, H - 6 - hash(i) * 20, 66, 34, 0, i % 2 ? '#7fd67a' : '#5fc070');
+  // uzaktaki devin aynı takkesi: kenarı ve ponponu
+  const C = 'M150 -60 L150 6 Q440 62 760 18 L760 -60Z', E = 'M140 14 Q440 74 772 26';
+  ink(C, '#ff6b81', OUT, 7); ctx.save(); ctx.clip(paths.get(C)); ctx.fillStyle = '#fff3e0'; for (let i = 0; i < 9; i++) { ctx.save(); ctx.translate(170 + i * 76, 0); ctx.rotate(0.4); ctx.fillRect(-16, -90, 32, 190); ctx.restore(); } ctx.restore();
+  ink(E, null, OUT, 42); ink(E, null, '#fffaf0', 30);
+  ctx.save(); ctx.translate(752, 20); ctx.rotate(-sway * 0.07); ink('M0 0 Q8 50 -32 76', null, OUT, 40); ink('M0 0 Q8 50 -32 76', null, '#ff6b81', 28); ctx.lineWidth = 7; ctx.strokeStyle = OUT; circ(-38, 92, 34, '#fffaf0', true); circ(-48, 82, 10, '#ffffff'); ctx.restore();
+  ctx.restore();
+}
+function drawShroom(stem, cap) { ink('M-8 0 L-6 -30 H6 L8 0Z', stem, OUT, 4); ink('M-28 -26 Q0 -74 28 -26Z', cap, OUT, 4); circ(-9, -38, 4, '#ffffffdd'); circ(9, -42, 5, '#ffffffdd'); }
+// burun, üst dudak, süt dişi: her zaman en önde. rim: gece/akşam kenar ışığı · nose, tooth: dokununca 1 → 0
+function drawDevLips(open, t, rim, nose, tooth) {
+  const top = devLip(open), n = Math.sin(nose * 22) * nose * 16;
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const line = () => { ctx.beginPath(); ctx.moveTo(10, top - 120); ctx.bezierCurveTo(-190 + n, top - 170 - n, -210 + n, top - 10 - n, -60, top - 6); ctx.bezierCurveTo(-70, top + 40, -20, top + 58, 30, top + 40); ctx.quadraticCurveTo(120, top + 4, 200, top + 22); };
+  line(); ctx.quadraticCurveTo(180, top - 90, 10, top - 120); ctx.closePath(); ctx.fillStyle = devSkin(-20, H); ctx.fill(); line(); ctx.lineWidth = 7; ctx.strokeStyle = OUT; ctx.stroke();
+  const fl = 1 + Math.sin(open * Math.PI) * 0.25 + nose * 0.4; ell(-92 + n * 0.6, top - 44 - n * 0.6, 17 * fl, 12 * fl, 0.4, '#4b3a8c'); ell(-90 + n * 0.6, top - 118 - n * 0.6, 40, 18, -0.3, '#ffffff55');
+  if (rim) {
+    ctx.lineWidth = 9; ctx.strokeStyle = rim;
+    ctx.beginPath(); ctx.moveTo(103, -20); ctx.bezierCurveTo(54, 20, 46, 38, 27, top - 114); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-6, top - 131); ctx.bezierCurveTo(-90 + n, top - 142 - n, -138 + n, top - 100 - n, -128 + n, top - 60 - n); ctx.stroke();
+  }
+  for (const [lw, c, d] of [[36, OUT, 0], [26, '#ff9dbd', 0], [6, '#ffd3e2', 5]]) {
+    ctx.beginPath(); ctx.moveTo(-52 - d, top + 14 - d); ctx.bezierCurveTo(-50 - d, top + 52 - d, -10 - d, top + 62 - d, 36 - d, top + 46 - d); ctx.quadraticCurveTo(95 - d, top + 16 - d, 196 - d, top + 32 - d); ctx.quadraticCurveTo(300 - d, top + 52 - d, 306 - d, top + 154 - d); ctx.quadraticCurveTo(318 - d, 600, 240 - d, 726);
+    ctx.lineWidth = lw; ctx.strokeStyle = c; ctx.stroke();
+  }
+  if (open > 0.35) { const z = clamp((open - 0.35) / 0.25, 0, 1); ctx.save(); ctx.translate(120, top + 36); ctx.rotate(Math.sin(t * 5) * 0.08 + Math.sin(tooth * 26) * tooth * 0.5); ctx.scale(1, z); box(-20, -6, 40, 50, 13, '#fffdf2', OUT, 5); box(-11, 2, 7, 26, 3, '#ffffff'); ctx.restore(); }
+  ctx.restore();
+}
+function devRingPath(r) { ctx.beginPath(); ctx.moveTo(r - 60, -30); ctx.quadraticCurveTo(r + 10, 120, r + 18, 330); ctx.quadraticCurveTo(r + 26, 560, r - 50, 750); }
+// alnın boğaza inen kenarı: mağara bunun sağında görünür
+function devBrow(top) { ctx.moveTo(470, -30); ctx.bezierCurveTo(380, 20, 270, 60, 225, top + 30); }
+/* Girişin tamamı. m: ağzın sol kenarı, r: sağa kayan halkanın yeri (0: daha kapalı), cave(): içerisi */
+function drawDevEntry(m, open, r, t, o, cave) {
+  const top = devLip(open);
+  ctx.save(); ctx.translate(m, 0); drawDevMouth(open, t, o.rip); if (r < W + 40) drawDevFace(open, t, o.eye, o.joy); ctx.restore();
+  if (r > m + 318) {
+    ctx.save(); ctx.translate(m, 0); ctx.beginPath(); devBrow(top); throatTo(top); ctx.lineTo(250, H + 30); ctx.lineTo(W + 500, H + 30); ctx.lineTo(W + 500, -30); ctx.closePath(); ctx.translate(-m, 0); ctx.clip();
+    devRingPath(r); ctx.lineTo(-50, 750); ctx.lineTo(-50, -30); ctx.closePath(); ctx.clip();
+    cave();
+    devRingPath(r - 26); ctx.lineWidth = 60; ctx.strokeStyle = '#1a144055'; ctx.stroke(); // halkanın yumuşak gölgesi
+    ctx.translate(m, 0); ctx.beginPath(); devBrow(top); ctx.lineWidth = 16; ctx.strokeStyle = OUT; ctx.stroke();
+    ctx.restore();
+    ctx.save(); ctx.lineCap = 'round';
+    for (const [lw, c] of [[40, OUT], [29, '#ff9dbd'], [7, '#ffd3e2']]) { devRingPath(r); ctx.lineWidth = lw; ctx.strokeStyle = c; ctx.stroke(); }
+    ctx.restore();
+  }
+  ctx.save(); ctx.translate(m, 0); drawDevLips(open, t, o.rim, o.nose, o.tooth); ctx.restore();
+}
+
+/* Mağaranın içi, beş derinlik: ışıklı odalar, devin kaburgaları, ateş böcekli sarkıtlar, kristaller ve mantarlar, yol.
+   edge: giriş halkasının yeri (kristaller içeri girildikçe birer birer yanar) · hop: diskoda 0..1 zıplama */
+function drawCaveRoom(sc, t, edge = 1e4, hop = 0) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.fillStyle = fade(0, 440, '#2c2466', '#54399e', '#a06bd0'); ctx.fillRect(0, 0, W, ROAD_TOP + 5);
+  const row = (par, gap, over, f) => { for (let k = Math.floor(sc * par / gap) - 1; k * gap - sc * par < W + over; k++) { const x = k * gap - sc * par; ctx.save(); ctx.translate(x, 0); f(k, x); ctx.restore(); } };
+  row(0.12, 520, 400, () => { ell(200, 330, 170, 150, 0, '#7a52b8'); ell(200, 340, 140, 125, 0, '#9d6fd6'); glow(200, 350, 150, '#ffb8f066'); ell(140, 420, 60, 50, 0, '#6a4bb0'); ell(270, 425, 70, 46, 0, '#6a4bb0'); });
+  row(0.28, 330, 300, () => { ink('M-60 -30 Q70 170 20 450', null, '#33296f', 62); ink('M-60 -30 Q70 170 20 450', null, '#6a49ad', 50); ink('M-70 -30 Q58 170 8 450', null, '#8a63cc', 12); });
+  row(0.4, 210, 200, k => {
+    const h = 60 + hash(k + 2) * 110; ctx.translate(hash(k) * 80, 0);
+    ctx.beginPath(); ctx.moveTo(-46, -5); ctx.quadraticCurveTo(-10, h * 0.5, 0, h); ctx.quadraticCurveTo(12, h * 0.5, 50, -5); ctx.closePath(); ctx.fillStyle = '#40327f'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#2a205c'; ctx.stroke();
+    const gy = 80 + hash(k + 6) * 120 + Math.sin(t * 2 + k) * 5;
+    ctx.lineWidth = 2.5; ctx.strokeStyle = '#8fe9ff66'; ctx.beginPath(); ctx.moveTo(90, -5); ctx.lineTo(90, gy); ctx.stroke(); glow(90, gy, 34, '#9ff5ffcc'); circ(90, gy, 6, '#e8ffff');
+  });
+  row(0.55, 150, 100, (k, x) => {
+    const x1 = hash(k + 5) * 60, on = clamp((edge - x - x1 - 90) / 170, 0, 1), s = (0.7 + hash(k) * 0.9) * (0.75 + 0.25 * on + Math.sin(on * Math.PI) * 0.22);
+    ctx.translate(x1, 424 - Math.abs(Math.sin(t * 6.5 + k)) * hop * 12);
+    if (((k % 4) + 4) % 4 === 3) { if (on > 0) glow(0, -32, 80 * on, '#8dffb888'); for (const [a, q] of [[-22, 0.8], [8, 1.2], [36, 0.65]]) { ctx.save(); ctx.translate(a, 0); ctx.scale(q * (0.8 + on * 0.2), q * (0.8 + on * 0.2)); drawShroom('#e9fff2', fade(-74, -26, '#c9ffd9', '#4fd98f')); ctx.restore(); } return; }
+    const c = ['#ff8fd0', '#6fe9ff', '#ffe27a'][((k % 3) + 3) % 3];
+    if (on > 0) glow(0, -29, 90 * s * on, c + '88');
+    ctx.scale(s, s); drawCrystal(c);
+  });
+  ctx.restore();
+}
+function drawCrystal(c) {
+  for (const [dx, a, d, e, h] of [[-16, -0.35, 'M-13 4 L-13 -38 L0 -52 L13 -38 L13 4Z', 'M-5 -2 L-5 -34', 52], [16, 0.35, 'M-13 4 L-13 -32 L0 -46 L13 -32 L13 4Z', 'M-5 -2 L-5 -28', 46], [0, 0, 'M-13 4 L-13 -66 L0 -80 L13 -66 L13 4Z', 'M-5 -2 L-5 -62', 80]]) {
+    ctx.save(); ctx.translate(dx, 0); ctx.rotate(a); ink(d, fade(-h, 0, '#ffffff', c, shade(c, -0.25)), OUT, 4); ink(e, null, '#ffffffaa', 4); ctx.restore();
+  }
+}
+// far: tam bir şeridi aydınlatır (900 px'te yarı yüksekliği 44); (x, y) lambanın yeri, y1 ışığın ucu
+function drawHeadlight(x, y, y1, a) {
+  if (a <= 0.01) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a;
+  for (const [k, c] of [[1, '#ffb84366'], [0.62, '#ffd96a77']]) {
+    const g = ctx.createLinearGradient(x, 0, 940, 0); g.addColorStop(0, c); g.addColorStop(0.78, c); g.addColorStop(1, c.slice(0, 7) + '00');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(940, y1 - 44 * k); ctx.lineTo(940, y1 + 44 * k); ctx.lineTo(x, y + 6); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// karanlıkta tek göz çifti. o: { col, ry: basıklık, lid: 0..1 kapak, slit: kedi gözü, wide: göz bebeği küçülür (şaşkın) }
+function eyePair(r, gap, t, o = {}) {
+  const { col = '#ffe98a', ry = 1, slit = false, wide = false } = o, lid = o.blink ? 1 : o.lid || 0;
+  for (const d of [-1, 1]) {
+    ctx.save(); ctx.translate(d * gap, 0); ctx.lineWidth = Math.max(3.5, r * 0.14); ctx.strokeStyle = OUT;
+    if (lid > 0.9) { ctx.beginPath(); ctx.arc(0, -r * 0.2, r * 0.8, 0.25, Math.PI - 0.25); ctx.lineWidth += 5; ctx.stroke(); ctx.lineWidth -= 5; ctx.strokeStyle = col; ctx.stroke(); ctx.restore(); continue; }
+    ell(0, 0, r, r * ry, 0, col, true);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, r, r * ry, 0, 0, TAU); ctx.clip();
+    if (slit) ell(-r * 0.12, 0, r * (wide ? 0.42 : 0.2), r * 0.78, 0, OUT); else circ(-r * (wide ? 0.1 : 0.22), 0, r * (wide ? 0.28 : 0.46), OUT);
+    circ(-r * 0.36, -r * 0.24, r * 0.15, '#fff');
+    if (lid > 0) { ctx.fillStyle = '#4a3a94'; ctx.fillRect(-r, -r * ry - 2, r * 2, r * ry * 2 * lid); ctx.fillStyle = OUT; ctx.fillRect(-r, -r * ry - 4 + r * ry * 2 * lid, r * 2, 5); }
+    ctx.restore(); ell(0, 0, r, r * ry, 0, null, true); ctx.restore();
+  }
+}
+/* Mağaranın altı sakini. eyes(t, wide): karanlıkta görünen, beklenenin tersini düşündüren gözleri · draw(t): kendisi (ctx ayaklarında)
+   h: boyu, s: mağaradaki ölçeği · say: anlatıcı · snd: sesi */
+const blinkAt = (t, i = 0) => (t * 0.42 + i * 0.37) % 1 < 0.05;
+const CAVE_PALS = {
+  salyangoz: { h: 86, s: 1.5, say: 'Aa, salyangozmuş!', snd: () => Snd.squeak(), // kocaman korkunç gözler → minik salyangoz
+    eyes(t, wide) { eyePair(44, 50, t, { col: '#ffb13d', wide, blink: blinkAt(t) }); if (!wide) { ink('M-104 -44 L-14 -14 M104 -44 L14 -14', null, OUT, 20); ink('M-104 -44 L-14 -14 M104 -44 L14 -14', null, '#5a47a5', 11); } },
+    draw: drawSnail },
+  yarasa: { h: 132, s: 1, say: 'Aa, yarasalarmış!', snd: () => { Snd.squeak(); Snd.tone(1900, 0.12, { type: 'triangle', vol: 0.12, slide: 2700, delay: 0.2 }); }, // üst üste üç çift göz → tek atkıya sarılı yarasalar
+    eyes(t, wide) { for (const i of [0, 1, 2]) { ctx.save(); ctx.translate(Math.sin(t * 2 + i) * 6, (i - 1) * 52); eyePair(20, 25, t, { col: ['#ffe98a', '#ffc4de', '#b4e0ff'][i], wide, blink: blinkAt(t, i) }); ctx.restore(); } },
+    draw: drawBats },
+  kostebek: { h: 124, s: 1.15, say: 'Aa, uykucu köstebekmiş!', snd: () => Snd.tone(420, 0.7, { type: 'triangle', vol: 0.14, slide: 210, vib: [5, 14] }), // uykulu gözler → pijamalı köstebek
+    eyes(t, wide) { eyePair(34, 42, t, { lid: wide ? 0 : 0.55 + Math.sin(t * 1.6) * 0.16, wide }); if (!wide) for (const i of [0, 1]) { const u = (t * 0.5 + i / 2) % 1; ctx.save(); ctx.globalAlpha = Math.sin(u * Math.PI); text('z', 70 + u * 34, -44 - u * 56, 26 + u * 14, '#fff', { stroke: OUT, lw: 7 }); ctx.restore(); } },
+    draw: drawMole },
+  hayalet: { h: 122, s: 1.05, say: 'Aa, civcivmiş!', snd: () => { for (let k = 0; k < 3; k++) Snd.tone(2300, 0.08, { vol: 0.14, slide: 3300, delay: k * 0.12 }); }, // baş aşağı gözler → çarşafın altında civciv
+    eyes(t, wide) { ctx.save(); ctx.rotate(Math.PI + Math.sin(t * 2) * 0.12); eyePair(32, 38, t, { lid: wide ? 0 : 0.3, wide, blink: blinkAt(t) }); ink('M-66 -30 L-78 -44 M-46 -40 L-50 -58 M66 -30 L78 -44 M46 -40 L50 -58', null, OUT, 6); ctx.restore(); },
+    draw: drawGhostChick },
+  tirtil: { h: 92, s: 1.25, say: 'Aa, tırtılmış!', snd: () => { for (let k = 0; k < 5; k++) Snd.tone(500 + k * 110, 0.09, { type: 'triangle', vol: 0.13, delay: k * 0.07 }); }, // dalgalanan bir sürü göz → tek çorapları takmış tırtıl
+    eyes(t, wide) { for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate((i - 2) * 64, Math.sin(t * 3 - i * 0.9) * 30); eyePair(16, 18, t, { col: ['#c9ffb0', '#b4e0ff', '#fff0a6', '#ffc4de', '#dccbff'][i], wide, blink: blinkAt(t, i) }); ctx.restore(); } },
+    draw: drawCaterpillar },
+  yavrukedi: { h: 106, s: 1.25, say: 'Aa, yavru kediymiş!', snd: () => Snd.animal({ dur: 0.55, vol: 0.2, att: 0.05, rel: 0.2, f: [[0, 640], [0.35, 980], [1, 620]], fo: [[1100, 5, 1], [2200, 7, 0.6]], fm: [[0, 0.7], [0.4, 1.2], [1, 0.8]] }), // yeşil gözler, HRRR → mırlayan yavru kedi
+    eyes(t, wide) { eyePair(36, 44, t, { col: '#9dff8a', slit: true, wide, blink: blinkAt(t) }); if (!wide) { ctx.save(); ctx.translate(Math.sin(t * 40) * 2, 74); text('HRRR…', 0, 0, 34, '#9dff8a', { stroke: OUT, lw: 9 }); ctx.restore(); } },
+    draw: drawKitten },
+};
+function drawSnail(t) {
+  for (const d of [-1, 1]) { ctx.save(); ctx.globalAlpha *= 0.5; ctx.translate(-40 + d * 12, -74); ctx.rotate(Math.sin(t * 2 + d) * 0.12); ink('M0 0 L-110 -36 L-110 14Z', '#fff6b0', null); ctx.restore(); } // antenlerinde farlar
+  ink('M-58 0 C-70 -26 -54 -46 -38 -40 C-20 -34 -20 -10 0 -8 H46 Q62 -6 60 0Z', '#ffd08a', OUT, 5); ctx.lineWidth = 5; ctx.strokeStyle = OUT; circ(14, -34, 33, '#ff8fc0', true);
+  ctx.beginPath(); for (let a = 0; a < 11; a += 0.4) ctx.lineTo(14 + Math.cos(a) * a * 2.5, -34 + Math.sin(a) * a * 2.5); ctx.stroke();
+  ink('M-50 -38 L-56 -66 M-38 -38 L-28 -66', null, OUT, 6); ctx.lineWidth = 4; for (const x of [-56, -28]) { circ(x, -72, 12, '#fff6b0', true); circ(x - 3, -72, 4, OUT); }
+  ink('M-58 -18 Q-50 -8 -40 -16', null, OUT, 4); circ(-38, -25, 5, '#ff8fb5aa');
+}
+function drawBats(t) {
+  for (let i = 0; i < 3; i++) {
+    const c = ['#8b7be0', '#e07bb8', '#6fb8e8'][i], f = Math.sin(t * 9 + i) * 0.24;
+    ctx.save(); ctx.translate(Math.sin(t * 3 + i) * 4, -24 - i * 38);
+    for (const d of [-1, 1]) { ctx.save(); ctx.scale(d, 1); ctx.translate(18, 0); ctx.rotate(f); ink('M0 0 Q22 -26 48 -8 Q38 4 28 0 Q22 12 0 10Z', c, OUT, 4); ctx.restore(); }
+    ink('M-16 -14 L-14 -30 L-4 -20Z M16 -14 L14 -30 L4 -20Z', c, OUT, 4); ctx.lineWidth = 4; ctx.strokeStyle = OUT; circ(0, 0, 21, c, true);
+    for (const d of [-8, 8]) { circ(d, -3, 6, '#fff'); circ(d - 1, -3, 3, OUT); } ink('M-5 8 h10 l-2 5 l-2 -5', '#fff', OUT, 2.5); ctx.restore();
+  }
+  ctx.save(); ctx.translate(0, -4); // hepsine birden sarılı atkı
+  for (const d of ['M-24 -44 Q0 -32 24 -46', 'M-24 -6 Q0 6 24 -8', 'M22 -8 L36 24']) { ink(d, null, OUT, 18); ink(d, null, '#ff4d5e', 11); ctx.setLineDash([7, 9]); ctx.lineCap = 'butt'; ink(d, null, '#fff', 11); ctx.setLineDash([]); ctx.lineCap = 'round'; }
+  ink('M30 26 l-2 9 M36 26 v9 M42 26 l2 9', null, '#ff4d5e', 4); ctx.restore();
+}
+function drawMole(t) {
+  ink('M-34 0 C-46 -70 -26 -96 0 -96 C28 -96 46 -70 34 0Z', '#8a6a5a', OUT, 5); ink('M-38 0 C-40 -24 -40 -40 -34 -50 Q0 -36 34 -50 C40 -40 40 -20 36 0Z', '#7ec8ff', OUT, 5);
+  ink('M-18 -42 V-2 M0 -42 V-2 M18 -42 V-2', null, '#ffffffcc', 5);
+  for (const d of [-1, 1]) { ctx.save(); ctx.scale(d, 1); ink('M32 -38 Q56 -30 50 -12', null, OUT, 16); ink('M32 -38 Q56 -30 50 -12', null, '#7ec8ff', 9); circ(50, -10, 8, '#ffc7b0'); ctx.restore(); }
+  ink('M-13 -74 q6 6 12 0 M4 -74 q6 6 12 0', null, OUT, 4); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ell(-2, -62, 12, 8, 0, '#ff8fb5', true); ink('M-9 -50 q7 6 14 0', null, OUT, 3.5);
+  ctx.save(); ctx.translate(0, -82); ctx.rotate(Math.sin(t * 2.4) * 0.03); ink('M-32 -2 Q-10 -46 40 -30 Q56 -18 60 4 Q36 -18 30 2Z', '#ff6b81', OUT, 5); ink('M-36 0 Q0 -16 34 2', null, OUT, 13); ink('M-36 0 Q0 -16 34 2', null, '#fff', 7); ctx.lineWidth = 3; circ(60, 8, 9, '#fff', true); ctx.restore();
+}
+function drawGhostChick(t) {
+  ink('M-9 -8 V0 l-7 3 M-9 0 l5 3 M9 -8 V0 l-7 3 M9 0 l5 3', null, '#ff8f3c', 5); ctx.lineWidth = 5; ctx.strokeStyle = OUT; circ(0, -34, 28, '#ffe14d', true); ink('M-26 -38 l-15 6 l14 6Z', '#ff8f3c', OUT, 4);
+  circ(-13, -44, 5, OUT); circ(-14.5, -46, 1.8, '#fff'); circ(-4, -32, 5, '#ff8fb5aa');
+  ctx.save(); ctx.translate(8, -34); ctx.rotate(Math.sin(t * 12) * 0.18); ink('M0 0 q16 2 18 -12 q2 20 -14 22Z', '#ffc93a', OUT, 4); ctx.restore();
+  ctx.save(); ctx.translate(15, -34 + Math.sin(t * 5) * 2); ctx.rotate(0.3 + Math.sin(t * 2.5) * 0.05); ink('M-42 -16 C-48 -86 44 -88 42 -16 l-10 9 l-11 -10 l-11 11 l-10 -11 l-11 11 l-11 -10 l-10 8Z', '#ffffff', OUT, 5); for (const d of [-15, 12]) ell(d, -46, 7, 10, 0, OUT); ell(-2, -26, 6, 8, 0, OUT); ctx.restore(); // hayalet sandığımız çarşaf
+}
+function drawCaterpillar(t) {
+  const C = ['#8de06a', '#6fd0f0', '#ffd84d', '#ff9ccf', '#b99bff'], S = ['#ff4d5e', '#ffd23f', '#58b8ff', '#ff8f3c', '#6fdc7a'];
+  for (let i = 4; i >= 0; i--) {
+    const cx = -50 + i * 32, cy = -34 - Math.abs(Math.sin(t * 4 + i * 0.9)) * 16;
+    for (const d of [-8, 8]) { const c = S[(i * 2 + (d > 0 ? 1 : 0)) % 5]; ctx.lineCap = 'round'; for (const [lw, col] of [[13, OUT], [6, C[i]]]) { ctx.beginPath(); ctx.moveTo(cx + d, cy + 14); ctx.lineTo(cx + d, -8); ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); } box(cx + d - 7, -17, 13, 15, 4, c, OUT, 3.5); ell(cx + d - 3, -3, 9, 5, 0, c); }
+    ctx.lineWidth = 5; ctx.strokeStyle = OUT; circ(cx, cy, i ? 21 : 27, C[i], true);
+    if (i) continue;
+    ctx.save(); ctx.translate(cx, cy); ink('M-9 -24 q-3 -14 -10 -20 M9 -24 q3 -14 10 -20', null, OUT, 5); ctx.lineWidth = 4; for (const d of [-1, 1]) { circ(d * 20, -46, 6, '#ff6b81', true); circ(d * 9 - 2, -4, 7, '#fff'); circ(d * 9 - 4, -4, 3.4, OUT); }
+    ink('M-9 9 q7 9 15 0', null, OUT, 4); circ(-18, 7, 4, '#ff8fb5aa'); ctx.restore();
+  }
+}
+function drawKitten(t) {
+  const C = '#ffb35c';
+  ctx.save(); ctx.translate(30, -14); ctx.rotate(Math.sin(t * 4) * 0.16); ink('M0 0 C40 4 36 -42 20 -52', null, OUT, 18); ink('M0 0 C40 4 36 -42 20 -52', null, C, 10); ctx.restore();
+  ink('M-32 0 C-40 -44 34 -48 38 0Z', C, OUT, 5); ell(-4, -12, 18, 14, 0, '#fff3dc'); for (const d of [-18, 12]) ell(d, -3, 12, 7, 0, '#fff3dc', true);
+  ctx.save(); ctx.translate(-2, -58); ctx.rotate(Math.sin(t * 2.2) * 0.07);
+  ink('M-38 -12 L-36 -46 L-12 -30 M38 -12 L36 -46 L12 -30', C, OUT, 5); ink('M-31 -20 L-31 -36 L-19 -28Z M31 -20 L31 -36 L19 -28Z', '#ff9ccf', null); ctx.lineWidth = 5; ctx.strokeStyle = OUT; ell(0, 0, 42, 34, 0, C, true);
+  ink('M-6 -30 v12 M6 -30 v12 M-38 -4 h11 M38 -4 h-11', null, '#e0812a', 5);
+  for (const d of [-16, 16]) { ctx.lineWidth = 4; ctx.strokeStyle = OUT; ell(d, -3, 9.5, 11, 0, '#9dff8a', true); ell(d, -3, 4.6, 8.5, 0, OUT); circ(d - 3, -7, 2.6, '#fff'); }
+  ink('M-5 9 h10 l-5 6Z', '#ff7fa8', OUT, 3); ink('M0 15 q-6 8 -12 2 M0 15 q6 8 12 2', null, OUT, 3.5); ink('M-22 10 l-24 -3 M-22 15 l-23 4 M22 10 l24 -3 M22 15 l23 4', null, OUT, 2.5); circ(-28, 12, 6, '#ff8fb588'); circ(28, 12, 6, '#ff8fb588');
+  ctx.restore();
+}
+// (x, y) ayakları; k: boy katı
+function drawPal(who, x, y, k, t, rot = 0, sq = 0, flip = 1) {
+  const p = CAVE_PALS[who], s = p.s * k;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s * flip * (1 + sq * 0.5), s * (1 - sq * 0.5)); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; p.draw(t); ctx.restore();
+}
+
+// ---- disko: küçük dilden sarkan ayna top, dans pisti
+const DISCO = ['#ff6fb5', '#ffd23f', '#58d7ff', '#8dff8a', '#b98cff'], BALL = { x: 640, y: 205, r: 62 };
+function drawDanceFloor(sc, beat, a) {
+  const b = Math.floor(beat), u = 1 - Math.pow(beat - b, 2) * 0.6;
+  ctx.save();
+  for (let l = 0; l < 3; l++) for (let k = Math.floor(sc / 150) - 1; k * 150 - sc < W; k++) {
+    ctx.globalAlpha = a * (0.36 + 0.34 * ((k + l + b) & 1 ? u : 1 - u)); box(k * 150 - sc + 5, [438, 522, 616][l], 140, [72, 82, 76][l], 14, DISCO[((k * 2 + l * 3) % 5 + 5) % 5]);
+  }
+  ctx.restore();
+}
+function drawMirrorBall(x, y, r, t) {
+  const spin = (t * 0.8) % 0.3, b = Math.floor(t * 2), n = 4;
+  ctx.save(); ctx.translate(x, y); ctx.scale(r / 62, r / 62);
+  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 62, 0, TAU); ctx.clip(); ctx.fillStyle = fade(-62, 62, '#ffffff', '#b9c6ee', '#7a83c9'); ctx.fillRect(-62, -62, 124, 124);
+  for (let j = -n; j <= n; j++) for (let i = -5; i <= 5; i++) { const w = Math.sqrt(Math.max(0, 3844 - j * j * 196)); if (hash(i * 7 + j * 13 + b) < 0.4) { ctx.fillStyle = DISCO[((i + j + b) % 5 + 5) % 5]; ctx.fillRect(Math.sin(i * 0.3 + spin) * w - 6, j * 14 - 6, 12, 12); } }
+  ctx.lineWidth = 1.5; ctx.strokeStyle = '#4c4f8a88'; ctx.beginPath();
+  for (let j = -n; j <= n; j++) { ctx.moveTo(-62, j * 14 - 7); ctx.lineTo(62, j * 14 - 7); }
+  for (let i = -5; i <= 5; i++) { const w = Math.abs(Math.sin(i * 0.3 + spin)) * 62; ctx.moveTo(w, 0); ctx.ellipse(0, 0, w, 62, 0, 0, TAU); }
+  ctx.stroke(); ctx.restore();
+  ctx.lineWidth = 6; ctx.strokeStyle = OUT; circ(0, 0, 62, null, true); glint(-26, -28, 20 + Math.sin(t * 5) * 4); ctx.restore();
+}
+// yumuşak ışınlar ve gezinen benekler (yanıp sönen ışık yok); drop 0..1: top iniyor
+function drawDiscoLights(t, a, y) {
+  ctx.save(); ctx.globalAlpha = 0.24 * a;
+  for (let i = 0; i < 10; i++) { ctx.save(); ctx.translate(BALL.x, y); ctx.rotate(t * 0.5 + i * TAU / 10); ctx.fillStyle = DISCO[i % 5]; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(820, -46); ctx.lineTo(820, 46); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  ctx.globalAlpha = 0.6 * a;
+  for (let i = 0; i < 16; i++) { const an = i * 2.4 + t * 0.7; ell(BALL.x + Math.cos(an) * (200 + i * 30), 250 + Math.sin(an * 1.3) * 150, 20, 12, an, DISCO[i % 5]); }
+  ctx.restore();
+}
+// küçük dil: diskoda ucunda ayna top, yoksa yumuşacık bir damla
+function drawUvula(y, sway, t, ball) {
+  ctx.save(); ctx.translate(BALL.x, -10); ctx.rotate(sway); ctx.lineCap = 'round';
+  for (const [lw, c] of [[ball ? 14 : 44, OUT], [ball ? 7 : 32, '#ff9dbd']]) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, ball ? y - 45 : y); ctx.lineWidth = lw; ctx.strokeStyle = c; ctx.stroke(); }
+  if (ball) drawMirrorBall(0, y + 10, BALL.r, t); else { ctx.lineWidth = 6; ctx.strokeStyle = OUT; circ(0, y + 14, 36, '#ff9dbd', true); circ(0, y - 14, 15, '#ff9dbd'); ell(-13, y + 4, 8, 13, 0.4, '#ffffff99'); }
+  ctx.restore();
+}
+// hapşırık bulutunun topakları (hiç saydam değil)
+const puffCol = i => ['#ffd1e8', '#d9f2ff', '#ffffff', '#ffffff'][i % 4];
+function drawPuffs(x, y, rx, ry, r, n, seed, t) {
+  for (let i = 0; i < n; i++) { const a = i * 2.4 + seed, d = Math.sqrt((i + 0.5) / n); circ(x + Math.cos(a) * rx * d, y + Math.sin(a) * ry * d, r * (0.75 + hash(i + seed) * 0.5) * (1 + Math.sin(t * 9 + i) * 0.04), puffCol(i)); }
+}
+// parti anılarının resimleri (konuşma balonunun içinde, ortası 0,0)
+function drawMemoDev(face) { ctx.beginPath(); ctx.arc(0, 0, 42, 0, TAU); ctx.clip(); ctx.fillStyle = '#9fe0ff'; ctx.fillRect(-46, -46, 92, 92); drawFarGiant(-22, 34, 0.14, 0, face, { cap: 0.35 }); circ(-33, 20, 8, '#fff'); circ(-24, 28, 7, '#ffd1e8'); }
+
+/* ---- 3: "Uyuyan Dev". Bölümler sırayla (plan): in ağza giriş · eyes1 duvardaki gözler (korna) · show1 kim olduğu ·
+   eyes2 şeritteki gözler (ışık, sonra korna; C'de hırsız) · show2 · disco · tickle gıdıklanma · out hapşırık ya da kahkaha.
+   Bölümler arası ortak: bt bölümün süresi, sc0 bölüm başındaki scroll, late girişte uzayan süre (gözlerden düşülür). */
 const Cave = {
-  on: false, dead: false, t: 0, phase: '',
-  rise() { this.phase = 'far'; this.riseT = 0; Snd.snore(); },
+  on: false, dead: false, phase: '', met: [], metRace: 0,
+  force: null, // denemeler için: { awake, first, laugh, heykel, owners: [...] }
+
+  // uzaktaki dev tepelerin ardından doğrulur; maceraya kadar uyur
+  rise() {
+    Object.assign(this, { phase: 'far', riseT: 0, sinkT: -1, fs0: Drive.scroll, snortT: 0, out: 0 });
+    Snd.tone(48, 0.9, { type: 'sawtooth', vol: 0.3, slide: 80, filter: 240, attack: 0.1 }); Snd.noise(0.8, { freq: 220, vol: 0.35, attack: 0.1 });
+    Drive.shake = Math.max(Drive.shake, 0.8);
+    Story.later(0.8, () => Snd.snore(), this);
+    Drive.voice.say('Uyuyan dev!', 1, { ttl: 2, ok: () => this.phase === 'far' });
+  },
   start(c) {
-    const T = ADV_T.hold;
-    Object.assign(this, { c, t: 0, phase: 'in', T: c.ep === 'C' ? T.C.active - ADV_T.theft : c.un.laneEyes ? T.B.active : T.B1.active });
-    Snd.yawn();
+    const f = this.force || {}, C = c.ep === 'C', visit = Macera.tick('dev'), opt = (k, v) => (f[k] === undefined ? v : f[k]);
+    this.force = null;
+    if (this.phase !== 'far') Object.assign(this, { riseT: 9, fs0: Drive.scroll, snortT: 0, noFar: true }); else this.noFar = false;
+    Object.assign(this, { c, C, sinkT: 0, late: 0, pals: [], shards: null, tile: null, eye: null, still: false, dim: 0, cone: 0, aim: 0, lit: 0, uvY: -90, uvSway: 0, discoA: 0,
+      rip: 0, nose: 0, tooth: 0, joy: 0, stare: 0, yawnX: -1e4, spoke: false, lid: 0, echoT: 0, wave: null, streak: 0, steer: 0, found: [], met: [], metRace: c.race, stepT: 0, stepN: 0, blast: null,
+      awake: opt('awake', visit > 1 && visit % 2 === 0), laugh: opt('laugh', visit > 1 && (visit + 1 >> 1) % 2 === 0) });
+    const two = C || c.un.laneEyes, first = !C && opt('first', visit > 1 && (visit >> 1) % 2 === 1);
+    this.first = first;
+    this.plan = ['in', ...(first ? ['disco'] : []), ...(C ? [] : ['eyes1', 'show1']), ...(two ? ['eyes2', 'show2'] : []), ...(first ? [] : ['disco']), 'tickle', 'out'];
+    // göz sahipleri: hepsi görülene kadar yinelenmez. Daha önce tanışılanlar dansa kendiliğinden katılır
+    const all = Object.keys(CAVE_PALS), known = Macera.dealt('sahip').slice();
+    this.owners = C ? ['findik'] : [f.owners ? f.owners[0] : Macera.deal('sahip', all), ...(two ? [f.owners ? f.owners[1] : Macera.deal('sahip', all)] : [])];
+    this.old = known.filter(k => !this.owners.includes(k)).slice(-2);
+    this.game = opt('heykel', c.un.heykel && Macera.tick('heykel') % 2 === 1) ? 'heykel' : 'yildiz';
+    this.base = c.step ? 0.15 : 0; // C'de çubuğun ilk parçası hırsızlığın
+    this.step = -1; Music.play('sinsi'); this.next();
+    Snd.tone(82, 0.7, { type: 'sawtooth', vol: 0.2, slide: 58, filter: 300, vib: [18, 10], attack: 0.1 }); // Hrmm…
   },
-  stop() { this.on = false; this.phase = ''; },
+  stop() { this.on = false; this.phase = ''; Story.still = 0; },
+
+  next() {
+    this.phase = this.plan[++this.step]; this.bt = 0; this.sc0 = Drive.scroll; this.sub = 0;
+    const p = this.phase, C = ADV_T.cave;
+    if (p === 'eyes1' || p === 'eyes2') this.openEyes(p === 'eyes2');
+    else if (p === 'show1' || p === 'show2') this.reveal();
+    else if (p === 'disco') this.party();
+    else if (p === 'tickle') { Story.scrollV = ADV_T.holdV; Music.stop(); this.word = 0; }
+    this.nominal = { in: C.enter, eyes1: C.eyes1Max, show1: C.reveal1, eyes2: C.eyes2Max, show2: C.reveal2, disco: C.disco, tickle: C.sneeze, out: C.land }[p];
+  },
+  get inside() { return this.step > 0 && this.phase !== 'out'; }, // mağaranın içinde (giriş ve çıkış değil)
+  get mouthX() { const m = 1490 - (Drive.scroll - this.sc0); return m > 0 ? m : m - m * m * 0.028; }, // araba geçince boğaz hızla arkada kalır
+  get open() { // esneme
+    const m = this.mouthX, e = u => u * u * (3 - 2 * u);
+    return this.awake ? 0.03 + 0.97 * e(clamp((this.yawnX - m) / 230, 0, 1)) : clamp(m > 960 ? 0.32 * e(clamp((1470 - m) / 510, 0, 1)) : lerp(0.32, 1, easeOut(clamp((960 - m) / 530, 0, 1))), 0.02, 1);
+  },
+  carBusy() { return Drive.z > 0 || Drive.vz > 0; },
+
   update(dt) {
-    if (this.phase === 'far') { this.riseT += dt; return; }
-    if (this.phase !== 'in') return;
-    this.t += dt; Story.beat(this.t, this.T);
+    if (!this.phase) return;
+    for (const k of ['rip', 'nose', 'tooth', 'joy', 'streak', 'snortT']) this[k] = Math.max(0, (this[k] || 0) - dt * (k === 'streak' ? 0.9 : k === 'joy' ? 0.8 : 1.4));
+    this.riseT += dt;
+    if (this.sinkT >= 0) this.sinkT += dt;
+    if (this.phase === 'far') { const x = this.farX() + 130; Story.target({ x, y: 340, r: 100, mod: this, f: () => { this.snortT = 1; Snd.snore(); addP({ kind: 'text', str: 'HORRR!', x: x - 150, y: 280, vy: -50, size: 40, life: 1, col: '#cbbcff', rot: -0.1 }); } }); return; }
+    this.bt += dt; this.echoT -= dt;
+    this['on_' + this.phase](dt, this.bt);
+    if (!this.phase || this.phase === 'out') return;
     const C = ADV_T.cave;
-    Story.scrollV = this.t > C.enter && this.t < C.enter + 2.5 ? ADV_T.tipV : ADV_T.holdV; // gözlerin önünde parmak ucunda
-    Music.play(this.t > C.enter + 3.5 ? 'disko' : 'sinsi');
-    if (this.t < this.T) return;
-    this.phase = 'out'; Snd.sneeze(); poof(CARX + 80, Drive.carY() - 60, 2.4); comic('HAPŞUUU!', 760, 240, '#ff9dc4', 84);
-    transformCar(); Drive.leap(); Drive.addStar(CARX + 60, Drive.carY() - 80, 5); Story.done(this);
+    if (this.inside) this.roomLife(dt);
+    // çubuk: biten bölümler + bu bölümün dolan kısmı
+    Story.beat(this.base + (1 - this.base) * (this.step + clamp(this.bt / this.nominal, 0, 0.98)) / (this.plan.length - 1), 1);
   },
-  drawBehind(t) {
-    if (this.phase !== 'far') return;
-    const y = lerp(470, 330, easeOut(clamp(this.riseT / 0.6, 0, 1)));
-    ctx.lineWidth = 6; ctx.strokeStyle = OUT; ell(1010, y, 170, 120, 0, '#9d8be0', true);
-    text('Z', 1130, y - 130 - Math.sin(t * 2) * 8, 44, '#fff', { stroke: OUT, lw: 8 });
+
+  // ---- giriş
+  on_in(dt) {
+    const m = this.mouthX, C = ADV_T.cave;
+    if (this.awake) { // gözünü açar, arabaya bakar, göz kırpar, ancak sonra "Aaaa"
+      const st = m > C.stareAt ? 0 : this.stare += dt;
+      Story.scrollV = m > C.stareAt ? C.awakeV : st < C.stare ? C.stareV : ADV_T.holdV;
+      this.lid = clamp(st / 0.22, 0, 1) * (st > C.stare - 0.5 && st < C.stare - 0.1 ? Math.abs(Math.cos((st - C.stare + 0.5) / 0.4 * Math.PI)) : 1);
+      if (st > 0 && !this.sub) { this.sub = 1; Snd.tone(300, 0.35, { type: 'sine', vol: 0.18, slide: 620, vib: [10, 20] }); }
+      if (st > C.stare - 0.35 && this.sub === 1) { this.sub = 2; Snd.ding(); }
+      if (st >= C.stare && this.sub === 2) { this.sub = 3; this.yawnX = m; Snd.animal({ dur: 1.1, vol: 0.26, att: 0.15, rel: 0.35, f: [[0, 120], [0.3, 170], [1, 140]], vib: [5, 5], fo: [[720, 4, 1], [1150, 6, 0.7], [2400, 9, 0.12]] }); }
+      this.late = Math.max(0, this.bt - C.enter);
+    } else if (m < 1000 && !this.sub) { this.sub = 3; Snd.yawn(); }
+    // esnerken yapraklar ve ışıltılar içeri çekilir
+    if (this.sub === 3 && m > 330 && Math.random() < dt * 26) {
+      const x = rand(Math.max(40, m - 460), m - 150), y = rand(170, 520), l = 0.75;
+      addP({ kind: pick(['flower', 'star', 'circle']), x, y, vx: (m + 60 - x) / l - 200, vy: (400 - y) / l, size: rand(5, 9), life: l, vr: 8, col: pick(['#7fd67a', '#5fc070', '#ffd23f', '#ff8fc0']) });
+    }
+    if (m < 430 && this.sub < 4) { this.sub = 4; Snd.squelch(); Drive.shake = Math.max(Drive.shake, 0.3); car.squash = Math.max(car.squash, 0.25); } // tekerlekler dilde
+    if (m < 330 && this.sub < 5) { this.sub = 5; Snd.magic(); }
+    const top = devLip(this.open), T = (x, y, r, f) => Story.target({ x, y, r, f, mod: this });
+    if (m > -330) {
+      T(m - 90, top - 62, 85, () => { this.nose = 1; Snd.noise(0.16, { freq: 700, slide: 1500, ftype: 'bandpass', q: 3, vol: 0.4 }); Snd.noise(0.16, { freq: 700, slide: 1500, ftype: 'bandpass', q: 3, vol: 0.4, delay: 0.2 }); });
+      T(m + 120, top + 56, 48, () => { this.tooth = 1; Snd.tone(2093, 0.7, { vol: 0.22 }); Snd.tone(4186, 0.4, { vol: 0.06 }); sparkle(m + 120, top + 60, 0.4, 5); });
+      if (this.open > 0.5) T(m + 80, 570, 125, () => { this.rip = 1; Snd.boing(); });
+      T(m + 450, 300, 150, () => this.chuckle());
+    }
+    if (m < -330) this.next();
   },
-  drawRoom() {
-    if (this.phase !== 'in' || this.t < ADV_T.cave.enter - 0.4) return false;
-    ctx.fillStyle = fade(0, 440, '#2c2466', '#54399e', '#a06bd0'); ctx.fillRect(0, 0, W, H);
-    for (let k = Math.floor(Drive.scroll * 0.4 / 210) - 1; k * 210 - Drive.scroll * 0.4 < W + 200; k++) ell(k * 210 - Drive.scroll * 0.4, 0, 46, 90 + hash(k) * 90, 0, '#40327f');
-    drawRoad(Drive.scroll, CAVE_TH);
+  chuckle() { this.joy = 1; for (let k = 0; k < 3; k++) Snd.animal({ delay: k * 0.16, dur: 0.13, vol: 0.26, att: 0.01, rel: 0.05, f: [[0, 190 - k * 14], [1, 130]], fo: [[600, 4, 1], [1000, 6, 0.6]] }); },
+
+  // ---- gözler
+  openEyes(lane) {
+    const C = ADV_T.cave, L = Macera.cave, sound = this.C ? 'findik' : this.owners[lane ? 1 : 0];
+    let l = -1;
+    if (lane) { const o = [0, 1, 2].filter(q => q !== Drive.lane); l = this.C && this.c.race === 3 ? (Drive.lane === 1 ? 0 : 1) : pick(o); }
+    this.eye = { who: sound, lane: l, ly: l < 0 ? 0 : LANES[l], x0: lane ? C.eyesLaneX : C.eyesWallX, until: Math.max(0, (lane ? (this.C ? C.eyes2MaxC : C.eyes2Max) : C.eyes1Max) - this.late), max: C.eyes2Try - this.late, found: false, by: false, duck: 0, hop: L >= 2 && lane && !this.C, honks: 0, in: 0, right: false };
+    this.steer = 0; this.sweep = lane && Macera.times('isik') < 2 ? 0 : 9; this.swing = 0;
+    Snd.tone(196, 0.5, { type: 'triangle', vol: 0.16, slide: 147, vib: [6, 6] }); Snd.tone(233, 0.6, { type: 'triangle', vol: 0.12, slide: 175, delay: 0.18 });
+    if (this.first && !lane || this.first && !this.plan.includes('eyes1')) { // parti birden durur
+      Music.play('sinsi'); Snd.pop(); Snd.tone(400, 0.5, { type: 'sawtooth', vol: 0.14, slide: 60, filter: 900 }); comic('POF!', BALL.x, 300, '#b98cff', 64);
+      for (const p of this.pals) poof(p.x, p.y - 50, 0.5); this.pals = [];
+    }
+    if (!lane) Drive.voice.say('Kim var orada? Kornaya bas!', 2, { ttl: 3, ok: () => this.phase === 'eyes1' });
+    else if (Macera.times('isik') < 2) { Macera.tick('isik'); Drive.voice.say('Işığınla bul!', 2, { ttl: 3, ok: () => this.phase === 'eyes2' }); }
+  },
+  eyeX() { const e = this.eye, d = Drive.scroll - this.sc0; return e.lane < 0 ? e.x0 - d * 0.55 : Math.max(620, e.x0 - d); },
+  on_eyes1(dt, t) {
+    const e = this.eye, x = this.eyeX();
+    Story.scrollV = ADV_T.tipV; this.tiptoe(dt); e.in = Math.min(1, e.in + dt * 3.5);
+    Drive.hornBtn.pulse = true;
+    Story.target({ x, y: 290, r: 100, mod: this, f: () => this.answer() });
+    if (e.at !== undefined) { if (t > e.at + ADV_T.cave.answer) this.next(); return; }
+    if (e.by && t > 0.35) this.ring(x, 290); else if (t > e.until) { e.at = t; Snd.hop(); }
+  },
+  // çocuk korna çaldı ya da gözlere dokundu: ışık halkası gözlere varır
+  answer() { const e = this.eye; if (!e || e.at !== undefined || e.by) return; e.by = true; if (this.bt > 0.35) this.ring(this.eyeX(), e.lane < 0 ? 290 : e.ly - 40); },
+  ring(x, y) { this.eye.at = this.bt; this.eye.by = this.eye.found = true; this.wave = { t: 0, x, y }; },
+  on_eyes2(dt, t) {
+    const e = this.eye, x = this.eyeX(), C = ADV_T.cave, L = Macera.cave, mine = Drive.lane === e.lane;
+    Story.scrollV = x > 660 ? ADV_T.tipV : 14; this.tiptoe(dt); e.in = Math.min(1, e.in + dt * 3.5); e.duck = Math.max(0, e.duck - dt); this.sweep += dt; this.swing = Math.max(0, this.swing - dt);
+    e.ly += (LANES[e.lane] - e.ly) * Math.min(1, dt * 9);
+    Story.target({ x, y: e.ly - 40, r: 100, lane: e.lane, mod: this, f: () => { if (this.was === e.lane) this.answer(); } });
+    this.was = Drive.lane;
+    if (e.at !== undefined) { if (t > e.at + C.answer) this.next(); return; }
+    // en zor seviyede bir kez yer değiştirir, ama yalnızca çocuk daha kıpırdamadıysa
+    if (e.hop && !this.steer && t > 1.3) { e.hop = false; e.lane = [0, 1, 2].find(q => q !== Drive.lane && q !== e.lane); e.duck = 0.35; Snd.chitter(); }
+    if (mine && !e.right) { e.right = true; e.until = Math.max(e.until, Math.min(e.max, t + C.tryRight)); Snd.ding(); }
+    if (mine) Drive.hornBtn.pulse = true; // sıra kornada
+    else if (!this.steer && !e.hint && t > 2.6) { e.hint = true; this.swing = 0.9; } // çocuk kıpırdamadıysa ışık bir kez kendi gösterir
+    if (!mine && t > (L ? 2.6 : 1.2)) (e.lane < Drive.lane ? Drive.upBtn : Drive.dnBtn).pulse = true; // o şeride götüren ok
+    if (t > e.until) { e.at = t; e.found = mine; Snd.hop(); }
+  },
+  tiptoe(dt) { if ((this.stepT -= dt) > 0) return; this.stepT = 0.34; const n = [0, 7, 3, 10][this.stepN++ % 4]; Snd.tone(262 * 2 ** (n / 12), 0.13, { type: 'triangle', vol: 0.12 }); Snd.tone(524 * 2 ** (n / 12), 0.06, { vol: 0.05 }); },
+  reveal() {
+    const e = this.eye, two = e.lane >= 0, C = this.C, x = this.eyeX(), y = two ? LANES[e.lane] + 8 : 424, p = { who: e.who, x, y, lane: e.lane, t: 0, hop: 0, run: -1, fresh: true };
+    this.pals.push(p); this.met.push(e.who); this.found.push(e.found); this.paid = e.found; Story.scrollV = ADV_T.tipV * 1.5;
+    Snd.tada(); poof(x, y - 60, 1); confetti(14, x - 90, x + 90, y - 120);
+    comic(C ? 'YAKALANDIM!' : 'TA-DAA!', C ? x - 210 : x - 20, y - (C ? 170 : two ? 215 : 210), C ? '#ff9f43' : '#ffd93b', C ? 74 : 62);
+    Drive.addStar(x, y - 70, e.found ? 3 : 1);
+    if (C) { Snd.chitter(); Drive.voice.say('Yakalandım!', 2, { ttl: 1.5, who: 'findik' }); }
+    else { Story.later(0.3, () => CAVE_PALS[e.who].snd(), this); Drive.voice.say(CAVE_PALS[e.who].say, 1, { ttl: 2 }); }
+    for (const r of Drive.tower) { r.giggleT = 1.4; r.jv += 220; }
+  },
+  show(t, len) {
+    const p = this.pals[this.pals.length - 1];
+    if (!this.paid && this.eye.late) { this.paid = true; this.found[this.found.length - 1] = true; Drive.addStar(p.x, p.y - 70, 2); p.hop = 1; } // az geç kalan korna da çocuğundur
+    if (t > len - 0.35) Story.scrollV = ADV_T.holdV;
+    if (t > len) { this.eye = null; this.next(); }
+  },
+  on_show1(dt, t) { this.show(t, this.plan.includes('eyes2') ? ADV_T.cave.reveal1 : ADV_T.cave.reveal1Solo); },
+  on_show2(dt, t) {
+    if (!this.sub) { this.sub = 1; if (!this.C) this.scored = false; }
+    this.show(t, this.C ? ADV_T.cave.reveal2C : ADV_T.cave.reveal2);
+    if (this.phase === 'show2' || this.scored) return;
+    this.scored = true; // zorluk: hepsini bulduysa artar, hiçbirini bulamadıysa azalır
+    Macera.level('cave', this.found.every(Boolean) ? 1 : this.found.some(Boolean) ? 0 : -1);
+  },
+
+  // ---- dans
+  party() {
+    Story.scrollV = ADV_T.holdV; Music.play('disko'); Snd.tada(); this.beatN = -1; this.tiles = 0; this.tile = null; this.moved = -1; this.crystalT = this.game === 'heykel' ? 3 : ADV_T.cave.crystalAt;
+    Drive.voice.say('Dans!', 2, { ttl: 1.5 });
+    for (const who of this.old) if (this.pals.length < 2) this.pals.push({ who, x: W + 140 + this.pals.length * 120, y: 424, t: 1, hop: 0, run: 0, lane: -1 });
+    this.pals.forEach((p, i) => { p.run = 0; p.fx = p.x; p.fy = p.y; p.tx = [495, 805][i]; });
+    for (const r of Drive.tower) r.mem.magara = true;
+  },
+  on_disco(dt, t) {
+    const C = ADV_T.cave, b = Math.floor(t * 124 / 60), H = this.game === 'heykel', froze = H && t >= C.heykelAt && t < C.heykelAt + C.heykel;
+    if (b !== this.beatN && !froze) { // her vuruşta herkes zıplar
+      this.beatN = b; car.squash = Math.max(car.squash, 0.22); for (const r of Drive.tower) r.jv += 130;
+    }
+    Story.target({ x: BALL.x, y: BALL.y, r: 78, mod: this, f: () => { this.ballT = 0.5; Snd.ding(); Snd.tone(2637, 0.5, { type: 'triangle', vol: 0.1, delay: 0.1 }); sparkle(BALL.x, BALL.y, 0.9, 10); } });
+    // kristal mumlar: beş kıvılcım pastaya uçar
+    if (!this.shards && t > this.crystalT) { this.shards = { t: 0, n: 0 }; Snd.whoosh(); }
+    if (H) this.statue(t, C); else this.starTiles(dt, t, C);
+    if (t >= C.disco) { this.tile = null; this.next(); }
+  },
+  starTiles(dt, t, C) {
+    let q = this.tile;
+    if (!q && this.tiles < 2 && t > C.tileAt[this.tiles]) { this.tiles++; const l = Drive.lane === 1 ? pick([0, 2]) : 1; q = this.tile = { x: 1000, lane: l, y: LANES[l], hit: 0 }; Snd.tone(988, 0.2, { type: 'triangle', vol: 0.12, slide: 1318 }); }
+    if (!q) return;
+    q.x -= Drive.speed * dt; q.y += (LANES[q.lane] - q.y) * Math.min(1, dt * 10);
+    if (q.hit) { if ((q.hit += dt) > 0.4) this.tile = null; return; }
+    if (q.x > CARX + ADV_T.holdV && Math.abs(q.lane - Drive.lane) === 2) { q.lane = 1; Snd.swish(); } // çocuk uzaklaşırsa yine yanına kayar
+    Story.target({ x: q.x, y: q.y - 20, r: 85, lane: q.lane, mod: this });
+    if (q.x < CARX + 45 && q.x > CARX - 70 && Math.abs(Drive.ly - q.y) < 46) {
+      q.hit = 0.001; Snd.noise(0.7, { freq: 7500, ftype: 'highpass', vol: 0.2 }); Snd.ding(); Drive.addStar(q.x, q.y - 60); sparkle(q.x, q.y - 30, 1, 12); comic('HOP!', CARX + 90, Drive.carY() - 190 * Drive.carS(), '#ffd93b', 56);
+      if (!this.carBusy()) { Drive.vz = 700; car.hatV += 400; } for (const p of this.pals) p.hop = 1;
+    } else if (q.x < CARX - 90) this.tile = null;
+  },
+  // HEYKEL!: müzik susar, herkes donar; kıpırdayan olursa biri devrilir
+  statue(t, C) {
+    const u = t - C.heykelAt;
+    if (!this.sub && u >= 0) { this.sub = 1; this.moved = -1; Music.stop(); Snd.beep(true); comic('HEYKEL!', 860, 190, '#6fe3ff', 70);
+      Drive.voice.say('Heykel!', 2, { now: true }); }
+    if (this.sub === 1) {
+      if (this.moved < 0 && !this.carBusy()) Story.still = Story.still || Drive.t; // resim donar
+      Story.scrollV = 0;
+      if (u < C.heykel) return;
+      this.sub = 2; Story.still = 0; Story.scrollV = ADV_T.holdV; Music.play('disko');
+      if (this.moved < 0) { Snd.fanfare(); confetti(30); comic('AFERİN!', 860, 200, '#ffd93b', 76);
+        Drive.voice.say('Aferin!', 2, { now: true }); Drive.addStar(CARX + 40, Drive.carY() - 110, 2); }
+    }
+  },
+  topple() { // kıpırdadın: yandaki arkadaş devrilir, herkes kıkırdar
+    if (this.moved >= 0) return;
+    this.moved = this.bt; Story.still = 0; Drive.swayV += 5; Snd.wiu(); Story.later(0.45, () => { Snd.thud(); Snd.chitter(); }, this);
+    const p = this.pals[0]; if (p) comic('PAT!', p.x, p.y - 170, '#ff9dc4', 54); Drive.addStar(CARX + 60, Drive.carY() - 100, 1);
+    for (const r of Drive.tower) r.giggleT = 1.4;
+  },
+  get frozen() { return this.phase === 'disco' && this.sub === 1; },
+  // hırsızın ellerindeki ya da göstergedeki pasta
+  cakePos() { const p = this.C && this.pals.find(q => q.who === 'findik'); return p ? { x: p.x, y: p.y - 118 * 0.95 - (p.hy || 0) } : { x: CAKE_HUD.x, y: CAKE_HUD.y }; },
+
+  // ---- çıkış
+  on_tickle(dt, t) {
+    const L = ADV_T.cave.sneeze, k = clamp(t / L, 0, 1);
+    this.uvSway = Math.sin(t * (this.laugh ? 16 : 11)) * (0.05 + k * 0.16);
+    if (this.laugh) { // kahkaha: araba üç kez, her seferinde daha yükseğe
+      const at = [0.05, 0.45, 0.98][this.word];
+      if (at !== undefined && t > at && !this.carBusy()) { const n = this.word++; Drive.vz = [400, 580, 760][n]; Drive.flipV = 0; car.hatV += 300; Drive.shake = 0.7; for (const r of Drive.tower) r.jv += 260; this.chuckle(); Snd.boing(); comic('HA!', 930 + n * 30, 270 - n * 34, '#ffd93b', 60 + n * 16); }
+      if (this.word === 1 && !this.spoke) { this.spoke = true; Drive.voice.say('Ha ha ha!', 2, { ttl: 1, who: 'dev' }); }
+    } else {
+      const at = [0.05, 0.75][this.word];
+      if (at !== undefined && t > at) { const n = this.word++; Snd.animal({ dur: 0.55, vol: 0.22, att: 0.25, rel: 0.12, f: [[0, 150 + n * 40], [1, 250 + n * 70]], fo: [[700, 4, 1], [1200, 6, 0.6]] }); Snd.noise(0.6, { freq: 500, slide: 2600, ftype: 'bandpass', vol: 0.16 + n * 0.1, attack: 0.4 }); comic(n ? 'HAAAA…' : 'HAA…', 970, 240 - n * 20, '#ffc4de', 66 + n * 24); }
+      Drive.shake = Math.max(Drive.shake, k * 0.55); Drive.swayV += dt * (t % 0.7 < 0.5 ? 7 : -9); // herkes geriye, sonra öne yatar
+      if (Math.random() < dt * 34) addP({ x: rand(200, 560), y: rand(120, 640), vx: rand(500, 900), vy: rand(-60, 60), size: rand(4, 9), life: 0.8, col: pick(['#ffffffaa', '#d9c8ffaa', '#ffd1e8aa']) }); // toz boğaza çekilir
+    }
+    if (t >= L) { this.next(); this.burst(); }
+  },
+  // hapşırık bulutunun altında dışarı çıkılır
+  burst() {
+    this.fs0 = Drive.scroll; this.sinkT = -1; this.pop = 0;
+    if (this.laugh) { Snd.tada(); this.chuckle(); } else Snd.sneeze();
+    comic(this.laugh ? 'HA HA HA!' : 'HAPŞUUU!', 1075, 190, this.laugh ? '#ffd93b' : '#ff9dc4', 92);
+    if (!this.laugh) Drive.voice.say('HAPŞUU!', 2, { now: true, who: 'dev' });
+    Drive.z = Math.max(Drive.z, 20); Drive.leap(); Drive.shake = 1; Drive.whee = 0;
+    for (const r of Drive.tower) r.mem[this.laugh ? 'devgul' : 'dev'] = true;
+    Music.play(Drive.track);
+    if (this.C) { this.pals = this.pals.filter(p => p.who === 'findik'); this.blast = this.pals.length ? 0 : null; } else { this.pals = []; Story.done(this); }
+  },
+  on_out(dt, t) {
+    const C = ADV_T.cave;
+    if (this.pop === 0 && t > C.change) { // bulut arabayı 0.15 sn tamamen örter: tam o an her şeyi değişir
+      this.pop = 1; transformCar(); Snd.poof();
+      for (const [i, c] of ['#ffd23f', '#ff8fd0', '#6fe9ff'].entries()) addP({ kind: 'ring', x: CARX, y: Drive.carY() - 60, size: 60 + i * 22, grow: 420, life: 0.6, col: c });
+      sparkle(CARX, Drive.carY() - 60, 1.4, 14);
+    }
+    for (; this.pop > 0 && this.pop <= 5 && t > C.change + this.pop * 0.09; this.pop++) Drive.addStar(CARX + 60, Drive.carY() - 90); // yay boyunca yıldızlar
+    if (this.blast !== null) this.blast += dt;
+    if (t < C.wave) { const x = this.farX() + 120; Story.target({ x, y: 340, r: 100, mod: this, f: () => { this.snortT = 1; this.chuckle(); } }); }
+    if (this.C && this.sub === 0 && t >= C.land) { this.sub = 1; Story.done(this); }
+    if (this.sinkT < 0 && t > (this.C ? C.land + 0.5 : C.wave)) this.sinkT = 0;
+    if (this.sinkT > C.sink + 0.1) this.stop();
+  },
+
+  // ---- içerideyken ortak: ışık, uyuyan sular, arkadaşların koşusu
+  roomLife(dt) {
+    const p = this.phase, eyes = p === 'eyes1' || p === 'eyes2', e = this.eye, disco = p === 'disco', to = (k, v, s) => { this[k] += (v - this[k]) * Math.min(1, dt * s); };
+    to('dim', eyes ? 0.42 : this.frozen ? 0.6 : 0, 7); to('cone', disco ? 0 : 1, 6); to('discoA', disco && !this.frozen ? 1 : 0, 8);
+    to('uvY', disco ? BALL.y : p === 'tickle' ? 150 : -90, disco ? 9 : 7); this.ballT = Math.max(0, (this.ballT || 0) - dt);
+    if (p !== 'tickle') this.uvSway = Math.sin(this.bt * 2.1) * 0.03 + this.ballT * Math.sin(this.bt * 18) * 0.2;
+    if (this.wave && (this.wave.t += dt) > 0.6) this.wave = null;
+    // ışığın ucu: ilk iki seferde bütün şeritleri kendi tarar; yanlış şeritten korna çalınınca gözlere döner
+    let aim = 0;
+    if (p === 'eyes2') { if (this.sweep < 1.1) aim = lerp(LANES[0], LANES[2], 0.5 - 0.5 * Math.cos(this.sweep / 1.1 * TAU)) - Drive.ly; else if (this.swing > 0) aim = LANES[e.lane] - Drive.ly; }
+    to('aim', aim, 12);
+    if (p === 'eyes2') to('lit', Math.abs(Drive.ly + this.aim - e.ly) < 42 ? 1 : 0, 14);
+    // arkadaşlar: önce olduğu yerde şaşırtır, sonra dans yerine zıplar
+    for (const q of this.pals) {
+      q.t += dt; q.hop = Math.max(0, q.hop - dt * 2);
+      if (q.run < 0) q.x -= Drive.speed * dt * (q.lane < 0 ? 0.55 : 1); else if (q.run < 1) { q.run = Math.min(1, q.run + dt / 0.6); const u = q.run * q.run * (3 - 2 * q.run); q.x = lerp(q.fx, q.tx, u); q.y = lerp(q.fy, 424, u); }
+      if (q.x > -80 && q.x < W + 60) Story.target({ x: q.x, y: q.y - 60, r: 72, mod: this, f: () => { q.hop = 1; if (q.who === 'findik') Snd.chitter(); else CAVE_PALS[q.who].snd(); if (this.frozen) this.topple(); } });
+      if (p !== 'disco' && q.run < 0 && q.t > 1.1 && !(p.startsWith('show') && q === this.pals[this.pals.length - 1])) { q.run = 0; q.fx = q.x; q.fy = q.y; q.tx = [495, 805][this.pals.indexOf(q)]; } // arabayla birlikte gelir
+    }
+    if (this.shards) {
+      const s = this.shards; s.t += dt;
+      while (s.n < 5 && s.t > 0.55 + s.n * 0.12) { const c = this.cakePos(); if (!s.n) Story.cake.crystal = true; Snd.tone([1047, 1319, 1568, 2093, 2637][s.n], 0.6, { type: 'triangle', vol: 0.14 }); sparkle(c.x - 24 + s.n * 12, c.y - 70, 0.5, 4); s.n++; if (s.n === 5) { Drive.addStar(c.x, c.y - 40, 3); Snd.magic(); } }
+      if (s.t > 1.4) s.done = true;
+    }
+  },
+
+  // ---- çocuğun hareketleri
+  input(kind) {
+    if (this.frozen && kind !== 'tap') this.topple();
+    if (this.phase === 'eyes2' && kind === 'lane') { this.steer++; const e = this.eye; e.until = Math.max(e.until, Math.min(e.max, this.bt + ADV_T.cave.tryLane)); }
+  },
+  honk() {
+    const p = this.phase;
+    if (p === 'in') { this.rip = 1; return false; }
+    if (!this.inside || p === 'disco') return false;
+    if (p === 'eyes1') this.answer();
+    else if (p === 'eyes2') { const e = this.eye; if (Drive.lane === e.lane) this.answer(); else if (e.at === undefined) { e.duck = 0.45; this.swing = 0.9; Snd.chitter(); if (++e.honks === 3 && !this.steer) e.until = Math.min(e.until, Math.max(this.bt + 0.6, 2.2)); } } // üçüncü kornada gülmekten saklanamaz
+    else if (p.startsWith('show') && this.bt < ADV_T.cave.late && this.eye) this.eye.late = true;
+    // mağarada kendi kornanın yankısı (sık basınca yankılar üst üste binmesin)
+    const f = () => honk(car, CARX, Drive.carY(), Drive.carS());
+    if (this.echoT > 0) f(); else { this.echoT = 0.5; Snd.echo(f); }
+    addP({ kind: 'ring', x: CARX + 90, y: Drive.carY() - 60, size: 30, grow: 700, life: 0.5, col: '#fff2a0' });
     return true;
   },
+  boost() {
+    const p = this.phase;
+    if (p === 'in') { this.rip = 1; return false; }
+    if (this.inside && p !== 'disco') this.streak = 1; // duvarlarda gökkuşağı
+    if (p !== 'disco') return false;
+    if (!this.carBusy() && !this.frozen) { Drive.vz = 720; Drive.flipV = -TAU / (2 * 720 / GRAV); Snd.whee(); car.hatV += 500; } // pistte takla
+    return true;
+  },
+  // dev ve mağaranın duvarları dokunuşu kendisi alır: şerit değiştirmez
+  click(p) {
+    if (this.phase === 'in') { if (p.x < this.mouthX + (p.y > devLip(this.open) ? 60 : -130)) return false; if (Drive.riderAt(p) || Math.abs(p.x - CARX) < 110) return false; this.chuckle(); return true; }
+    if (!this.inside || p.y > ROAD_TOP || Drive.riderAt(p)) return false;
+    const cy = Drive.carY(), s = Drive.carS(); if (Math.abs(p.x - CARX) < 180 * s && p.y > cy - 200 * s) return false;
+    const n = [0, 2, 4, 7, 9, 12, 14, 16][Math.floor(clamp(p.x / W, 0, 0.99) * 8)]; Snd.tone(523 * 2 ** (n / 12), 0.7, { type: 'triangle', vol: 0.18 }); Snd.tone(1046 * 2 ** (n / 12), 0.4, { vol: 0.08 }); sparkle(p.x, p.y, 0.5, 6);
+    return true;
+  },
+  mood(i, r) {
+    const p = this.phase;
+    if (i < 0 || r.state !== 'seat') return null;
+    if (p === 'in') return this.mouthX < (this.awake ? 900 : 760) ? 'scared' : null;
+    if (p === 'eyes1' || p === 'eyes2') return this.found.length ? 'giggle' : 'scared'; // ilk sürprizden sonra artık korkmazlar
+    if (p === 'show1' || p === 'show2') return 'giggle';
+    if (p === 'disco') return this.moved >= 0 && this.sub === 1 ? 'giggle' : (i + this.beatN) % 2 || this.frozen ? 'yay' : 'wave';
+    if (p === 'tickle') return this.laugh ? 'giggle' : 'scared';
+    return null;
+  },
+
+  // ---- çizim
+  farX() { return (this.phase === 'out' ? 700 : 940) - (Drive.scroll - this.fs0) * 0.15; },
+  farY() { return 425 + (1 - easeOut(clamp(this.riseT / ADV_T.cave.riseT, 0, 1))) * 260 + (this.sinkT < 0 ? 0 : Math.pow(clamp(this.sinkT / ADV_T.cave.sink, 0, 1), 2) * 270); },
+  drawBehind(t) {
+    if (this.noFar || (this.phase !== 'far' && !(this.phase === 'in' && this.sinkT < ADV_T.cave.sink))) return;
+    const k = 1 + this.snortT * Math.sin(this.snortT * 20) * 0.03;
+    drawFarGiant(this.farX(), this.farY(), 0.45 * k, t, 'sleep', { quiet: this.sinkT >= 0 || this.riseT < 0.6 });
+  },
+  // çıkışta ağaçların önünde: hapşıran ağzı hiçbir şey örtmez
+  drawNear(t) {
+    if (this.phase !== 'out') return;
+    const u = this.bt, sn = u < 0.75, face = sn ? (this.laugh ? 'laugh' : 'sneeze') : this.laugh ? (u < 1.5 ? 'laugh' : 'smile') : u < 1.25 ? 'wow' : 'smile';
+    const k = sn && !this.laugh ? Math.sin(clamp(u / 0.3, 0, 1) * Math.PI) * 0.06 : this.laugh && face === 'laugh' ? Math.sin(t * 22) * 0.02 : 0;
+    ctx.save(); ctx.translate(this.farX(), this.farY() - (this.laugh && face === 'laugh' ? Math.abs(Math.sin(t * 11)) * 8 : 0)); ctx.scale(1 - k, 1 + k);
+    drawFarGiant(0, 0, 0.5, t, face, { mouth: sn ? 1 - clamp((u - 0.55) / 0.2, 0, 1) * 0.6 : 0.8, cap: this.laugh ? 0.12 * Math.abs(Math.sin(t * 11)) * (face === 'laugh') : clamp(u / 0.18, 0, 1) * (1 - clamp((u - 0.8) / 0.35, 0, 1)), wave: this.C ? 0 : clamp((u - 1.25) / 0.3, 0, 1), look: -0.8 });
+    ctx.restore();
+  },
+  room(t, edge) {
+    const sc = Drive.scroll, d = this.discoA || (this.first && this.phase === 'in' ? 1 : 0);
+    drawCaveRoom(sc, t, edge, d); drawRoad(sc, CAVE_TH);
+    if (d > 0.02) drawDanceFloor(sc, t * 124 / 60, d);
+    if (this.phase === 'in' && this.first) { drawUvula(BALL.y, 0, t, true); drawDiscoLights(t, 1, BALL.y); }
+  },
+  drawRoom(t) {
+    if (!this.inside && !(this.phase === 'in' && this.mouthX < -90)) return false;
+    this.room(t);
+    if (this.streak > 0) { ctx.save(); ctx.globalAlpha = Math.sin(this.streak * Math.PI) * 0.75; ctx.lineCap = 'round'; for (let i = 0; i < 5; i++) { ctx.beginPath(); for (let x = 0; x <= W; x += 40) ctx.lineTo(x, 250 + i * 17 + Math.sin(x * 0.008 + t * 5) * 34); ctx.lineWidth = 17; ctx.strokeStyle = ['#ff6b81', '#ffb13d', '#ffe14d', '#6fdc7a', '#58b8ff'][i]; ctx.stroke(); } ctx.restore(); }
+    if (this.dim > 0.01) { ctx.fillStyle = 'rgba(20,14,56,' + this.dim + ')'; ctx.fillRect(0, 0, W, H); }
+    return true;
+  },
+  drawBack(t) {
+    const p = this.phase;
+    if (p === 'in') {
+      const m = this.mouthX, th = Drive.theme;
+      drawDevEntry(m, this.open, devRing(m), t, { rip: this.rip, nose: this.nose, tooth: this.tooth, joy: this.joy, rim: th === 'gece' ? '#e6dcff' : th === 'aksam' ? '#ffd9b0' : null,
+        eye: this.awake && this.lid > 0 ? { open: this.lid, look: lerp(-24, -8, clamp((m - 100) / 700, 0, 1)) } : null }, () => { if (m >= -90) this.room(t, devRing(m)); }); // sonrasında mağarayı drawRoom çizmiştir
+      return;
+    }
+    if (!this.inside) return;
+    if (this.uvY > -80) drawUvula(this.uvY, this.uvSway, t, p === 'disco' || this.discoA > 0.05);
+    if (this.discoA > 0.02) drawDiscoLights(t, this.discoA + (this.ballT || 0), this.uvY);
+    // far, araba boyuna göre lambanın yerinden
+    const s = Drive.carS(), lift = (WHEEL_R[car.wheels] - 30) * 1.6; drawHeadlight(CARX + 138 * s, Drive.carY() - (74 + lift) * s, Drive.ly + this.aim - 26, this.cone * (this.eye ? 1 : 0.6));
+    if (this.frozen) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#fff2b03a'; ctx.beginPath(); ctx.moveTo(BALL.x - 14, BALL.y + 30); ctx.lineTo(CARX - 130, Drive.ly); ctx.ellipse(CARX, Drive.ly, 130, 26, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    for (const q of this.pals) if (q.y < 440) this.drawFriend(q, t);
+    if (this.eye && p.startsWith('eyes')) this.drawEyes(t);
+    const q = this.tile; if (q) this.drawTile(q, t);
+    for (const q2 of this.pals) if (q2.y >= 440) this.drawFriend(q2, t);
+    if (this.wave) { ctx.save(); const w = this.wave, u = easeOut(clamp(w.t / 0.45, 0, 1)); ctx.globalAlpha = 1 - clamp((w.t - 0.3) / 0.3, 0, 1); ctx.lineWidth = 12; for (const [k, c] of [[0, '#fff2a0'], [26, '#ffffff']]) { ctx.strokeStyle = c; circ(w.x, w.y, 30 + k + u * 130, null, true); } ctx.restore(); }
+  },
+  drawTile(q, t) {
+    const a = q.hit ? 1 - q.hit / 0.4 : 1, k = 1 + Math.sin(t * 9) * 0.04 + (q.hit ? q.hit * 1.5 : 0);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(q.x, q.y - 4); ctx.scale(k, k); glow(0, 0, 120, '#fff2a0dd'); box(-72, -36, 144, 74, 16, '#ffd93b', '#ffffff', 7); box(-58, -24, 116, 50, 11, '#ffe98a'); ctx.restore();
+    if (!q.hit) drawStar3d(q.x, q.y - 34 - Math.abs(Math.sin(t * 6.5)) * 14, 30, t);
+  },
+  drawEyes(t) {
+    const e = this.eye, x = this.eyeX(), wide = e.at !== undefined, k = easeOut(e.in) * (wide ? 1.12 : 1);
+    ctx.save();
+    if (e.lane < 0) { // duvarda; yanında 📯, parmağı olmayana boşluk tuşu
+      ctx.translate(x, 290); glow(0, 0, 175, '#120c36ee'); glow(0, 0, 120, '#120c36cc'); ctx.save(); ctx.scale(k, k); CAVE_PALS[e.who].eyes(t, wide); ctx.restore();
+      if (!wide) { ctx.translate(138, -74 + Math.sin(t * 5) * 6); const h = 1 + Math.max(0, Math.sin(t * 9)) * 0.14; circ(0, 0, 38 * h, '#fffdf5', false); ctx.lineWidth = 4; ctx.strokeStyle = OUT; circ(0, 0, 38 * h, null, true); drawSymbol('📯', 0, 0, 28 * h, t); if (!touchUsed) { ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.translate(0, 58); box(-42, -15, 84, 32, 8, '#fff', OUT, 4); ctx.beginPath(); ctx.moveTo(-24, -3); ctx.lineTo(-24, 7); ctx.lineTo(24, 7); ctx.lineTo(24, -3); ctx.stroke(); } }
+      ctx.restore(); return;
+    }
+    const lit = this.lit, dy = e.duck > 0 ? Math.sin(e.duck / 0.45 * Math.PI) * 22 : 0, y = e.ly - 36;
+    if (this.C) { // hırsız kuyruğunu saklayamaz (altıncı yarıştan sonra kuyruk da yalnızca ışıkta görünür)
+      const a = this.c.race < 6 ? 1 : lit;
+      if (a > 0.02) { ctx.save(); ctx.globalAlpha = a; ctx.beginPath(); ctx.rect(x + 34, e.ly - 140, 130, 150); ctx.clip(); drawRaccoon(x, e.ly + 6, 0.95, t * 1.5); ctx.restore(); }
+    }
+    ctx.translate(x, y + dy);
+    if (lit < 0.99) { ctx.globalAlpha = 1 - lit * 0.8; glow(0, 0, 112, '#120c36f0'); glow(0, 4, 78, '#120c36f0'); ctx.globalAlpha = 1; }
+    if (lit > 0.01) { ctx.globalAlpha = lit; glow(0, 0, 105, '#fff2a0dd'); ctx.globalAlpha = 1; }
+    const z = lerp(0.82, 1.05, lit) * k; ctx.scale(z, z * (dy ? 0.7 : 1));
+    if (this.C) { ctx.lineJoin = 'round'; ink('M-74 2 Q-60 -36 -18 -28 L0 -16 L18 -28 Q60 -36 74 2 Q46 38 16 20 L0 10 L-16 20 Q-46 38 -74 2Z', '#3a3a4f', OUT, 5); }
+    eyePair(29, 34, t, { col: lit > 0.5 ? '#ffffff' : '#ffe98a', lid: 0.42 * (1 - lit), wide, blink: lit < 0.5 && blinkAt(t) });
+    if (lit > 0.5 && !this.C) ink('M-16 44 q16 18 32 0', null, '#ffffff', 6);
+    ctx.restore();
+    if (lit > 0.6 && Drive.lane === e.lane && !wide) { const h = 1 + Math.max(0, Math.sin(t * 9)) * 0.14, by = y - 92 + Math.sin(t * 5) * 5; ctx.lineWidth = 4; ctx.strokeStyle = OUT; circ(x + 84, by, 34 * h, '#fffdf5', true); drawSymbol('📯', x + 84, by, 25 * h, t); }
+  },
+  drawFriend(q, t) {
+    const b = t * 124 / 60, u = b % 1, dance = q.run >= 1 || this.phase === 'disco', pop = clamp(q.t / 0.28, 0, 1), in1 = q.fresh ? easeOut(pop) * (1 + Math.sin(pop * Math.PI) * 0.35) : 1;
+    const run = q.run >= 0 && q.run < 1, hop = (dance && !run ? Math.sin(u * Math.PI) * 20 : run ? Math.abs(Math.sin(q.run * Math.PI * 2)) * 60 : q.fresh && q.t < 1 ? Math.abs(Math.sin(q.t * 9)) * 26 * (1 - q.t) : 0) + Math.sin(q.hop * Math.PI) * 60;
+    const sq = dance && !run ? (u < 0.18 ? 0.22 * (1 - u / 0.18) : 0) : 0, i = this.pals.indexOf(q);
+    let rot = dance ? Math.sin(b * Math.PI) * 0.13 : 0, dy = 0;
+    if (this.frozen && i === 0) { const w = this.moved < 0 ? 0 : clamp((this.bt - this.moved) / 0.45, 0, 1); rot = w > 0 ? w * w * 1.5 : 0.2 + Math.sin(this.bt * 15) * 0.09; dy = w * 8; } // tek ayak üstünde sallanan heykel
+    q.hy = hop;
+    ell(q.x, q.y + 3, 46 * in1, 8, 0, 'rgba(0,0,0,0.28)');
+    if (q.who === 'findik') {
+      const s = 0.95 * in1, cry = Story.cake.crystal;
+      drawRaccoon(q.x, q.y - hop, s, t, { arms: 'up', eyes: q.t < 0.9 && !dance ? 'wide' : cry && u < 0.3 ? 'shut' : 'normal', mouth: q.t < 0.9 && !dance ? 'o' : 'happy', rot, squash: sq, flip: dance && Math.floor(b / 2) % 2 ? -1 : 1 });
+      ctx.save(); ctx.translate(q.x, q.y - hop); ctx.rotate(rot); drawCakeMini(0, -112 * s, s, t, Story.cake); ctx.restore();
+    } else drawPal(q.who, q.x, q.y - hop + dy, in1, t, rot, sq, dance && Math.floor(b / 2 + i) % 2 ? -1 : 1);
+  },
+  drawFront(t) {
+    if (this.phase === 'tickle') { // boğazdan gelen bulut ekranı kaplar
+      const u = clamp((this.bt - ADV_T.cave.sneeze + 0.13) / 0.13, 0, 1); if (u > 0) drawPuffs(lerp(W + 500, 640, easeOut(u)), 360, 720, 470, 250, 28, 3, t); return;
+    }
+    if (this.phase !== 'out') return;
+    const u = this.bt, C = ADV_T.cave, x0 = this.farX() - 62, y0 = 378, cx = CARX, cy = Drive.carY() - 62;
+    // devin ağzından arabaya uzanan bulut
+    const tail = 1 - clamp((u - 0.45) / 0.55, 0, 1);
+    if (tail > 0 && !this.laugh) for (let i = 0; i < 20; i++) { const v = i / 20, q = clamp(u / 0.2 - v * 0.6, 0, 1); if (q <= 0) continue; circ(lerp(x0, cx + 70, v) + hash(i) * 40, lerp(y0, Math.min(cy + 40, 520), v) + (hash(i + 9) - 0.5) * 90 * (0.3 + v), (26 + v * 34) * q * tail * (0.8 + hash(i + 4) * 0.5), puffCol(i)); }
+    if (this.blast !== null && this.blast < 1) { const b = this.blast, x = lerp(620, 470, b), y = 380 - b * 620; drawRaccoon(x, y, 0.95, t, { arms: 'up', eyes: 'shut', mouth: 'o', rot: -b * 5 }); ctx.save(); ctx.translate(x, y); ctx.rotate(-b * 5); drawCakeMini(0, -108, 0.95, t, Story.cake); ctx.restore(); }
+    // arabayı tam örten bulut
+    const w = C.change, g = u < w - 0.16 ? 0 : u < w - 0.075 ? (u - w + 0.16) / 0.085 : u < w + 0.075 ? 1 : 1 - (u - w - 0.075) / 0.16;
+    this.puffK = g; if (g > 0) { const k = easeOut(g); drawPuffs(cx, cy, 150 * k, 130 * k, 62 * k, 24, 1, t); }
+    // ekranı kaplayan bulut dağılır
+    const f = clamp(u / C.puff, 0, 1); if (f < 1) drawPuffs(640 - f * f * 1500, 360, 720 + f * 130, 470, 250 * (1 - f * 0.4), 28, 3, t); // hapşırığın yönüne, sola savrulur
+  },
+  drawHud(t) {
+    const s = this.shards;
+    const pk = this.phase === 'out' ? (this.bt < 0.13 ? 1 : this.puffK) : 0;
+    if (pk > 0 && BODIES[car.body].foam) drawPuffs(CARX + 8, Math.max(190, Drive.carY() - 100), 60 * pk, 26, 34 * pk, 8, 2, t); // küvetin köpüğü havadaki sırayla en üstte çizilir: o da örtülsün
+    if (!s || s.done || !this.inside) return;
+    const c = this.cakePos();
+    for (let i = 0; i < 5; i++) { // kristal parçaları pastaya uçar
+      const u = clamp((s.t - i * 0.12) / 0.55, 0, 1); if (u <= 0 || u >= 1) continue;
+      const e = u * u * (3 - 2 * u), x = lerp(440 + i * 120, c.x - 24 + i * 12, e), y = lerp(400, c.y - 70, e) - Math.sin(u * Math.PI) * 60;
+      glow(x, y, 34, DISCO[i] + 'cc'); ctx.save(); ctx.translate(x, y + 14); ctx.rotate(u * TAU); ctx.scale(0.4, 0.4); ctx.lineJoin = 'round'; ink('M-13 24 L-13 -26 L0 -40 L13 -26 L13 24Z', DISCO[i], OUT, 7); ink('M-5 16 L-5 -20', null, '#ffffffcc', 6); ctx.restore();
+    }
+  },
+
+  // ---- parti: yarıştaki mağara arkadaşları çitin üstünde dans eder
+  partyStart() {
+    const mine = this.metRace === Story.race ? [...this.met, ...(this.old || [])].filter(k => k !== 'findik') : [];
+    this.guests = [...new Set(mine)].slice(0, 2).map((who, i) => ({ who, x: [500, 630][i], y: [424, 432][i], hop: 0 }));
+  },
+  partyUpdate(dt) {
+    for (const g of this.guests) g.hop = Math.max(0, g.hop - dt * 2);
+  },
+  partyDraw(layer, t) {
+    if (layer !== 'far') return;
+    const wild = ['song', 'cheer', 'free'].includes(End.phase);
+    this.guests.forEach((g, i) => { const b = t * 128 / 60 + i * 0.5, p = CAVE_PALS[g.who]; ell(g.x, g.y + 2, 26, 5, 0, 'rgba(0,0,0,0.18)'); drawPal(g.who, g.x, g.y - Math.abs(Math.sin(b * Math.PI)) * (wild ? 14 : 5) - Math.sin(g.hop * Math.PI) * 40, 62 / (p.h * p.s), t, Math.sin(b * Math.PI) * (wild ? 0.14 : 0.05), 0, Math.floor(b / 2) % 2 ? -1 : 1); });
+  },
+  partyClick(p) { for (const g of this.guests) if (Math.hypot(p.x - g.x, p.y - g.y + 30) < 48) { g.hop = 1; CAVE_PALS[g.who].snd(); sparkle(g.x, g.y - 40, 0.4, 5); return true; } return false; },
 };
 
 // ---- yarışın kendisi
@@ -6637,13 +7430,14 @@ const Drive = {
     ctx.restore();
   },
   draw() {
-    const t = this.t;
+    const t = Story.still || this.t; // "Heykel!": resim bir an donar
     const shx = this.shake ? rand(-1, 1) * this.shake * 6 : 0, shy = this.shake ? rand(-1, 1) * this.shake * 6 : 0;
     ctx.save(); ctx.translate(shx, shy);
     if (Story.ask('drawRoom', t)) LM.seen = []; // mağaranın içi: dışarıdaki manzaraya dokunulmaz
     else drawWorld(this.scroll, t, this.theme, { extra: () => {
       const hx = 1010 + (COURSE_LEN - CARX - 300 - this.dist) * 0.55;
       if (hx < W + 300) drawHostHouse(hx, 418, t, this.party.bday);
+      Story.tell('drawNear', t);
     }, behind: () => Story.tell('drawBehind', t) });
     const slot = this.slotPop.findIndex(v => v > 0);
     const welcome = slot < 0 ? null : { kind: this.party.guests[slot], pop: this.slotPop[slot] };
@@ -6893,7 +7687,8 @@ const End = {
     // anılar: her misafir, öncekilerin almadığı en önemli anısını anlatır; yoksa teşekkür eder
     const taken = {}; let adv = 0;
     for (const g of this.guests) {
-      const m = MEMORY.find(q => g.mem[q.k] && !taken[q.k] && !(q.adv && adv >= 2));
+      const can = MEMORY.filter(q => g.mem[q.k] && !taken[q.k] && !(q.adv && adv >= 2)), rest = can.filter(q => q.adv);
+      const m = adv === 1 && rest.length ? pick(rest) : can[0]; // ikinci macera anısı her partide değişsin
       if (m) { taken[m.k] = true; if (m.adv) adv++; g.line = m.say; g.pri = MEMORY.indexOf(m); g.ico = m.ico; } else { g.line = FRIENDS[g.kind].sayThx; g.ico = '❤️'; }
     }
     // 🏁 yine yarış (garajdaki yeşil 🏁 ile aynı), garaj: döner platformdaki kendi araban
@@ -7385,7 +8180,7 @@ const End = {
       circ(0, 0, 46, '#fff', true); ctx.fillStyle = '#fff'; ctx.fillRect(-16, 30, 32, 12);
       if (g.ico === 'mud') { circ(-6, 4, 22, '#7a4a1e'); circ(16, -10, 10, '#7a4a1e'); circ(-22, -16, 8, '#9a6a3a'); circ(14, 18, 7, '#7a4a1e'); }
       else if (TOPS[g.ico]) { ctx.rotate(Math.sin(t * 6) * 0.12); drawTopping(g.ico, 0, 0, 30, t); }
-      else if (typeof g.ico === 'function') { ctx.beginPath(); ctx.arc(0, 0, 43, 0, TAU); ctx.clip(); g.ico(t); }
+      else if (typeof g.ico === 'function') { ctx.beginPath(); ctx.arc(0, 0, 43, 0, TAU); ctx.clip(); ctx.rotate(Math.sin(t * 6) * 0.08); g.ico(t); }
       else { ctx.rotate(Math.sin(t * 6) * 0.12); emoji(g.ico || '💬', 0, 2, 58); }
       ctx.restore();
     }

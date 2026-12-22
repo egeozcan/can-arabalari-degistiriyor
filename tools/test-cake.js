@@ -609,6 +609,63 @@ const GROUPS = {
     check('korna da bulur', r.honk.finds >= 2, r.honk);
     check('yarıda çıkınca yıldız kalır', r.quit[0] === 1 && r.quit[1] === 1 && r.quit[2], r.quit);
   },
+
+  // Uyuyan Dev: bütün çeşitler bütçede; çaba hep ödüllenir; araba bulutun tam altında değişir; dokunuşlar şerit değiştirmez
+  async magara(page, check, { open }) {
+    const p2 = await open(), part = (pg, half) => pg.evaluate(half => {
+      const G = window.__game, { Drive, Story, Cave, Macera, End, ADV_T } = G, out = { runs: [], hide: [], effort: [], taps: [], late: [], level: [], party: [] };
+      const phase = (p, s = 0) => () => Cave.phase === p && Cave.bt >= s;
+      const go = (n, ep, force, until, o = {}) => { Cave.force = force; return T.race(n, Object.assign({ ep, layout: ep === 'C' ? 2 : 1, who: 'passive', until }, o)); };
+      const V = [{ awake: false, first: false, laugh: false, heykel: false }, { awake: true, first: false, laugh: true, heykel: true }, { awake: true, first: true, laugh: false, heykel: true }, { awake: false, first: true, laugh: true, heykel: false }];
+      if (!half) for (const [n, ep, k, who] of [[2, 'B', 0, 'passive'], [2, 'B', 1, 'active'], [2, 'B', 1, 'honker'], [8, 'B', 0, 'passive'], [8, 'B', 1, 'passive'], [8, 'B', 2, 'active'], [8, 'B', 2, 'passive'], [8, 'B', 3, 'honker'], [8, 'C', 0, 'passive'], [8, 'C', 1, 'passive'], [3, 'C', 1, 'active']]) {
+        const v = V[k];
+        let cover = 0, change = null, dark = 0, body = null; const seen = [];
+        const q = go(n, ep, Object.assign({}, v), null, { who, draw: 97, each() {
+          if (Cave.phase && seen[seen.length - 1] !== Cave.phase) seen.push(Cave.phase);
+          if (Cave.phase === 'out') { G.scene.draw(); if (Cave.puffK >= 1) cover += T.dt; if (change === null && Cave.pop > 0) change = Cave.puffK; }
+        } });
+        const key = ep === 'C' ? 'C' : n < 6 ? 'B1' : 'B', H = ADV_T.hold[key];
+        out.runs.push({ tag: [n, ep, k, who].join(' '), hold: q.hold, max: H.max, change, cover, starts: q.starts, err: q.scrollErr, crystal: q.cake.crystal, seen: seen.join(), still: Story.still, on: Cave.on });
+      }
+      if (!half) return out;
+      go(8, 'B', { first: false }, phase('eyes2'));
+      for (let i = 0; i < 300; i++) { Drive.lane = i % 3; Cave.openEyes(true); out.hide.push(Cave.eye.lane !== Drive.lane && Cave.eye.lane >= 0); }
+      Macera.cave = 1;
+      for (const at of [0.5, 2, 4]) { // geç kalan çocuk da yetişir: doğru şeride girince en az 2.5 sn
+        go(8, 'B', { first: false }, phase('eyes2', at)); Drive.goLane(Cave.eye.lane); T.step(false);
+        const t0 = Cave.bt, left = Cave.eye.until - t0; for (let i = 0; i < 60 * 1.9; i++) T.step(false);
+        const s = Drive.stars; Drive.doHonk(); for (let i = 0; i < 60; i++) T.step(false); out.effort.push([left, Cave.phase, Cave.found[1]]);
+      }
+      { go(2, 'B', {}, phase('show1', 0.3)); const a = Cave.found[0]; Drive.doHonk(); T.step(false); out.late = [a, Cave.found[0]]; }
+      for (const [p, s, x, y] of [['in', 2.2, 1000, 300], ['in', 2.2, 480, 60], ['eyes1', 1, 640, 150], ['disco', 0.8, 640, 205], ['disco', 2, 1000, 150], ['tickle', 0.4, 700, 200]]) {
+        go(2, 'B', { laugh: false, awake: false }, phase(p, s)); const l = Drive.lane; Drive.click({ x, y }); T.step(true); out.taps.push([p, x, Drive.lane === l, G.car.honkT <= 0.02]);
+      }
+      { go(2, 'B', {}, phase('eyes1', 0.6)); const l = Drive.lane; Drive.click({ x: Cave.eyeX(), y: 290 }); T.step(false); out.tapEyes = [Drive.lane === l, Cave.found.length, Cave.eye.found]; }
+      for (const move of [false, true]) { go(8, 'B', { first: false, heykel: true }, phase('disco', 1.5)); const still = Story.still > 0; if (move) Drive.doHonk(); T.step(true); const s2 = Story.still > 0; while (Cave.phase === 'disco') T.step(false); out['heykel' + move] = [still, s2, T.said.some(q => q.line === 'Aferin!'), Story.still]; }
+      { Macera.cave = 1; go(8, 'B', { first: false }, phase('disco')); out.level.push(Macera.cave); Macera.cave = 1; go(8, 'B', { first: false }, phase('disco'), { who: 'active' }); out.level.push(Macera.cave, Cave.found.join()); }
+      for (const [force, ep] of [[{ laugh: false }, 'B'], [{ laugh: true }, 'B'], [{ laugh: false }, 'C']]) {
+        go(8, ep, force); for (let i = 0; i < 60 * 40 && !(G.scene === End && End.phase === 'song'); i++) T.step(i % 9 === 0);
+        const lines = End.guests.map(g => g.line), adv = End.guests.filter(g => g.pri < 10).length;
+        const g = Cave.guests[0]; if (g) End.click({ x: g.x, y: g.y - 30 }); out.party.push([Cave.guests.length, adv, g ? g.hop > 0 : null, lines.includes(ep === 'B' && force.laugh ? 'Dev güldü, uçtuk!' : 'Dev hapşırdı, uçtuk!')]);
+      }
+      go(8, 'C', {}, phase('show2', 0.4)); out.thief = T.said.filter(q => q.line === 'Yakalandım!').map(q => q.who);
+      return out;
+    }, half), [a, r] = await Promise.all([part(page, 0), part(p2, 1)]);
+    for (const q of a.runs) {
+      check(`dev ${q.tag}: bütçe`, q.hold <= q.max + 0.02 && q.starts === 1 && q.err < 1e-6, q);
+      check(`dev ${q.tag}: araba bulutun altında değişti`, q.change === 1 && q.cover >= 0.13, [q.change, q.cover]);
+      check(`dev ${q.tag}: kristal mumlar, temiz son`, q.crystal && q.still === 0 && !q.on && q.seen.endsWith('tickle,out'), q);
+    }
+    check('gözler hiç arabanın şeridinde açılmaz', r.hide.every(Boolean), r.hide);
+    check('doğru şeride girene en az 2.5 sn, korna bulur', r.effort.every(q => q[0] >= 2.45 && q[2] === true), r.effort);
+    check('az geç kalan korna da sayılır', r.late.join() === 'false,true', r.late);
+    check('devin yüzüne, mağaraya dokunmak şerit değiştirmez, korna çalmaz', r.taps.every(q => q[2] && q[3]), r.taps);
+    check('gözlere dokunmak da bulur', r.tapEyes[0] && r.tapEyes[2], r.tapEyes);
+    check('heykel: duran Aferin! alır, kıpırdayan resmi çözer', r.heykelfalse.join() === 'true,true,true,0' && r.heykeltrue.join() === 'true,false,false,0', [r.heykelfalse, r.heykeltrue]);
+    check('mağara seviyesi: bulan artar, bulamayan azalır', r.level[0] === 0 && r.level[1] === 2, r.level);
+    check('parti: iki mağara arkadaşı, en çok iki anı', r.party[0][0] === 2 && r.party.every(q => q[1] === 2 && q[2] !== false && q[3]), r.party);
+    check('Yakalandım! Fındık’ın sesiyle', r.thief.join() === 'findik', r.thief);
+  },
 };
 
 (async () => {
