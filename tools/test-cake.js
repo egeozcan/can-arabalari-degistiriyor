@@ -507,6 +507,108 @@ const GROUPS = {
     check('kremasız pastada tadım yok', !r.plain, r.plain);
     check('tadımın süresi, hızlı geçiş', Math.abs(r.slow - r.tat) < 0.1 && r.fast < r.tat * 0.6, [r.slow, r.fast]);
   },
+
+  // Pasta Hırsızı Fındık: bütçeler, dört açılış ve hediye şakası, tepkiler, el, sebepler, C'deki dönüşü
+  async hirsiz(page, check) {
+    const r = await page.evaluate(() => {
+      const G = window.__game, { Drive, Story, Raccoon, Macera, ADV_T } = G, out = { runs: [], lane: 0, early: [], react: {}, level: {}, C: [], why: [] };
+      // bir A bölümü: hareketleri ve çarpışmaları sayar
+      const play = (n, o, chase = 1) => {
+        const q = { tag: JSON.stringify(o) + chase, tr: 0, bumps: 0, first: 0, own: 0, bad: 0 }; let b = 0, mode = '', cake = '', d = null;
+        const res = T.race(n, Object.assign({ layout: o.opening === 2 ? 3 : 1, chase }, o, { until: () => Story.epDone && Drive.t > 2, each() {
+          if (!Story.hold) return;
+          if (Raccoon.phase === 'chase' && (Raccoon.mode === 'hop' || Raccoon.mode === 'spring') && mode !== Raccoon.mode && Raccoon.lane === Drive.lane) q.bad++;
+          mode = Raccoon.mode; if (Raccoon.bumps > b) { b = Raccoon.bumps; q.first = q.first || Story.holdT; }
+          if (d === null && Raccoon.phase === 'caught') d = JSON.stringify([G.car.body, G.car.color, G.car.wheels, G.car.hat]);
+          cake += Story.cakeAt[0]; q.own = Raccoon.own;
+        } }));
+        q.hold = res.hold; q.bumps = b; q.changed = d !== JSON.stringify([G.car.body, G.car.color, G.car.wheels, G.car.hat]); q.cake = cake.replace(/(.)\1+/g, '$1'); q.end = res.cakeAt; q.extra = res.cake; q.lines = res.said.map(s => s.line); q.lv = Macera.chase; q.said = res.said; q.why = Raccoon.why;
+        return q;
+      };
+      for (const who of ['passive', 'active', 'honker', 'gas', 'brake']) {
+        for (const opening of [1, 2, 3, 4]) out.runs.push(play(6, { ep: 'A', who, opening }, opening % 3));
+        out.runs.push(play(9, { ep: 'A', who, twist: true }, 2), play(1, { ep: 'A', who, layout: 4 }, 0), play(9, { ep: 'A', who, layout: 5, opening: 1 }));
+      }
+      // tuşa basıp hiç yakalayamayan: zorla tökezletme süreyi tutar
+      T.players.away = f => { const x = Raccoon.phase === 'chase' && Raccoon.lane === Drive.lane && Raccoon.mode !== 'trip'; if (f % 20 === 0) (x || f % 40) && (Drive.lane > 0 && Raccoon.lane !== Drive.lane - 1 ? Drive.laneUp() : Drive.laneDown()); };
+      for (const lv of [0, 1, 2]) for (let k = 0; k < 4; k++) out.runs.push(play(6, { ep: 'A', who: 'away', opening: 1 }, lv), play(1, { ep: 'A', who: 'away', layout: 4 }, lv));
+      // sebepler: üç yarışta üçü de gelir
+      Macera.reasons = []; for (let k = 0; k < 4; k++) { const q = play(6, { ep: 'A', opening: 1 }); out.why.push([q.why, !!q.extra.toy, !!q.extra.bite]); }
+      // hırsızlıkta korna, direksiyon, dokunuş
+      const at = s => () => Story.hold && Story.holdT > s;
+      T.race(6, { ep: 'A', layout: 1, opening: 1, until: at(0.9) });
+      const L = Drive.lane; for (let i = 0; i < 20; i++) { const q = Story.targets[0]; if (q) Drive.click({ x: q.x, y: q.y }); Drive.doHonk(); for (let k = 0; k < 3; k++) T.step(false); }
+      out.react.spoons = Raccoon.items.filter(i => i.kind === 'spoon').length; out.react.lane = Drive.lane === L; Drive.laneUp(); T.step(true); out.react.wave = Raccoon.waveT > 0;
+      T.race(6, { ep: 'A', layout: 1, opening: 1, until: () => Raccoon.phase === 'chase' }); Drive.doHonk(); T.step(true); out.react.ears = Raccoon.earsT > 0;
+      const dw = Raccoon.dw; for (let i = 0; i < 30; i++) T.step(false); out.react.still = Raccoon.dw === dw;
+      Drive.click({ x: 1196, y: 632 }); T.step(true); out.react.cap = Drive.speed <= ADV_T.holdV + 1;
+      // C: ağza kaçar; mağaradan sonra pasta .5 sn'de, sebep 3.4 sn içinde
+      for (const who of ['passive', 'active', 'honker']) for (const opening of [1, 3, 4]) {
+        let t0 = 0, cake = 0, say = 0;
+        T.race(6, { ep: 'C', layout: 2, who, opening, each() { if (Story.epDone && !t0) t0 = Drive.t; if (t0 && !cake && Story.cakeAt === 'hud') cake = Drive.t - t0; }, until: () => t0 && Drive.t - t0 > 6 });
+        const line = T.said.find(s => s.who === 'findik' && s.race > t0); out.C.push([who, opening, cake, line ? line.race - t0 : 99, Raccoon.phase, Raccoon.on, Story.hold]);
+      }
+      // balonla bitişe kadar; 🏠 her evrede temiz
+      const f = T.race(6, { ep: 'A', layout: 1, draw: 5 }); out.ride = f.finished && Raccoon.phase === 'float';
+      out.home = []; for (const ph of ['theft', 'chase', 'caught', 'float']) { T.race(6, { ep: 'A', layout: 1, until: () => Raccoon.phase === ph }); for (let i = 0; i < 12; i++) T.step(true); Drive.click({ x: 1098, y: 44 }); Drive.click({ x: 1098, y: 44 }); for (let i = 0; i < 60; i++) T.step(true); out.home.push(T.clean()); }
+      return out;
+    });
+    const A = await page.evaluate(() => window.__game.ADV_T);
+    for (const q of r.runs) {
+      const one = q.tag.includes('"layout":4');
+      check(q.tag + ': süre', q.hold > 6 && q.hold <= A.hold[one ? 'A1' : 'A'].max + 0.1, q.hold);
+      check(q.tag + ': çarpışma sayısı', q.bumps === (one ? 2 : 3), q.bumps);
+      check(q.tag + ': arabanın şeridine kaçmaz', !q.bad, q.bad);
+      check(q.tag + ': araba değişti', q.changed, q.changed);
+      check(q.tag + ': pasta gidip geldi', q.end === 'hud' && q.cake === (q.tag.includes('twist') ? 'h' : q.tag.includes('"opening":2') ? q.cake : 'hgh'), q.cake);
+      if (q.tag.includes('passive')) check(q.tag + ': yardımdan önce çarpmaz, seviye iner', q.first > A.theft + A.chase.idleHelp[0] - A.chase.helpFirst - 0.1 && !q.own, [q.first, q.own]);
+      if (q.tag.includes('active')) check(q.tag + ': çocuk yakalar', q.own >= 1, q.own);
+    }
+    check('hediye: taç', r.runs.filter(q => q.tag.includes('twist')).every(q => q.extra.crown), 0);
+    check('sebepler sırayla: 1, 2 (oyuncak), 3 (ısırık)', JSON.stringify([...new Set(r.why.slice(0, 3).map(w => w[0]))].sort()) === '[1,2,3]' && r.why.every(w => w[1] === (w[0] === 2) && w[2] === (w[0] === 3)), r.why);
+    check('hırsızlıkta en çok 3 kaşık, dokunuş direksiyon değil, el sallar', r.react.spoons === A.theftSpoons && r.react.lane && r.react.wave, r.react);
+    check('korna: kulaklarını tıkar, şerit değiştirmez; 🚀 hızlandırmaz', r.react.ears && r.react.still && r.react.cap, r.react);
+    for (const c of r.C) check('C: pasta 0.5, sebep 3.4 sn içinde, balonla', c[2] > 0.3 && c[2] < 1.4 && c[3] <= A.confess && c[4] === 'float' && c[5] && !c[6], c);
+    check('balonla bitişe kadar', r.ride, r.ride);
+    check('🏠 her evrede temiz', r.home.every(Boolean), r.home);
+  },
+
+  // partide Fındık: masaya konar; saklambaç yalnızca 7. yarıştan sonra, iki partide bir, yıldızları kaybolmaz
+  async saklambac(page, check) {
+    const r = await page.evaluate(() => {
+      const G = window.__game, { End, Story, Raccoon, Macera, Drive } = G, out = {};
+      const party = (n, o, f) => { // yarış + parti; f(q) her karede
+        T.race(n, Object.assign({ who: 'active' }, o)); let land = null, ph = null;
+        for (let i = 0; i < 60 * 12 && G.scene !== End; i++) T.step(false);
+        T.said.length = 0; const d = { st: {}, t: 0, over: 0, seek: 0, invite: null };
+        for (let i = 0; i < 60 * 70; i++) {
+          const q = Raccoon.pty; if (End.phase === 'blow' && ph !== 'blow') { land = q && q.st; End.click({ x: 1000, y: 300 }); } ph = End.phase;
+          if (q && q.at >= 0 && !d.seek) d.seek = 1; if (q && !q.over) d.finds = q.finds;
+          if (f && f(d, q) === true) break; T.step(i % 90 === 0); d.t += T.dt;
+          if (!d.invite && T.said.some(s => s.line.startsWith('Bayrağa'))) d.invite = d.t;
+          if (End.phase === 'free' && q && q.over && d.over === 0) d.over = d.t; if (d.over && d.t > d.over + 2 && d.invite) break; if (!f && End.phase === 'free' && d.invite && d.t > 40) break;
+        }
+        d.land = land; d.said = T.said.map(s => s.line); d.stars = End.stars; return d;
+      };
+      const tap = (d, q) => { if (q && q.st === 'hide' && q.said && q.t > 1) { const h = { jar: [130, 170], box: [905, 540], bush: [395, 430] }[q.spots[q.at]]; d.k = (d.k || 0) + 1; End.click({ x: h[0], y: h[1] }); } };
+      out.guest = party(4, { ep: 'A', layout: 1 }); out.noB = party(4, { ep: 'B', layout: 1 }, d => Raccoon.pty ? true : d.t > 30);
+      out.noB.pty = Raccoon.pty;
+      out.play = party(7, { ep: 'A', layout: 1 }, tap); out.idle = party(7, { ep: 'A', layout: 1 }); out.even = party(8, { ep: 'A', layout: 1 }, tap);
+      out.b = party(9, { ep: 'B', layout: 1 }, tap);
+      out.honk = party(7, { ep: 'A', layout: 1 }, (d, q) => { if (q && q.st === 'hide' && q.said && q.t > 1) End.honkCar(); });
+      // oyunun ortasında çıkış: bulunan yıldız sayaca geçer
+      let total = 0; const quit = party(7, { ep: 'A', layout: 1 }, (d, q) => { tap(d, q); if (q && q.finds === 1 && q.st === 'up') { total = End.stars; d.finds = 1; return true; } });
+      End.exit(); out.quit = [quit.finds, End.stars - total, Raccoon.pty.over];
+      return out;
+    });
+    check('A: masaya üflemeden önce konar', r.guest.land === 'table', r.guest);
+    check('B: davetsiz (saklambaç yokken) gelmez', !r.noB.pty, r.noB);
+    check('saklambaç yalnızca tek yarışlarda', r.play.seek && !r.even.seek && !r.guest.seek && r.b.seek, [r.play.seek, r.even.seek, r.guest.seek, r.b.seek]);
+    check('üç kez bulunur, davet sonra', r.play.finds === 3 && r.play.invite > 0, r.play);
+    check('hiç dokunulmazsa davet gelir', r.idle.invite > 0 && r.idle.said.filter(s => s.startsWith('Bayrağa')).length === 1, r.idle);
+    check('korna da bulur', r.honk.finds >= 2, r.honk);
+    check('yarıda çıkınca yıldız kalır', r.quit[0] === 1 && r.quit[1] === 1 && r.quit[2], r.quit);
+  },
 };
 
 (async () => {
