@@ -350,6 +350,49 @@ const Snd = {
     }
     this.buses = [];
   },
+  // fn'in çaldığı her şey (ör. çocuğun kendi kornası) mağarada üç kez yankılanır
+  echo(fn) {
+    const ac = this.ac, out = this.master;
+    if (!ac) { fn(); return; }
+    const g = ac.createGain(), all = [g];
+    g.connect(out);
+    for (const [d, v] of [[0.38, 0.45], [0.76, 0.25], [1.14, 0.12]]) {
+      const dl = ac.createDelay(2), dg = ac.createGain();
+      dl.delayTime.value = d; dg.gain.value = v;
+      g.connect(dl); dl.connect(dg); dg.connect(out); all.push(dl, dg);
+    }
+    this.master = g;
+    try { fn(); } finally { this.master = out; setTimeout(() => { for (const n of all) n.disconnect(); }, 4000); }
+  },
+  // ---- macera sesleri
+  chitter() { // hırsızın kıkırdaması
+    for (let k = 0; k < 6; k++) this.animal({ delay: k * 0.075, dur: 0.06, vol: 0.16, att: 0.005, rel: 0.03, f: [[0, 900 + (k % 3) * 170], [1, 640 + (k % 2) * 120]], fo: [[1500, 5, 1], [2800, 7, 0.6]] });
+  },
+  raspberry() { // "pırrrt" diye dil çıkarma
+    this.tone(150, 0.6, { type: 'sawtooth', vol: 0.16, slide: 95, filter: 900, vib: [26, 45], hold: true });
+    this.noise(0.6, { freq: 700, slide: 420, ftype: 'bandpass', q: 1.5, vol: 0.22 });
+  },
+  snore() {
+    this.noise(0.9, { freq: 260, slide: 420, ftype: 'bandpass', q: 3, vol: 0.4, attack: 0.5 });
+    this.tone(62, 0.85, { type: 'sawtooth', vol: 0.13, slide: 78, filter: 260, vib: [24, 9], attack: 0.4 });
+    this.tone(520, 0.8, { vol: 0.05, slide: 300, delay: 1.05, attack: 0.1, vib: [6, 8] });
+  },
+  yawn() {
+    this.animal({ dur: 1.8, vol: 0.24, att: 0.35, rel: 0.7, f: [[0, 150], [0.3, 235], [0.65, 190], [1, 90]], vib: [4, 4], fo: [[420, 4, 1], [820, 6, 0.6], [2200, 9, 0.12]], fm: [[0, 0.5], [0.4, 1.4], [1, 0.6]] });
+    this.noise(1.7, { freq: 500, slide: 1100, ftype: 'bandpass', vol: 0.12, attack: 0.6 });
+  },
+  sneeze() { // HAPŞUUU!
+    this.noise(0.5, { freq: 3500, slide: 500, vol: 0.6, attack: 0.02 });
+    this.noise(1.1, { freq: 900, slide: 200, ftype: 'bandpass', vol: 0.4, delay: 0.08, attack: 0.05 });
+    this.animal({ dur: 0.7, vol: 0.28, att: 0.01, rel: 0.4, f: [[0, 330], [0.15, 240], [1, 110]], fo: [[600, 4, 1], [1300, 6, 0.6]], fm: [[0, 1.3], [1, 0.6]], rasp: 1200 });
+  },
+  squeak() { this.tone(1500, 0.09, { type: 'triangle', vol: 0.14, slide: 2300 }); this.tone(2100, 0.12, { type: 'triangle', vol: 0.12, slide: 1300, delay: 0.09 }); },
+  tada() {
+    [523, 659, 784].forEach(f => this.tone(f, 0.13, { type: 'square', vol: 0.05, filter: 3000 }));
+    [659, 784, 1046, 1318].forEach(f => this.tone(f, 0.7, { type: 'triangle', vol: 0.08, delay: 0.16, hold: true }));
+    this.noise(0.6, { freq: 7000, ftype: 'highpass', vol: 0.08, delay: 0.16 });
+  },
+  crunch() { for (let k = 0; k < 4; k++) this.noise(0.07, { freq: 1700 - k * 200, ftype: 'bandpass', q: 1.2, vol: 0.4, delay: k * 0.11 }); },
   // ---- parti sesleri
   hop() { this.tone(420, 0.12, { type: 'sine', vol: 0.2, slide: 980 }); this.pop(); },
   clap() {
@@ -414,6 +457,18 @@ const TRACKS = {
       9, null, 5, 9, 12, null, 9, null, 7, 11, 14, null, 12, null, null, null,
       12, null, 9, null, 7, 9, 12, null, 14, null, 12, null, 9, null, 7, null,
       5, null, 9, 12, 11, null, 7, null, 12, null, null, null, null, null, null, null] },
+  // hırsız: parmak ucunda, la minör
+  sinsi: { bpm: 92, wave: 'triangle', vol: 0.07, bell: 0.015, roots: [9, 5, 2, 4, 9, 5, 4, 9], drums: 'k..h..h.',
+    mel: [9, null, null, 8, 9, null, 4, null, 5, null, null, 4, 5, null, 0, null,
+      2, null, 4, null, 5, null, 4, 2, 4, null, 8, null, 4, null, null, null,
+      9, null, null, 8, 9, null, 12, null, 9, null, null, 8, 9, null, 5, null,
+      4, null, 2, null, -1, null, 2, null, -3, null, null, null, 9, null, null, null] },
+  // devin karnında dans: her vuruşta davul
+  disko: { bpm: 124, wave: 'square', vol: 0.03, bell: 0.035, roots: [0, 5, 7, 7, 0, 5, 7, 0], drums: 'khshkhsh',
+    mel: [12, null, 12, 7, null, 9, null, 7, 5, null, 9, null, 12, null, 9, null,
+      14, null, 14, 11, null, 12, null, 11, 7, null, 11, null, 14, null, null, null,
+      12, null, 12, 7, null, 9, null, 7, 5, 9, 12, null, 9, 12, 17, null,
+      14, null, 11, 14, null, 11, null, 7, 12, null, 7, null, 12, null, null, null] },
 };
 const Music = {
   cur: null, step: 0, next: 0,
@@ -569,6 +624,8 @@ const VOICE_OF = {
   tavuk: { pitch: 2, rate: 1.22, play: 1.24 }, // Gıdık: en ince, telaşlı
   domuz: { pitch: 1.55, rate: 1.0, play: 1.08 }, // Pembiş
   koyun: { pitch: 1.1, rate: 0.95, play: 0.95 }, // Pamuk: yumuşak
+  findik: { pitch: 1.95, rate: 1.3, play: 1.32 }, // Fındık: ince, çok hızlı
+  dev: { pitch: 0.3, rate: 0.75, play: 0.7 }, // uyuyan dev: kalın, ağır
 };
 
 // ---- sahne anlatıcısı: cümleler sıraya girer, hiçbiri yarıda kesilmez (yalnızca "laf"lar kesilebilir).
@@ -2287,7 +2344,8 @@ function pokeLandmark(p, t) {
   }
   return false;
 }
-function drawWorld(dist, t, theme, { extra, garden, cover } = {}) {
+// extra: çitin hemen arkası (ev) · behind: tepelerin önü, ağaçların arkası (uzaktaki dev)
+function drawWorld(dist, t, theme, { extra, garden, cover, behind } = {}) {
   LM.seen = [];
   const th = THEMES[theme] || THEMES.gunduz, night = theme === 'gece', snow = theme === 'kar';
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -2311,6 +2369,7 @@ function drawWorld(dist, t, theme, { extra, garden, cover } = {}) {
     if (cover) ctx.scale(0.74, 0.74);
     drawSun(0, 0, t); ctx.restore();
   }
+  if (behind) behind();
   // gökyüzünde kanat çırpan kuşlar (gece: ateş böcekleri)
   if (!night) for (let i = 0; i < 3; i++) {
     const per = 14 + i * 5, ph = ((t + i * 6.3) % per) / per;
@@ -3775,105 +3834,561 @@ const WheelStudio = {
 
 // ---------------- Yarış
 const LANES = [470, 563, 656];
-const COURSE_LEN = 17500;
+const COURSE_LEN = 18050;
 const CARX = 300;
 const GRAV = 2300;
 const laneScale = y => 0.56 + (y - LANES[0]) / (LANES[2] - LANES[0]) * 0.12;
+const GARDEN = 17200; // partinin manzarası: yolun boyu değişse de ağaçlar, evler yerinden oynamasın
 
-const STOP_X = [1450, COURSE_LEN * 0.40, COURSE_LEN * 0.63, COURSE_LEN * 0.90];
-const ROW_X = COURSE_LEN * 0.955; // son düzlükte kaçınılmaz çamur/boya sırası
-function buildCourse(guests = []) {
-  const o = [];
-  const L = COURSE_LEN;
-  // kapı ve yıkamanın cümlesi bitmeden sonraki durağın arkadaşı seslenebilsin (→ basılıyken bile): duraklardan en az ~1900 px önce
-  // yerleri sabit (duraklara göre ayarlı), ama hangisinin nerede olduğu her yarış değişir
-  const kinds = ['gate', 'wash', 'gate', 'wash'];
-  for (let i = kinds.length - 1; i > 0; i--) { const j = randi(0, i); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
-  const specials = [L * 0.23, L * 0.52, L * 0.72, L * 0.79].map((x, i) => ({ type: kinds[i], x }));
-  specials.forEach(s => { s.span = true; o.push(s); });
+/* Yolun altı düzeni. ep: macera yeri · stops: duraklar · spec: sihirli kapı ve yıkama · show: sürpriz gösteri · fill: serbest yerler ·
+   A/B: krema ve süs arabalarının yeri · noB: süs sırası yok (ilk üç yarış) · early: macera en başta
+   1 ve 2 her zamanki yol (2'de maceradan sonra uzun boş yol: C hep onu kullanır) · 3: pasta havada kapılır · 4 ve 6: 1 ve 2'nin süssüz hâli · 5: önce macera */
+const LAYOUTS = {
+  1: { ep: 11650, stops: [1450, 7000, 13150, 16600], spec: [2130, 14700], show: 13710, fill: [[10300, 11200], [15050, 16150]] },
+  2: { ep: 13100, stops: [1450, 7000, 11500, 16600], spec: [2130, 14700], show: 12060, fill: [[10300, 10700], [15050, 16150]] },
+  3: { mid: true, ep: 9950, stops: [1450, 7000, 13450, 16600], spec: [2130, 14700], show: 11600, fill: [[12350, 12800], [15050, 16150]] },
+  4: { noB: true, ep: 11650, stops: [1450, 7000, 13150, 16600], spec: [2130, 14700], show: 13710, fill: [[7650, 11200], [15050, 16150]] },
+  5: { early: true, A: 7750, B: 12950, ep: 3550, stops: [1450, 5350, 10000, 16600], spec: [14300], show: 8800, fill: [[5700, 6250], [10300, 11200], [14650, 16150]] },
+  6: { noB: true, ep: 13100, stops: [1450, 7000, 11500, 16600], spec: [2130, 14700], show: 12060, fill: [[7650, 10700], [15050, 16150]] },
+};
+const ROW_X = 17200; // son düzlükte kaçınılmaz çamur/boya sırası
+const OBJ_LEN = { ramp: 560, star: 0, gift: 60, animal: 60, banana: 60, mud: 120, paint: 120, boost: 120, balloons: 80 };
+/* Yol dağıtılır, ezbere değildir: her yarışta en az bir rampa, muz, çamur ya da boya, hediye, hayvan, hız şeridi, balon ve gösteri olur,
+   kalan boşluklara yıldızlar dizilir. Tek seçim sırasının önü (win px) ve arkası boştur. Bir şey sığmazsa yol baştan dağıtılır.
+   Dizinin üstünde: layout, ep (macera yeri), rows: { A: { x0, x1, win }, B } (ilk ve son arabanın yeri, yavaş yolun boyu) */
+function buildCourse(guests = [], { layout = 1, win = 1250 } = {}) {
+  let o;
+  for (let n = 0; n < 40; n++) { o = dealCourse(guests, layout, win); if (!o.miss.length) break; }
+  return o;
+}
+function dealCourse(guests, layout, win) {
+  const l = LAYOUTS[layout], o = [], yes = () => true;
+  const A = (l.A || 4800) + rand(-120, 120), B = l.noB ? -9999 : (l.B || 9300) + rand(-120, 120);
+  const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = randi(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const add = (type, x, lane, extra = {}) => o.push(Object.assign({ type, x, lane, t: rand(0, 10) }, extra));
+  const star = (x, lane, h = 45) => o.push({ type: 'star', x, lane, h });
+  const beast = (x, lane, kind, extra) => add('animal', x, lane, Object.assign({ kind, state: 'idle', st: 0, dy: 0, hop: 0 }, extra));
   // durakta bekleyen arkadaşlar: üst, alt, üst, alt kenar (bazen tersi)
   const flip = Math.random() < 0.5;
   guests.forEach((who, i) => {
     const top = (i % 2 === 0) !== flip;
-    o.push({ type: 'stop', x: STOP_X[i], lane: top ? 0 : 2, dy: top ? -54 : 52, who, state: 'wait', called: false, t: rand(0, 10) });
+    add('stop', l.stops[i], top ? 0 : 2, { dy: top ? -54 : 52, who, state: 'wait', called: false });
   });
+  // kapı ve yıkama birer tane, hangisinin önce geldiği her yarış değişir (tek yer varsa kapı)
+  const spec = l.early ? ['gate'] : shuffled(['gate', 'wash']);
+  l.spec.forEach((x, i) => o.push({ type: spec[i], x, span: true }));
+  for (let i = 0; i < 5; i++) star(700 + i * 80, 1); // ilk birkaç şey: kolay yıldızlar
+  const rows = { A: { x0: A, x1: A + 180, win: 1250 } };
+  if (!l.noB) rows.B = { x0: B, x1: B + 180, win };
+  for (const id in rows) [2, 1, 0].forEach((lane, i) => add('tray', rows[id].x0 + i * 90, lane, { rowId: id, item: null })); // alttaki önde
   // son düzlük: üç şeridin hepsinde çamur ya da aynı renk boya
   const rowMud = Math.random() < 0.5, rowCi = pick(BRIGHT);
-  for (let l = 0; l < 3; l++) o.push(rowMud ? { type: 'mud', x: ROW_X, lane: l, row: true } : { type: 'paint', x: ROW_X, lane: l, row: true, ci: rowCi });
-  const zones = [...specials.map(s => [s.x, 320]), ...STOP_X.slice(0, guests.length).map(x => [x, 360]), [ROW_X, 200]];
-  const near = (a, b) => zones.some(([zx, r]) => b >= zx - r && a <= zx + r);
-  const nearStop = x => STOP_X.slice(0, guests.length).some(sx => x > sx - 700 && x < sx + 200);
-  let x = 900, n = 0, lastType = '';
-  // her yarışta bir sürpriz gösteri: sıcak hava balonundan yıldız yağmuru ya da yolu kaplayan hayvan geçidi
-  const rareAt = rand(L * 0.28, L * 0.6), rareKind = pick(['hotair', 'parade']); let rareDone = false;
-  const add = (type, lane, extra = {}) => o.push(Object.assign({ type, x, lane, t: rand(0, 10) }, extra));
-  // ilk birkaç şey: kolay yıldızlar
-  for (let i = 0; i < 5; i++) o.push({ type: 'star', x: 700 + i * 80, lane: 1, h: 45 });
-  x = guests.length ? 1850 : 1250;
-  const table = [['stars', 26], ['gift', 13], ['paint', 10], ['mud', 7], ['banana', 8], ['animal', 15], ['ramp', 9], ['balloons', 7], ['boost', 5]];
-  const tot = table.reduce((a, b) => a + b[1], 0);
-  while (x < L - 500) {
-    if (near(x, x)) { x += 260; continue; }
-    if (!rareDone && x > rareAt && !near(x - 200, x + 900) && !nearStop(x) && !nearStop(x + 700)) {
-      rareDone = true; lastType = rareKind;
-      if (rareKind === 'hotair') {
-        o.push({ type: 'hotair', x: x + 280, lane: 0, dy: -10, deco: true, t: rand(0, 10) });
-        for (let i = 0; i < 9; i++) o.push({ type: 'star', x: x + i * 70, lane: [0, 1, 2, 1][i % 4], h: 45 + (i % 2) * 40 });
-      } else {
-        const ks = ANIMALS.slice().sort(() => Math.random() - 0.5);
-        for (let l = 0; l < 3; l++) o.push({ type: 'animal', x: x + 120 + l * 30, lane: l, kind: ks[l], state: 'idle', st: 0, dy: 0, hop: 0, t: rand(0, 10), parade: true });
-      }
-      x += 800; continue;
-    }
-    let r = Math.random() * tot, type = 'stars';
-    for (const [k, w] of table) { if ((r -= w) < 0) { type = k; break; } }
-    if (type === lastType && type !== 'stars') type = 'stars';
-    if (n < 3 && type !== 'stars') type = ['gift', 'animal', 'ramp'][n];
-    if (type === 'animal' && nearStop(x)) type = 'stars';
-    if (type === 'ramp' && near(x, x + 560)) type = 'stars'; // rampadan inişi durağa denk gelmesin
-    lastType = type; n++;
+  for (let k = 0; k < 3; k++) o.push(rowMud ? { type: 'mud', x: ROW_X, lane: k, rowId: 'mud' } : { type: 'paint', x: ROW_X, lane: k, rowId: 'mud', ci: rowCi });
+
+  const put = (type, x) => { // mp: çamur ya da boya
     const lane = randi(0, 2);
+    if (type === 'mp') type = pick(['mud', 'paint']);
     switch (type) {
-      case 'stars': {
-        const zig = Math.random() < 0.5; let l = lane;
-        for (let i = 0; i < 6; i++) {
-          o.push({ type: 'star', x: x + i * 75, lane: l, h: 45 });
-          if (zig && i % 2 === 1) l = clamp(l + pick([-1, 1]), 0, 2);
-        }
-        x += 6 * 75;
-        break;
-      }
-      case 'gift': add('gift', lane, { col: pick(['#ff4d6d', '#4dabf7', '#9775fa', '#40c057']) });
-        o.push({ type: 'star', x: x, lane: (lane + 1) % 3, h: 45 }); o.push({ type: 'star', x: x, lane: (lane + 2) % 3, h: 45 }); break;
-      case 'paint': add('paint', lane, { ci: pick(BRIGHT) }); break;
-      case 'mud': add('mud', lane); break;
-      case 'banana': add('banana', lane); break;
-      case 'animal': add('animal', lane, { kind: pick(ANIMALS), state: 'idle', st: 0, dy: 0, hop: 0 }); break;
-      case 'ramp': add('ramp', lane);
-        for (let i = 0; i < 4; i++) o.push({ type: 'star', x: x + 230 + i * 85, lane, h: 120 + Math.sin((i + 0.5) / 4 * Math.PI) * 90 });
-        x += 500; break;
-      case 'balloons': add('balloons', lane, { cols: [pick(['#ff4747', '#ff6fb5']), pick(['#3d8bff', '#25c4c4']), pick(['#ffd23f', '#4cc95a'])], popped: 0 }); break;
-      case 'boost': add('boost', lane); break;
+      case 'gift': add('gift', x, lane, { col: pick(['#ff4d6d', '#4dabf7', '#9775fa', '#40c057']) }); star(x, (lane + 1) % 3); star(x, (lane + 2) % 3); break;
+      case 'paint': add('paint', x, lane, { ci: pick(BRIGHT) }); break;
+      case 'animal': beast(x, lane, pick(ANIMALS)); break;
+      case 'balloons': add('balloons', x, lane, { cols: [pick(['#ff4747', '#ff6fb5']), pick(['#3d8bff', '#25c4c4']), pick(['#ffd23f', '#4cc95a'])], popped: 0 }); break;
+      case 'ramp': add('ramp', x, lane); for (let i = 0; i < 4; i++) star(x + 230 + i * 85, lane, 120 + Math.sin((i + 0.5) / 4 * Math.PI) * 90); break;
+      default: add(type, x, lane);
     }
-    x += rand(300, 430);
+  };
+  // ilk seçime kadar dağıtılanlar: birbirinden farklı üç ya da dört şey
+  const used = shuffled(['gift', 'animal', 'balloons', 'mp']).slice(0, 2);
+  used.forEach((type, i) => put(type, (l.early ? 1790 : 2520) + i * 330));
+  if (!l.early) {
+    const third = pick(['ramp', 'gift', 'animal', 'balloons', 'mp'].filter(k => !used.includes(k)));
+    put(third, 5850); used.push(third);
+    if (third !== 'ramp') { const last = pick(['gift', 'animal', 'balloons', 'mp'].filter(k => k !== third)); put(last, 6350); used.push(last); }
   }
-  o.push({ type: 'finish', x: L, span: true });
+  // her yarışta bir sürpriz gösteri: sıcak hava balonundan yıldız yağmuru ya da yolu kaplayan hayvan geçidi
+  const hotair = Math.random() < 0.5;
+  if (hotair) {
+    add('hotair', l.show + 280, 0, { dy: -10, deco: true });
+    for (let i = 0; i < 9; i++) star(l.show + i * 70, [0, 1, 2, 1][i % 4], 45 + (i % 2) * 40);
+  } else shuffled(ANIMALS).slice(0, 3).forEach((kind, k) => beast(l.show + 120 + k * 30, k, kind, { parade: true }));
+
+  // önce henüz çıkmamış olanlar (hepsi en az bir kez), sonra rastgele birkaç şey daha
+  const slots = [], miss = [];
+  for (const [a, b] of l.fill) for (let x = a + rand(0, 60); x + 120 <= b; x += 310) slots.push(x);
+  const before = (x, d) => [A, B, l.ep].some(r => r > x && r - x < d); // seçimin ya da maceranın hemen önü
+  const nearStop = x => l.stops.some(s => x > s - 700 && x < s + 200);
+  const rampOk = x => l.fill.some(([a, b]) => x >= a && x + 560 <= b + 100) && !l.stops.some(s => s > x && s < x + 920) && !before(x + 560, 1250); // rampadan inişi durağa denk gelmesin
+  const take = ok => { const c = slots.filter(ok); if (!c.length) return null; const x = pick(c); slots.splice(slots.indexOf(x), 1); return x; };
+  for (const [type, ok] of [['ramp', rampOk], ['boost', x => !before(x, 2900)], ['banana', x => !before(x, 1250)], ['animal', x => !nearStop(x)], ['gift', yes], ['balloons', yes], ['mp', yes]]) {
+    if (used.includes(type) && type !== 'gift' && type !== 'animal') continue;
+    const x = take(ok);
+    if (x === null) { miss.push(type); continue; }
+    put(type, x);
+    if (type === 'ramp') for (const y of slots.filter(q => q > x - 60 && q < x + 640)) slots.splice(slots.indexOf(y), 1);
+  }
+  for (const x of slots) if (Math.random() < 0.5) {
+    const type = pick(['gift', 'mud', 'paint', 'balloons', 'animal']);
+    if (type !== 'animal' || !nearStop(x)) put(type, x);
+  }
+
+  // 260 pikselden büyük her boşluğa 3-6 yıldızlık iz
+  const busy = o.filter(q => q.type !== 'star').map(q => q.type === 'stop' ? [q.x - 260, q.x + 260] : q.span ? [q.x - 300, q.x + 300]
+    : q.type === 'tray' ? [q.x - rows[q.rowId].win, q.x + (q.lane === 0 ? 760 : 160)] : [q.x - 110, q.x + (OBJ_LEN[q.type] || 60) + 80]);
+  busy.push([l.show - 60, l.show + (hotair ? 720 : 320)], [l.ep - 400, l.ep + 1500], [16950, COURSE_LEN]);
+  busy.sort((a, b) => a[0] - b[0]);
+  let from = 1700;
+  for (const [a, b] of busy) {
+    const gap = a - from;
+    if (gap >= 260) {
+      const m = Math.max(1, Math.round(gap / 650)), cell = gap / m;
+      for (let c = 0; c < m; c++) {
+        const n = clamp(Math.floor((cell - 190) / 75) + 1, 3, 6), s = from + c * cell + (cell - (n - 1) * 75) / 2, zig = Math.random() < 0.5;
+        let lane = randi(0, 2);
+        for (let i = 0; i < n; i++) { star(s + i * 75, lane); if (zig && i % 2) lane = clamp(lane + pick([-1, 1]), 0, 2); }
+      }
+    }
+    from = Math.max(from, b);
+  }
+  o.push({ type: 'finish', x: COURSE_LEN, span: true });
   o.sort((a, b) => a.x - b.x);
-  return o;
+  return Object.assign(o, { layout, ep: l.ep, rows, miss });
 }
 
+// ---------------- Büyük Pasta Macerası: pastayı süsle, hırsızı yakala, uyuyan devin mağarasından geç
+/* Bütün süreler (sn), yerler (px) ve sınırlar tek tabloda: oyun da tools/test-cake.js de buradan okur.
+   passive: hiçbir şeye dokunulmadığında, max: en kötü durumda yolun tutulduğu süre */
+const ADV_T = {
+  // yol
+  holdV: 440, tipV: 60, holdEase: 8, slowV: 320, slowEase: 8, // hızlar (px/sn) ve oturma katsayısı (8: 0.4-0.5 sn'de)
+  bar: 4000, // macera, ilerleme çubuğunda kaç piksellik yol sayılır
+  maxGap: 1700, // tutma bitince sıradaki şey en çok bu kadar uzakta
+  midWait: 900, // pasta havada kapılacakken kapan olmazsa macera süs sırasından bu kadar sonra yine de başlar
+  watchdog: 30, rise: 1540, riseEarly: 1320, // uzaktaki dev maceradan bu kadar px önce doğrulur (3.5 / 3 sn)
+  // süs sıraları
+  trayGap: 90, build: 1.5, buildFly: 1.1, glow: 1.5, // yapım anı 1.1 + dönüş 0.4
+  wishClose: 2.0, wishPeek: 1, wishOpen: 3.5, wishLeft: 2.0,
+  // hırsızlık ve kovalamaca
+  theft: 2.4, theftAt: { tail: 0, climb: 0.5, grab: 1.3, jump: 1.6, tongue: 2.1 }, theftSpoons: 3,
+  chase: { x: 720, hit: 425, slide: 0.55, slideGas: 0.35, spring: 0.6, bumps: 3, bumpsFirst: 2, dwell: [3, 2.6, 2.2], dwellFirst: 3.6, signal: 0.6, teach: 2,
+    ears: 1.2, rasp: 3, help: 6, helpNext: 5, helpFirst: 1, idleHelp: [3.5, 3, 3], force: 9, forceGap: 1.45, own: 2.5 },
+  caught: 1.8,
+  // mağara
+  cave: { sink: 0.45, enter: 3.6, eyes1: 2.5, eyes1Max: 5, reveal1: 1.2, reveal1Solo: 1.6, eyes2: 2.5, eyes2Max: 5, eyes2MaxC: 4.5, eyes2Try: 7, tryLane: 2, tryRight: 2.5, late: 1,
+    reveal2: 1, reveal2C: 1.4, disco: 4, heykel: 1.8, sneeze: 1.6, puff: 0.18, land: 0.9, wave: 2.5, cakeBack: 0.5 },
+  // parti
+  tat: 4.1, tatAt: { push: 0.4, chew: 1.0, guests: 2.1, pan: 2.4, host: 3.7, back: 4.1 }, seekQuiet: 6, seekFinds: 2,
+  // yolun tutulma bütçesi
+  hold: {
+    A1: { active: 9.7, passive: 12, max: 13 }, A: { active: 12.5, passive: 16.5, max: 17.6 },
+    B1: { active: 13.5, passive: 16, max: 16.5 }, B: { active: 16.5, passive: 21.5, max: 23.4 }, C: { active: 16.5, passive: 18.5, max: 20.9 },
+  },
+  race: { first: 52, active: 60, passive: 66 }, // başlangıçtan bitişe
+};
+// krema ve süsler: [renk, açık renk, çizgi roman sözü]; süslerde ev sahibinin sevdiği
+const CREAMS = { ciko: ['#7b4a2d', '#a9704a', 'ÇİKOLATA!'], pembe: ['#ff8fc0', '#ffc4de', 'PEMBE!'], mavi: ['#58b8ff', '#b4e0ff', 'MAVİ!'],
+  muz: ['#ffd84d', '#fff0a6', 'MUZ!'], gok: ['#ff6b81', '#ffffff', 'GÖKKUŞAĞI!'], camur: ['#8a5f3a', '#b58a5c', 'ÇAMUR MU?!'] };
+const TOPS = { cilek: ['#ff3b52', '#ff7a86', 'ÇİLEK!'], biber: ['#e02b2b', '#ff6b4a', 'BİBER!'], misir: ['#ffd84d', '#fff6cf', 'MISIR!'],
+  sakiz: ['#ff8fd0', '#58b8ff', 'SAKIZ!'], corap: ['#8fd16a', '#ff9f1c', 'ÇORAP!'], limon: ['#ffcf1f', '#fff27a', 'LİMON!'] };
+const FAV_TOP = { tavuk: 'misir', inek: 'sakiz', domuz: 'corap', ordek: 'biber', koyun: 'cilek' };
+const CAKE_HUD = { x: 985, y: 94 }; // göstergedeki küçük pastanın tabanı
+const BAR = { x: 400, y: 40, w: 480 }; // ilerleme çubuğu
+const CAVE_TH = { road: ['#2b2a5c', '#40408a', '#2a2856'], grass: '#4b3f8f', grass2: '#352c70' };
+// arabanın her şeyi değişir (sihirli kapı, devin hapşırığı, hırsızın çuvalı); sessiz: sözü ve sesi çağıran bilir
+function transformCar() {
+  for (const c of CATS) if (c.key !== 'horn' || Math.random() < 0.5) randomOther(car, c.key);
+  car.squash = 0.7; car.hatV += 600;
+}
+
+/* Kayıt: kaç yarış bitti, görünmeyen zorluk sayaçları, sırası gelen maceralar ve torbalar.
+   Torba: aynı şey, ötekilerin hepsi görülmeden ve hiçbir zaman art arda gelmez. */
+const EPISODES = ['A', 'B', 'C']; // oyunda olan maceralar: A hırsız · B uyuyan dev · C hırsız mağarada
+const LEVEL_MAX = { match: 3, chase: 2, cave: 2 };
+const Macera = {
+  reset() { Object.assign(this, { n: 0, match: 0, chase: 0, cave: 0, bag: [], last: '', seen: {}, reasons: [] }); },
+  load() {
+    this.reset();
+    try {
+      const s = JSON.parse(localStorage.getItem('cade-macera') || 'null');
+      if (!s || typeof s !== 'object') return;
+      const int = (v, max) => Number.isInteger(v) && v >= 0 ? Math.min(v, max) : 0;
+      const list = v => Array.isArray(v) ? v.filter(q => typeof q === 'string' || Number.isInteger(q)).slice(0, 50) : null;
+      this.n = int(s.n, 1e6);
+      for (const k in LEVEL_MAX) this[k] = int(s[k], LEVEL_MAX[k]);
+      this.bag = (list(s.bag) || []).filter(e => EPISODES.includes(e));
+      this.last = EPISODES.includes(s.last) ? s.last : '';
+      this.reasons = list(s.reasons) || [];
+      if (s.seen && typeof s.seen === 'object') for (const k of Object.keys(s.seen).slice(0, 100)) this.seen[k] = list(s.seen[k]) || int(s.seen[k], 1e6);
+    } catch (e) { /* yok say */ }
+  },
+  save() {
+    const { n, match, chase, cave, bag, last, seen, reasons } = this;
+    try { localStorage.setItem('cade-macera', JSON.stringify({ n, match, chase, cave, bag, last, seen, reasons, v: 1 })); } catch (e) { /* yok say */ }
+  },
+  // her yarışta tek yenilik: bu yarışta neler açık
+  unlocks(race) {
+    return { first: race === 1, topping: race >= 4, wish: race >= 5, laneEyes: race >= 6, heykel: race >= 7, hide: race >= 7,
+      early: race >= 8, dome: race >= 8 && race % 2 === 0, mystery: race >= 9 };
+  },
+  // sıradaki macera (harcanmaz: yarış yarıda bırakılırsa yine o gelir)
+  episode() {
+    if (this.n < 3) return EPISODES[this.n % EPISODES.length];
+    if (!this.bag.length) {
+      this.bag = EPISODES.slice().sort(() => Math.random() - 0.5);
+      if (this.bag.length > 1 && this.bag[0] === this.last) this.bag.push(this.bag.shift());
+      this.save();
+    }
+    return this.bag[0];
+  },
+  // macera başladı: torbadan düşer
+  spent(ep) { this.last = ep; const i = this.bag.indexOf(ep); if (i >= 0) this.bag.splice(i, 1); this.save(); },
+  dealt(key) { return key === 'reasons' ? this.reasons : Array.isArray(this.seen[key]) ? this.seen[key] : (this.seen[key] = []); },
+  // torbadan bak (harcanmaz) · harca · ikisi birden. key: 'open' açılış, 'owner' göz sahibi, 'reasons' sebep, … ; items: bu kez uygun olanlar
+  peek(key, items) {
+    const d = this.dealt(key), left = items.filter(q => !d.includes(q));
+    return pick(left.length ? left : items.length > 1 ? items.filter(q => q !== d[d.length - 1]) : items);
+  },
+  mark(key, item, items = [item]) {
+    const d = this.dealt(key);
+    if (items.every(q => d.includes(q))) d.splice(0, d.length, ...d.filter(q => !items.includes(q)));
+    if (!d.includes(item)) d.push(item);
+    this.save();
+  },
+  deal(key, items) { const x = this.peek(key, items); this.mark(key, x, items); return x; },
+  // bir şeyin kaç kez olduğu ("ilk iki sefer", "ikinci ziyaretten sonra"…)
+  times(key) { return Number.isInteger(this.seen[key]) ? this.seen[key] : 0; },
+  tick(key) { this.seen[key] = this.times(key) + 1; this.save(); return this.seen[key]; },
+  level(key, d) { this[key] = clamp(this[key] + d, 0, LEVEL_MAX[key]); this.save(); },
+};
+Macera.load();
+
+// save/restore sayılır: Story.safe, hata veren bir çizimin açık bıraktıklarını kapatır, fazladan restore'u da geçirmez
+let ctxDepth = 0, ctxFloor = 0;
+ctx.save = () => { ctxDepth++; CanvasRenderingContext2D.prototype.save.call(ctx); };
+ctx.restore = () => { if (ctxDepth > ctxFloor) { ctxDepth--; CanvasRenderingContext2D.prototype.restore.call(ctx); } };
+
+/* Yarışın yönetmeni. Yolu tutar (hold): dist durur, scroll = dist + held akmaya devam eder; manzara, yol ve tekerlekler scroll'u,
+   yoldaki şeyler ve çarpışma dist'i izler. Cake, Raccoon ve Cave yalnızca buradan (safe ile) çağrılır.
+   Modül kancaları (hepsi isteğe bağlı, yalnızca `on` iken çağrılır):
+     start(ctx0) update(dt) stop() · drawBehind(t) drawRoom(t) drawBack(t) drawFront(t) drawHud(t) drawBar(t, p)
+     honk() click(p) boost() → true: hallettim · input(kind) 'lane'|'honk'|'gas'|'tap' · mood(i, r) → yolcunun hâli ya da null
+     released() yol yeniden açıldı · (yalnızca Cave) rise() uzaktaki dev doğrulsun · (yalnızca Cake) open/pick/duck/drawTray/drawMini
+     partyStart() partyUpdate(dt) partyDraw(layer, t) partyClick(p) partyHonk() */
+const Story = {
+  race: 0, ep: '', layout: 1, cake: null, cakeAt: 'hud', hold: false, held: 0, scrollV: ADV_T.holdV, targets: [], jobs: [], rows: {}, slow: null, capV: 0,
+  mods() { return [Cake, Raccoon, Cave]; },
+
+  /* fn'i korumalı çalıştırır: çizim durumu (saydamlık, kırpma, save/restore) dışarı sızmaz; hata olursa fallback döner ve sahne hemen biter */
+  safe(fn, fallback, mod) {
+    const d = ctxDepth, floor = ctxFloor;
+    ctx.save(); ctxFloor = ctxDepth;
+    try { return fn(); } catch (e) { this.fail(e, mod); return fallback; }
+    finally { ctxFloor = d; while (ctxDepth > d) ctx.restore(); ctxFloor = floor; }
+  },
+  call(mod, name, ...args) { return mod.dead || !mod[name] ? undefined : this.safe(() => mod[name](...args), undefined, mod); },
+  // açık modüllere sırayla sor; biri true derse orada biter
+  ask(name, ...args) { for (const m of this.mods()) if (m.on && this.call(m, name, ...args) === true) return true; return false; },
+  tell(name, ...args) { for (const m of this.mods()) if (m.on) this.call(m, name, ...args); },
+  // hata: o modül bu yarışta bir daha çağrılmaz; yol tutuluyorsa hemen açılır, pasta göstergeye, müzik yarışa döner
+  fail(e, mod) {
+    console.error('macera:', e);
+    if (mod) this.kill(mod);
+    if (this.hold) { this.kill(Raccoon); this.kill(Cave); this.release(); }
+    if (this.race && this.cakeAt !== 'hud' && (Cake.dead || mod !== Cake)) this.cakeAt = 'hud';
+    if (scene === Drive && Drive.track) Music.play(Drive.track);
+    this.capV = 0;
+  },
+  kill(mod) { mod.dead = true; try { mod.stop(); } catch (e) { /* yok say */ } mod.on = false; },
+
+  // yarış başlarken: macerayı, düzeni ve açılışı seçer, yolu döşer. force: __game.race(n, {...})'in dayattıkları
+  begin(guests, bday) {
+    this.end();
+    const f = this.force || {}, race = Macera.n + 1, un = Macera.unlocks(race), ep = f.ep || Macera.episode();
+    this.force = null;
+    // sekizinci yarıştan sonra hırsız ve dev, iki seferde bir yolun başında çıkar
+    const early = f.layout ? f.layout === 5 : ep !== 'C' && un.early && Macera.times('gec') % 2 === 0;
+    // hırsızın dördüncü yarıştan sonraki bir şakası: hiçbir şey çalınmaz, hediye getirmiştir
+    const chases = Macera.times('kovala');
+    const twist = f.twist !== undefined ? !!f.twist : ep === 'A' && !early && !f.layout && !f.opening && chases >= 2 && (!Macera.times('hediye') || Math.random() < 0.2);
+    // açılışlar: 1 yukarıdan kuyruk · 2 havada kapma (yalnız A, süs sırası olan yolda) · 3 yanlış hediye · 4 elektrikli süpürge
+    this.openings = race === 1 || race === 3 || twist ? [1] : ep === 'C' ? [1, 3, 4] : early ? [1, 3] : race < 4 || (f.layout && f.layout !== 3) ? [1, 3, 4] : [1, 2, 3, 4];
+    const opening = f.opening || (f.layout === 3 ? 2 : ep === 'B' ? 0 : Macera.peek('open', this.openings));
+    const layout = f.layout || (race <= 3 ? (ep === 'C' ? 6 : 4) : ep === 'C' ? 2 : early ? 5 : opening === 2 ? 3 : randi(1, 2));
+    Object.assign(this, { race, un, ep, early, twist, opening, layout, mid: layout === 3, host: bday,
+      cake: { cream: null, tops: [], crystal: false, toy: null, bite: false, crown: false }, cakeAt: 'hud',
+      hold: false, held: 0, holdT: 0, holdX: Infinity, scrollV: ADV_T.holdV, capV: 0, slow: null, prog: 0, steps: [], step: -1,
+      started: false, epDone: false, fly: false, risen: false, targets: [], jobs: [], idle: { lane: 0, any: 0 }, touched: false, counted: false });
+    const objs = buildCourse(guests, { layout, win: un.wish && Macera.match === 3 ? 1500 : 1250 });
+    this.epX = objs.ep; this.rows = {};
+    for (const id in objs.rows) this.rows[id] = Object.assign({ id, open: false, over: false, trays: objs.filter(o => o.rowId === id) }, objs.rows[id]);
+    // çubuktaki "?" paketi: doğru yeri göstermez, hep ileride
+    this.parcel = rand(Math.max(0.36, this.epX / (COURSE_LEN + ADV_T.bar) + 0.07), 0.9);
+    for (const m of this.mods()) m.dead = false;
+    this.start(Cake, {});
+    return objs;
+  },
+  // yarıştan çıkarken (parti, garaj): her şey temiz kapanır; pasta, macera ve seçimler parti için kalır
+  end() {
+    for (const m of this.mods()) if (m.on) { this.call(m, 'stop'); m.on = false; }
+    Object.assign(this, { hold: false, held: 0, holdX: Infinity, scrollV: ADV_T.holdV, capV: 0, slow: null, targets: [], jobs: [], cakeAt: 'hud' });
+  },
+  start(mod, extra) {
+    if (mod.dead) return;
+    mod.on = true;
+    this.call(mod, 'start', Object.assign({ ep: this.ep, race: this.race, un: this.un, opening: this.opening, twist: this.twist, mid: this.mid, early: this.early }, extra));
+  },
+
+  update(dt) {
+    const cx = Drive.dist + CARX;
+    this.targets.length = 0;
+    this.idle.lane += dt; this.idle.any += dt;
+    // yavaş yol: ilk arabaya win px kala başlar, sonuncusu geçince biter
+    this.slow = null;
+    for (const id in this.rows) {
+      const r = this.rows[id];
+      if (!r.open && cx >= r.x0 - r.win) { r.open = true; this.call(Cake, 'open', r); }
+      if (r.open && cx < r.x1 + 60) this.slow = r;
+      if (cx > r.x1 + 80) r.over = true;
+    }
+    const last = this.rows.B || this.rows.A;
+    if (!this.started) {
+      const done = this.early || (last.over && this.cakeAt === 'hud'); // yapım anı bitmeden dev görünmez
+      if (this.ep === 'B' && !this.risen && done && cx >= this.epX - (this.early ? ADV_T.riseEarly : ADV_T.rise)) this.riseGiant();
+      if (this.mid ? (this.fly && last.over) || cx >= last.x1 + ADV_T.midWait : cx >= this.epX) this.startEpisode(cx);
+    }
+    if (this.hold) {
+      this.holdT += dt;
+      if (this.holdT > ADV_T.watchdog) this.fail(new Error('yol çok uzun tutuldu'), this.steps[this.step]);
+    }
+    for (const j of this.jobs.slice()) if ((j.t -= dt) <= 0) { this.jobs.splice(this.jobs.indexOf(j), 1); this.safe(j.f, undefined, j.mod); }
+    this.tell('update', dt);
+  },
+  riseGiant() { if (this.risen || Cave.dead) return; this.risen = true; Cave.on = true; this.call(Cave, 'rise'); },
+  startEpisode(cx) {
+    Object.assign(this, { started: true, hold: true, held: 0, holdT: 0, holdX: cx, scrollV: ADV_T.holdV, prog: 0, touched: false, idle: { lane: 0, any: 0 },
+      steps: { A: [Raccoon], B: [Cave], C: [Raccoon, Cave] }[this.ep], step: -1 });
+    Drive.boostT = 0; Drive.voice.drop(2, 1);
+    const x = BAR.x + BAR.w * this.parcel; // paket patlar
+    Snd.pop(); sparkle(x, 40, 0.6, 8); confetti(12, x - 20, x + 20, 50);
+    Macera.spent(this.ep);
+    if (this.opening) Macera.mark('open', this.opening, this.openings);
+    if (this.ep !== 'C' && this.un.early) Macera.tick('gec');
+    if (this.ep === 'A') Macera.tick('kovala');
+    if (this.twist) Macera.tick('hediye');
+    if (this.ep === 'C') this.riseGiant(); // hırsızlık sürerken arkada dev doğrulur
+    this.next();
+  },
+  next() {
+    const m = this.steps[++this.step];
+    if (!this.hold) return;
+    if (!m) this.release(); else if (m.dead) this.next(); else this.start(m, { step: this.step });
+  },
+  // modül kendi bölümünü bitirdi: sıradaki bölüm başlar ya da yol açılır (modül `on` kalabilir: ör. balonla arkadan uçan hırsız)
+  done(mod) { if (this.hold && mod === this.steps[this.step]) this.next(); },
+  // yolu aç: sıradaki şey çok uzaktaysa dist ileri atlar (yol boş, manzara scroll'u izler: görünmez)
+  release() {
+    if (!this.hold) return;
+    this.hold = false; this.epDone = true; this.prog = 1; this.scrollV = ADV_T.holdV;
+    const cx = Drive.dist + CARX, n = Drive.objs.find(o => o.x > cx), skip = n ? Math.max(0, n.x - cx - ADV_T.maxGap) : 0;
+    Drive.dist += skip; this.held -= skip;
+    Music.play(Drive.track);
+    this.tell('released');
+  },
+  // t sn sonra (oyun saatiyle; sahneden çıkınca iptal olur)
+  later(t, f, mod) { this.jobs.push({ t, f, mod }); },
+  // çubuk için: bölümün kaçta kaçı bitti
+  beat(i, n) { this.prog = Math.max(this.prog, clamp(i / n, 0, 1)); },
+  bar(cx) { return clamp((this.epDone ? cx + ADV_T.bar : this.hold ? this.holdX + ADV_T.bar * this.prog : cx) / (COURSE_LEN + ADV_T.bar), 0, 1); },
+  // 🚀 hızlandırmaz, araba şaha kalkar: yavaş yolda, sahnelerde ve modül capV koyduysa
+  get noGas() { return this.hold || !!this.slow || this.capV > 0; },
+  mood(i, r) { for (const m of this.mods()) if (m.on && m.mood) { const v = this.call(m, 'mood', i, r); if (v) return v; } return null; },
+
+  // ---- sıralar
+  // tepsi alındı (Drive.collide): seçim yalnızca buradan pastaya geçer
+  pick(o) {
+    o.picked = true;
+    this.call(Cake, 'pick', o, this.rows[o.rowId]);
+    if (o.rowId === 'A' && !this.cake.cream) this.cake.cream = o.item in CREAMS ? o.item : 'pembe';
+  },
+  // pasta yapım anından göstergeye dönüyor. true: yolda hırsız kapacak, Cake pastayı göstergeye koymaz (Raccoon alır)
+  flyBack(rowId) { if (!this.mid || rowId !== 'B' || this.started) return false; this.fly = true; return true; },
+
+  // ---- dokunma hedefleri: her karede update içinde yeniden yazılır. { x, y, r, lane?: o şeride geç, f?(p) }
+  target(o) { this.targets.push(o); },
+  // en yakın hedef dokunuşu alır (▲▼🚀'dan sonra, 📯'dan önce)
+  tapTarget(p) {
+    let best = null, bd = Infinity;
+    for (const o of this.targets) { const d = Math.hypot(p.x - o.x, p.y - o.y); if (d < o.r && d < bd) { bd = d; best = o; } }
+    if (!best) return false;
+    this.input('tap');
+    if (best.lane !== undefined) { if (best.lane !== Drive.lane) Drive.goLane(best.lane); else { Snd.click(); sparkle(p.x, p.y, 0.4, 4); } }
+    if (best.f) this.safe(() => best.f(p), undefined, best.mod);
+    return true;
+  },
+  // çocuğun kendi hareketleri (yardım süreleri buna bakar)
+  input(kind) { this.touched = true; this.idle.any = 0; if (kind === 'lane') this.idle.lane = 0; this.tell('input', kind); },
+  honk() { this.input('honk'); return this.ask('honk'); },
+  click(p) { return this.ask('click', p); },
+  boost() { this.input('gas'); return this.ask('boost'); },
+
+  // ---- çizim
+  drawTray(o, sx, t) { if (!o.picked && !Cake.dead) this.call(Cake, 'drawTray', o, sx, t); },
+  drawMini(t) {
+    if (!Cake.dead) { this.call(Cake, 'drawMini', t); return; }
+    ctx.save(); ctx.translate(CAKE_HUD.x, CAKE_HUD.y); ctx.scale(0.42, 0.42); drawTieredCake('', true, t, true, this.cake); ctx.restore();
+  },
+
+  // ---- parti: End aynı modülleri çağırır (yarıştan gelen seçimler cake, ep, race'te durur)
+  partyStart() {
+    if (this.race && !this.counted) { this.counted = true; Macera.n++; Macera.save(); } // yarış bitti sayılır
+    for (const m of this.mods()) m.dead = false;
+    this.party('partyStart');
+  },
+  party(name, ...args) { for (const m of this.mods()) if (this.call(m, name, ...args) === true) return true; return false; },
+};
+
+// ---- 1: "Pastayı sen yap!" (geçici: sıralar çalışır, resimler ve tadım sonra)
+const Cake = {
+  on: false, dead: false, buildT: 0, row: null, flown: false, wait: false,
+  tatLen: 0, // partideki tadım bölümünün süresi; 0: bölüm yok, atlanır
+  start() { this.buildT = 0; this.row = null; this.flown = this.wait = false; },
+  stop() { this.on = false; this.row = null; },
+  // yavaş yol başladı: tepsiler (daha ekrana girmeden) dağıtılır
+  open(row) {
+    const items = Object.keys(row.id === 'A' ? CREAMS : TOPS).sort(() => Math.random() - 0.5);
+    row.trays.forEach((o, i) => { o.item = items[i]; });
+  },
+  pick(o, row) {
+    const c = Story.cake, A = o.rowId === 'A', kind = A ? CREAMS[o.item] : TOPS[o.item];
+    if (A) { c.cream = o.item; if (!Story.rows.B) c.tops = [FAV_TOP[Story.host]]; } else c.tops = [o.item]; // ilk yarışlarda süs kendiliğinden konur
+    Story.cakeAt = 'build'; this.buildT = 0; this.row = row; this.flown = this.wait = false;
+    Snd.magic(); Drive.addStar(CARX + 80, Drive.carY() - 90, 3);
+    comic(kind[2], CARX + 60, Drive.carY() - 180 * Drive.carS(), kind[0], 60);
+  },
+  update(dt) {
+    if (Story.slow) for (const o of Story.slow.trays) { // tepsiye dokun: o şeride geç
+      const x = Drive.sx(o), ls = laneScale(LANES[o.lane]);
+      if (!o.picked && x > -80 && x < W + 80) Story.target({ x, y: LANES[o.lane] - 70 * ls, r: 75, lane: o.lane });
+    }
+    if (Story.cakeAt !== 'build') return;
+    this.buildT += dt;
+    Story.target({ x: 640, y: 320, r: 120, f: () => { Snd.bubble(); sparkle(640, 300, 0.6, 6); } });
+    if (!this.flown && this.buildT >= ADV_T.buildFly) { this.flown = true; this.wait = Story.flyBack(this.row.id); }
+    if (!this.wait && this.buildT >= ADV_T.build) { Story.cakeAt = 'hud'; Snd.pop(); }
+  },
+  duck(o) { o.duck = 1; comic('VIN!', Drive.sx(o), LANES[o.lane] - 130, '#ffffff', 44); }, // hedef şerit değil: araba üstünden geçerken eğilir
+  drawTray(o, sx, t) {
+    const y = LANES[o.lane], ls = laneScale(y) / 0.62, c = o.item ? (CREAMS[o.item] || TOPS[o.item]) : ['#fff', '#fff'];
+    ctx.translate(sx, y); ctx.scale(ls, ls * (o.duck ? 0.6 : 1));
+    ell(0, 4, 62, 12, 0, 'rgba(0,0,0,0.25)'); glow(0, -6, 80, '#fff0a099');
+    box(-50, -22, 100, 22, 8, '#ffd23f', OUT, 4);
+    for (let i = 0; i < 3; i++) { ctx.fillStyle = '#ff6fb5'; ctx.fillRect(-32 + i * 26, -19, 13, 16); }
+    ctx.lineWidth = 4; ctx.strokeStyle = OUT; circ(-30, 0, 8, '#5a5a78', true); circ(30, 0, 8, '#5a5a78', true);
+    const y2 = -72 - Math.abs(Math.sin(t * 4 + o.x)) * (o.lane === Drive.lane ? 12 : 4);
+    circ(0, y2, 44, '#fffdf5', true); circ(0, y2, 28, c[0], true); circ(-8, y2 - 9, 10, c[1]);
+  },
+  drawFront(t) {
+    if (Story.cakeAt !== 'build') return;
+    const u = clamp(this.buildT / 0.2, 0, 1), b = this.wait ? 0 : clamp((this.buildT - ADV_T.buildFly) / (ADV_T.build - ADV_T.buildFly), 0, 1);
+    const k = lerp(0.42, 1.35, u * (1 - b));
+    ctx.translate(lerp(CAKE_HUD.x, 640, u * (1 - b)), lerp(CAKE_HUD.y, 400, u * (1 - b))); ctx.scale(k, k);
+    drawTieredCake('', false, t, false, Story.cake);
+  },
+  drawMini(t) {
+    const { x, y } = CAKE_HUD;
+    if (Story.cakeAt === 'gone') { // çalındı: kesik çizgili boş yeri
+      ctx.setLineDash([9, 8]); ctx.lineDashOffset = -t * 20; ctx.lineWidth = 5; ctx.strokeStyle = '#fff';
+      ctx.beginPath(); rr(x - 42, y - 30, 84, 30, 8); rr(x - 29, y - 54, 58, 24, 8); ctx.stroke();
+    } else if (Story.cakeAt === 'hud') {
+      const k = (1 + Math.sin(t * 3) * 0.05) * 0.42;
+      ctx.translate(x, y - Math.abs(Math.sin(t * 2)) * 3); ctx.scale(k, k); drawTieredCake('', true, t, true, Story.cake);
+      if (!Story.cake.cream) text('?', 0, -24, 60, '#fff', { stroke: OUT, lw: 14 });
+    }
+  },
+};
+
+// ---- 2: "Pasta Hırsızı Fındık" (geçici: yolu bir kovalamaca kadar tutar)
+const Raccoon = {
+  on: false, dead: false, t: 0, phase: '', lane: 0, x: 720,
+  start(c) { Object.assign(this, { c, t: 0, phase: 'theft', lane: (Drive.lane + 1) % 3, x: 720 }); Music.play('sinsi'); Snd.chitter(); if (c.mid) Story.cakeAt = 'gone'; },
+  stop() { this.on = false; this.phase = ''; },
+  update(dt) {
+    this.t += dt;
+    if (this.phase === 'theft') {
+      if (this.t >= ADV_T.theftAt.grab && Story.cakeAt === 'hud') { Story.cakeAt = 'gone'; Snd.hop(); comic('HOP!', 900, 150, '#ffd93b', 56); }
+      if (this.t < ADV_T.theft) return;
+      if (this.c.ep === 'C') { this.phase = 'cave'; Story.done(this); return; }
+      this.phase = 'chase';
+    }
+    if (this.phase === 'chase') {
+      const T = ADV_T.hold[this.c.race === 1 ? 'A1' : 'A'].active;
+      Story.beat(this.t, T);
+      Story.target({ x: this.x, y: LANES[this.lane] - 60, r: 85, lane: this.lane });
+      if (this.t < T) return;
+      this.phase = 'balloon'; Story.cakeAt = 'hud'; Snd.poof(); poof(CARX, Drive.carY() - 60, 1.6); comic('PUF!', CARX + 80, Drive.carY() - 170, '#c77dff', 64);
+      transformCar(); Drive.addStar(CARX + 60, Drive.carY() - 80, 5); Story.done(this);
+    }
+  },
+  released() { if (this.phase === 'cave') Story.later(ADV_T.cave.cakeBack, () => { Story.cakeAt = 'hud'; Snd.pop(); this.phase = 'balloon'; }, this); },
+  mood() { return this.phase === 'theft' ? 'scared' : null; },
+  drawBack(t) {
+    if (this.phase !== 'chase') return;
+    const y = LANES[this.lane];
+    ell(this.x, y, 46, 9, 0, 'rgba(0,0,0,0.25)'); ctx.lineWidth = 5; ctx.strokeStyle = OUT;
+    ell(this.x, y - 40, 30, 36, 0, '#9aa6bd', true); circ(this.x, y - 86, 27, '#9aa6bd', true);
+    box(this.x - 25, y - 96, 50, 16, 8, '#3a3a4f'); circ(this.x - 11, y - 88, 5, '#fff'); circ(this.x + 11, y - 88, 5, '#fff');
+    ctx.translate(this.x, y - 112 + Math.sin(t * 9) * 3); ctx.scale(0.42, 0.42); drawTieredCake('', false, t, true, Story.cake);
+  },
+};
+
+// ---- 3: "Uyuyan Dev" (geçici: mor bir mağara, parmak ucunda bir süre, hapşırık)
+const Cave = {
+  on: false, dead: false, t: 0, phase: '',
+  rise() { this.phase = 'far'; this.riseT = 0; Snd.snore(); },
+  start(c) {
+    const T = ADV_T.hold;
+    Object.assign(this, { c, t: 0, phase: 'in', T: c.ep === 'C' ? T.C.active - ADV_T.theft : c.un.laneEyes ? T.B.active : T.B1.active });
+    Snd.yawn();
+  },
+  stop() { this.on = false; this.phase = ''; },
+  update(dt) {
+    if (this.phase === 'far') { this.riseT += dt; return; }
+    if (this.phase !== 'in') return;
+    this.t += dt; Story.beat(this.t, this.T);
+    const C = ADV_T.cave;
+    Story.scrollV = this.t > C.enter && this.t < C.enter + 2.5 ? ADV_T.tipV : ADV_T.holdV; // gözlerin önünde parmak ucunda
+    Music.play(this.t > C.enter + 3.5 ? 'disko' : 'sinsi');
+    if (this.t < this.T) return;
+    this.phase = 'out'; Snd.sneeze(); poof(CARX + 80, Drive.carY() - 60, 2.4); comic('HAPŞUUU!', 760, 240, '#ff9dc4', 84);
+    transformCar(); Drive.leap(); Drive.addStar(CARX + 60, Drive.carY() - 80, 5); Story.done(this);
+  },
+  drawBehind(t) {
+    if (this.phase !== 'far') return;
+    const y = lerp(470, 330, easeOut(clamp(this.riseT / 0.6, 0, 1)));
+    ctx.lineWidth = 6; ctx.strokeStyle = OUT; ell(1010, y, 170, 120, 0, '#9d8be0', true);
+    text('Z', 1130, y - 130 - Math.sin(t * 2) * 8, 44, '#fff', { stroke: OUT, lw: 8 });
+  },
+  drawRoom() {
+    if (this.phase !== 'in' || this.t < ADV_T.cave.enter - 0.4) return false;
+    ctx.fillStyle = fade(0, 440, '#2c2466', '#54399e', '#a06bd0'); ctx.fillRect(0, 0, W, H);
+    for (let k = Math.floor(Drive.scroll * 0.4 / 210) - 1; k * 210 - Drive.scroll * 0.4 < W + 200; k++) ell(k * 210 - Drive.scroll * 0.4, 0, 46, 90 + hash(k) * 90, 0, '#40327f');
+    drawRoad(Drive.scroll, CAVE_TH);
+    return true;
+  },
+};
+
+// ---- yarışın kendisi
 const Drive = {
   enter() {
     Object.assign(this, { t: 0, dist: 0, speed: 0, lane: 1, ly: LANES[1], z: 0, vz: 0, rot: 0, flipV: 0, wobT: 0,
-      boostT: 0, stars: 0, finished: false, inviteSkip: false, paradeSaid: false, pedalT: 0, finT: 0, onRamp: null, starPulse: 0, startT: 4.0, beeps: 0, pirtT: 3, shake: 0 });
+      boostT: 0, stars: 0, finished: false, inviteSkip: false, whee: 0, wheeOn: false, wheeTap: false, keyA: 1, barP: 0, paradeSaid: false, pedalT: 0, finT: 0, onRamp: null, starPulse: 0, startT: 4.0, beeps: 0, pirtT: 3, shake: 0 });
     // doğum günü: sırası gelen arkadaş partiyi verir, diğer dördü duraklarda bekler
     const bday = ANIMALS[partyN % ANIMALS.length];
     const guests = ANIMALS.filter(k => k !== bday);
     for (let i = guests.length - 1; i > 0; i--) { const j = randi(0, i); [guests[i], guests[j]] = [guests[j], guests[i]]; }
     this.party = { bday, guests };
     Object.assign(this, { riders: [], tower: [], voice: new Narrator(), funUsed: {}, offRider: null, sway: 0, swayV: 0,
-      air: 0, stopWaiting: null, slotPop: [0, 0, 0, 0], boarded: {}, allIn: false, lastHi: null, rowDone: false, prevLy: LANES[1], prevSp: 0, wasAir: false });
-    this.objs = buildCourse(guests);
+      air: 0, stopWaiting: null, slotPop: [0, 0, 0, 0], boarded: {}, allIn: false, lastHi: null, rowsDone: {}, prevLy: LANES[1], prevSp: 0, wasAir: false });
+    this.objs = Story.begin(guests, bday);
     this.voice.say(FRIENDS[bday].sayBday, 2, { now: true });
     car.mud = []; car.hatLift = 0; car.hatV = 0;
     this.home = new Button({ x: 1098, y: 44, r: 28, bg: '#868e96', icon: '🏠' });
@@ -3889,8 +4404,14 @@ const Drive = {
     const ths = Object.keys(THEMES).filter(k => k !== this.theme);
     this.theme = this.races ? pick(ths) : 'gunduz';
     this.races = (this.races || 0) + 1;
-    Music.play(this.theme === 'gunduz' ? 'drive' : 'drive_' + this.theme);
+    this.track = this.theme === 'gunduz' ? 'drive' : 'drive_' + this.theme;
+    Music.play(this.track);
   },
+  exit() { Story.end(); },
+  // manzara, yol ve tekerlekler scroll'u izler; yol tutulurken dist durur (Story.hold)
+  get scroll() { return this.dist + Story.held; },
+  // yoldaki şeyin ekrandaki yeri: maceradan önce geçilenler, yol tutulurken de soldan akıp gider
+  sx(o) { return o.x - this.dist - (o.x < Story.holdX ? Story.held : 0); },
   carS() { return laneScale(this.ly); },
   carY() { return this.ly - this.z; },
   update(dt) {
@@ -3900,8 +4421,9 @@ const Drive = {
     const hintOn = this.t < 14 && touchUsed;
     this.upBtn.pulse = this.dnBtn.pulse = hintOn;
     this.hornBtn.pulse = hintOn || !!this.stopWaiting;
-    // 🚀 bir kez tanıtılır: yarışın ortalarında yanıp söner ve söylenir (çocuk basınca biter)
-    if (!this.gasHinted && this.t > 16 && !this.finished && !this.stopWaiting) { this.gasHinted = true; this.gasHintT = 5; this.voice.say('Rokete bas, hızlan!', 1, { ttl: 4 }); }
+    // 🚀 bir kez tanıtılır: yanıp söner ve söylenir (çocuk basınca biter)
+    // maceradan sonra, yolda yine bir şeyler belirince (hızlanmanın işe yaradığı yerde)
+    if (!this.gasHinted && Story.epDone && !Story.noGas && !this.finished && !this.stopWaiting && this.objs.some(o => o.type !== 'stop' && o.x > this.dist + CARX && o.x < this.dist + W)) { this.gasHinted = true; this.gasHintT = 5; this.voice.say('Rokete bas, hızlan!', 1, { ttl: 4 }); }
     this.gasHintT = Math.max(0, (this.gasHintT || 0) - dt);
     this.gasBtn.pulse = this.gasHintT > 0;
     this.gasBtn.bg = this.pedal || this.pedalT > 0 ? 'rgba(255,146,43,0.95)' : 'rgba(255,107,107,0.85)';
@@ -3931,11 +4453,18 @@ const Drive = {
     this.pedalT = Math.max(0, (this.pedalT || 0) - dt);
     const gas = this.pedal || this.pedalT > 0; // tek dokunuş da kısa bir hız patlaması verir
     if (keys.ArrowRight || keys.d || keys.D || gas) target = 640;
+    const full = target > 440;
     if (keys.ArrowLeft || keys.a || keys.A) target = 260;
     if (this.boostT > 0) { this.boostT -= dt; target = 900; }
-    if (this.finished) target = 0;
-    this.speed += (target - this.speed) * Math.min(1, dt * (this.finished ? 1.6 : gas && target > this.speed ? 4.5 : 2.5));
-    this.dist += this.speed * dt;
+    let ease = gas && target > this.speed ? 4.5 : 2.5;
+    // seçim sırasının önünde yavaş yol; yol tutulurken hızı yalnızca sahne belirler
+    if (Story.hold) { target = Story.scrollV; ease = ADV_T.holdEase; this.boostT = 0; }
+    else if (Story.slow) { target = Math.min(target, ADV_T.slowV); ease = ADV_T.slowEase; this.boostT = 0; }
+    else if (Story.capV) target = Math.min(target, Story.capV);
+    if (this.finished) { target = 0; ease = 1.6; }
+    this.speed += (target - this.speed) * Math.min(1, dt * ease);
+    if (Story.hold) Story.held += this.speed * dt; else this.dist += this.speed * dt;
+    this.wheelie(full && Story.noGas && !this.finished, dt);
     this.ly += (LANES[this.lane] - this.ly) * Math.min(1, dt * 11);
     // zıplama
     if (this.z > 0 || this.vz > 0) {
@@ -3963,12 +4492,29 @@ const Drive = {
     }
     if (car.trail === 5 && !this.finished) { this.pirtT -= dt; if (this.pirtT < 0) { this.pirtT = rand(3, 6); Snd.fart(0, 0.5); } }
     this.collide(dt);
+    Story.update(dt);
+    this.keyA = Math.max(0, this.keyA - (Story.started || Story.rows.A.open ? dt * 2 : 0));
+    this.barP = Math.max(this.barP, this.barP + (Story.bar(this.dist + CARX) - this.barP) * Math.min(1, dt * 5));
     if (this.finished) {
       this.finT += dt;
       if (Math.random() < 0.5) confetti(2);
       if (this.finT > 3.2 && ((!this.voice.pending() && !this.voice.busy()) || this.finT > 6)) go(End); // son cümleler bitsin
     }
   },
+  // 🚀 hızlandıramadığı yerde arabayı şaha kaldırır (her basışta bir kez sahneye de sorulur: kendi tepkisi olabilir)
+  wheelie(on, dt) {
+    if (on && (!this.wheeOn || this.wheeTap)) {
+      this.wheeGo = !Story.boost();
+      if (this.wheeGo) { Snd.tone(110, 0.45, { type: 'sawtooth', vol: 0.12, slide: 300, filter: 900, vib: [28, 14] }); comic('VRUUM!', CARX + 120, this.carY() - 150 * this.carS(), '#ff922b', 52); }
+    }
+    this.wheeOn = on; this.wheeTap = false;
+    this.whee += ((on && this.wheeGo && this.z <= 0 ? 1 : 0) - this.whee) * Math.min(1, dt * 10);
+    if (this.whee < 0.3) return;
+    const a = carAnchor(car, CARX, this.carY(), this.carS(), 'trail');
+    addP({ x: a.x, y: a.y + rand(-2, 12), vx: -this.speed - 220, vy: rand(-20, 30), size: rand(7, 14), grow: -10, life: 0.3, col: pick(['#ff6a00', '#ffd000', '#ff3b00']) });
+  },
+  // rampadan (ya da devin burnundan) uçuş: tam bir takla
+  leap() { this.vz = 980; this.flipV = TAU / (2 * 980 / GRAV); car.hatV += 900; },
   // kendi tekerleğin tümsekliyse: her inişte tok bir "tak", toz ve sarsıntı
   bumpyRide(dt, s) {
     const y = customRide(car).dy;
@@ -4014,13 +4560,21 @@ const Drive = {
         else if (dx < 60) this.pickup(o, 'boing');
         continue;
       }
-      // son düzlükteki sıra: bir tanesine çarpınca diğerleri sayılmaz, şerit değiştirirken kaçarsa yine de bulaşır
-      if (o.row) {
-        if (this.rowDone) { o.done = true; continue; }
+      // yan yana (ya da az arayla) üç şeritlik sıra: biri alınınca diğerleri sayılmaz, şerit değiştirirken hepsi kaçarsa
+      // sıranın sonuncusu geçince arabanın gittiği şeritteki yine de sayılır
+      if (o.rowId) {
+        if (this.rowsDone[o.rowId]) { o.done = true; continue; }
         if (dx < -80) {
-          const mine = this.objs.find(q => q.row && q.lane === this.lane) || o;
-          this.rowDone = true; mine.done = true;
+          const row = this.objs.filter(q => q.rowId === o.rowId);
+          if (row.some(q => q.x - cx >= -80)) continue;
+          const mine = row.find(q => q.lane === this.lane) || o;
+          this.rowsDone[o.rowId] = true; mine.done = true;
           this.hit(mine, mine.x - this.dist, LANES[mine.lane], laneScale(LANES[mine.lane]));
+          continue;
+        }
+        // tepsi yalnızca arabanın gittiği şeritteyse alınır: iki şerit öteye dokunan çocuk ortadakinin üstünden geçer
+        if (o.type === 'tray' && o.lane !== this.lane) {
+          if (laneHit && Math.abs(dx) < 50 && !o.duck) { o.duck = 1; Story.call(Cake, 'duck', o); }
           continue;
         }
       }
@@ -4041,19 +4595,19 @@ const Drive = {
           this.z = rh * (-dx / len); this.vz = 0; this.onRamp = o;
         } else if (this.onRamp === o && dx < -len) {
           this.onRamp = null; o.done = true;
-          this.vz = 980; this.flipV = TAU / (2 * 980 / GRAV); car.hatV += 900;
+          this.leap();
           const fl = this.funLine('ramp'); this.react('ramp');
           Snd.whee(); this.voice.say(fl ? fl.line : pick(['Uçuyoruz!', 'Yuppii!', 'Vuuuu!']), fl ? 2 : 1, fl || { ttl: 0.8 });
           comic('VIIIN!', CARX + 60, this.carY() - 160 * s, '#6fe3ff', 60);
         }
         continue;
       }
-      const hw = { star: 42, gift: 48, paint: 60, mud: 55, banana: 36, balloons: 42, boost: 60 }[o.type] || 40;
+      const hw = { star: 42, gift: 48, paint: 60, mud: 55, banana: 36, balloons: 42, boost: 60, tray: 60 }[o.type] || 40;
       if (!laneHit || Math.abs(dx) > hw) continue;
       if (o.type === 'star' && !(o.h > this.z - 40 && o.h < this.z + 150)) continue;
       if ((o.type === 'gift' || o.type === 'balloons') && this.z > 120) continue;
       o.done = true;
-      if (o.row) this.rowDone = true;
+      if (o.rowId) this.rowsDone[o.rowId] = true;
       this.hit(o, o.x - this.dist, LANES[o.lane], ls);
     }
   },
@@ -4065,6 +4619,7 @@ const Drive = {
   hit(o, sx, gy, ls) {
     const s = this.carS(), cy = this.carY();
     switch (o.type) {
+      case 'tray': Story.pick(o); break;
       case 'star': Snd.ding(); sparkle(sx, gy - o.h, 0.6, 5); this.addStar(sx, gy - o.h); break;
       case 'gift': {
         const keys2 = ['body', 'wheels', 'face', 'hat', 'trail', 'pattern', 'horn', 'color'];
@@ -4121,9 +4676,8 @@ const Drive = {
   hitSpan(o) {
     const s = this.carS(), cy = this.carY();
     if (o.type === 'gate') {
-      for (const c of CATS) if (c.key !== 'horn' || Math.random() < 0.5) randomOther(car, c.key);
+      transformCar();
       Snd.magic(); poof(CARX, cy - 90 * s, 2); confetti(40, 0, 700);
-      car.squash = 0.7; car.hatV += 600;
       comic('HER ŞEY DEĞİŞTİ!', 640, 250, '#ff6fb5', 80);
       this.voice.say('Sihirli kapı! Her şey değişti!', 1, { ttl: 2 });
       this.addStar(CARX, cy - 100, 3);
@@ -4164,6 +4718,7 @@ const Drive = {
   callDx() { return Math.max(1000, this.speed * 2.4); },
   doHonk() {
     if (this.startT > 0) { honk(car, CARX, this.carY(), this.carS()); return; }
+    if (Story.honk()) return; // sahne kornayı kendisi çaldı (ör. mağarada yankıyla)
     honk(car, CARX, this.carY(), this.carS());
     const cx = this.dist + CARX;
     let scared = 0;
@@ -4338,7 +4893,7 @@ const Drive = {
     for (const r of this.riders) {
       r.st += dt;
       r.giggleT = Math.max(0, r.giggleT - dt); r.waveT = Math.max(0, r.waveT - dt);
-      r.mood = this.air > 0.3 ? 'yay' : this.boostT > 0 ? 'wind' : this.wobT > 0 ? 'scared' : r.giggleT > 0 ? 'giggle' : r.waveT > 0 ? 'wave' : 'idle';
+      r.mood = Story.mood(this.tower.indexOf(r), r) || (this.air > 0.3 ? 'yay' : this.boostT > 0 ? 'wind' : this.wobT > 0 ? 'scared' : r.giggleT > 0 ? 'giggle' : r.waveT > 0 ? 'wave' : 'idle');
       if (r.state === 'seat') {
         if (r.giggleT > 0 && Math.random() < dt * 10) {
           pts = pts || this.riderPts(); const p = pts.find(q => q.r === r);
@@ -4368,7 +4923,7 @@ const Drive = {
     };
     if (r.state === 'fly') return tween(r.fx, r.fy, r.fs, clamp(r.st / r.dur, 0, 1), r.arc, TAU);
     if (r.state === 'boing') {
-      const o = r.stop, ls = laneScale(LANES[o.lane]), sx = o.x - this.dist, gy = LANES[o.lane] + o.dy - 28 * ls;
+      const o = r.stop, ls = laneScale(LANES[o.lane]), sx = this.sx(o), gy = LANES[o.lane] + o.dy - 28 * ls;
       if (r.st < 0.5) {
         const h = r.st < 0.25 ? Math.sin(r.st / 0.25 * Math.PI) * 40 : Math.sin((r.st - 0.25) / 0.25 * Math.PI) * 90;
         return { x: sx, y: gy - h, rot: 0, sc: r.fs, mood: 'yay', state: 'idle', mirror: false };
@@ -4392,10 +4947,11 @@ const Drive = {
       ctx.restore();
     }
   },
-  laneUp() { if (this.lane > 0) { this.lane--; Snd.swish(); } else this.edgeBump(-1); },
-  laneDown() { if (this.lane < 2) { this.lane++; Snd.swish(); } else this.edgeBump(1); },
+  goLane(l) { this.lane = l; Snd.swish(); Story.input('lane'); },
+  laneUp() { if (this.lane > 0) this.goLane(this.lane - 1); else this.edgeBump(-1); },
+  laneDown() { if (this.lane < 2) this.goLane(this.lane + 1); else this.edgeBump(1); },
   // en kenar şeritteyken: yumuşak bir "boing", araba esner (sessiz kalmasın)
-  edgeBump(d) { Snd.tone(220, 0.18, { type: 'sine', vol: 0.15, slide: 140, vib: [18, 30] }); car.squash = Math.max(car.squash, 0.35); this.ly += d * 10; sparkle(CARX, this.carY() + d * 20, 0.4, 4); },
+  edgeBump(d) { Story.input('lane'); Snd.tone(220, 0.18, { type: 'sine', vol: 0.15, slide: 140, vib: [18, 30] }); car.squash = Math.max(car.squash, 0.35); this.ly += d * 10; sparkle(CARX, this.carY() + d * 20, 0.4, 4); },
   key(e) {
     const k = e.key;
     if (this.finished) return;
@@ -4427,8 +4983,14 @@ const Drive = {
     if (o) { this.pickup(o, 'tap'); return; }
     if (this.upBtn.hit(p)) { this.upBtn.press = 1; this.laneUp(); return; }
     if (this.dnBtn.hit(p)) { this.dnBtn.press = 1; this.laneDown(); return; }
+    if (this.gasBtn.hit(p)) {
+      this.gasBtn.press = 1; this.pedal = true; this.pedalId = p.id; this.pedalT = 1.6; this.wheeTap = true; Snd.whoosh();
+      if (!Story.noGas) { this.gasHinted = true; Snd.tone(220, 0.5, { type: 'sawtooth', vol: 0.06, slide: 520, filter: 1200 }); comic('VIIIN!', CARX + 120, this.carY() - 150 * this.carS(), '#ff922b', 52); }
+      return;
+    }
+    if (Story.tapTarget(p)) return; // tepsi, hırsız, gözler…: 📯'nın altından geçerken de dokunuşu alır
     if (this.hornBtn.hit(p)) { this.hornBtn.press = 1; this.doHonk(); return; }
-    if (this.gasBtn.hit(p)) { this.gasBtn.press = 1; this.pedal = true; this.pedalId = p.id; this.pedalT = 1.6; this.gasHinted = true; Snd.whoosh(); Snd.tone(220, 0.5, { type: 'sawtooth', vol: 0.06, slide: 520, filter: 1200 }); comic('VIIIN!', CARX + 120, this.carY() - 150 * this.carS(), '#ff922b', 52); return; }
+    if (Story.click(p)) return;
     o = this.stopAt(p, 1);
     if (o) { this.pickup(o, 'tap'); return; }
     // kuledeki (ya da rampada havadaki) arkadaşa dokun → kıkırdar, zıplar, sesini çıkarır; arabanın üstü şerit değiştirmez
@@ -4446,7 +5008,7 @@ const Drive = {
     if (this.startT > 0) return null;
     for (const o of this.objs) {
       if (o.type !== 'stop' || o.state !== 'wait') continue;
-      const sx = o.x - this.dist; if (sx < -100 || sx > W + 100) continue;
+      const sx = this.sx(o); if (sx < -100 || sx > W + 100) continue;
       const ls = laneScale(LANES[o.lane]), gy = LANES[o.lane] + o.dy, qy = -28 + FRIENDS[o.who].top * 0.9 - 110;
       if (Math.hypot(p.x - sx, p.y - (gy - 85 * ls)) < 90 * k) return o;
       if (Math.hypot(p.x - sx, p.y - (gy + qy * ls)) < 70 * k) return o; // 👋 balonu (drawObj ile aynı yer)
@@ -4664,15 +5226,16 @@ const Drive = {
     const t = this.t;
     const shx = this.shake ? rand(-1, 1) * this.shake * 6 : 0, shy = this.shake ? rand(-1, 1) * this.shake * 6 : 0;
     ctx.save(); ctx.translate(shx, shy);
-    drawWorld(this.dist, t, this.theme, { extra: () => {
+    if (Story.ask('drawRoom', t)) LM.seen = []; // mağaranın içi: dışarıdaki manzaraya dokunulmaz
+    else drawWorld(this.scroll, t, this.theme, { extra: () => {
       const hx = 1010 + (COURSE_LEN - CARX - 300 - this.dist) * 0.55;
       if (hx < W + 300) drawHostHouse(hx, 418, t, this.party.bday);
-    } });
+    }, behind: () => Story.tell('drawBehind', t) });
     const slot = this.slotPop.findIndex(v => v > 0);
     const welcome = slot < 0 ? null : { kind: this.party.guests[slot], pop: this.slotPop[slot] };
     const vis = [];
     for (const o of this.objs) {
-      const sx = o.x - this.dist;
+      const sx = this.sx(o);
       if (sx < -400 || sx > W + 400) continue;
       vis.push([o, sx]);
     }
@@ -4685,6 +5248,7 @@ const Drive = {
     list.push({ y: this.ly + 0.5, car: true });
     list.sort((a, b) => a.y - b.y);
     const s = this.carS();
+    Story.tell('drawBack', t);
     drawRib();
     for (const it of list) {
       if (it.car) {
@@ -4700,29 +5264,39 @@ const Drive = {
             box(a.x - 16 - u * 93, y, 14 + u * 42, 4, 2, 'rgba(255,255,255,' + power * (1 - u) + ')');
           }
         }
-        drawCar(car, x, this.carY(), s, { t, rot: this.rot, noHat: this.tower.length > 0 });
-        if (this.air <= 0) drawTower(car, x, this.carY(), s, this.tower, { t, sway: this.sway, air: 0, welcome });
-      } else this.drawObj(it.o, it.sx, t);
+        const cy = this.carY() - this.whee * 17 * s; // şaha kalkınca arka tekerlek yere batmasın
+        drawCar(car, x, cy, s, { t, rot: this.rot - this.whee * 0.22, noHat: this.tower.length > 0 });
+        if (this.air <= 0) drawTower(car, x, cy, s, this.tower, { t, sway: this.sway, air: 0, welcome });
+      } else if (it.o.type === 'tray') Story.drawTray(it.o, it.sx, t);
+      else this.drawObj(it.o, it.sx, t);
     }
     for (const [o, sx] of vis) if (o.span) this.drawSpan(o, sx, t, true);
+    Story.tell('drawFront', t);
     drawP();
     this.drawFreeRiders(t);
     ctx.restore();
     this.drawHUD(t);
     // rampada havadaki sıra en üstte: üstteki göstergelerin altında kalmasın
     if (this.air > 0) { ctx.save(); ctx.translate(shx, shy); drawTower(car, CARX, this.carY(), s, this.tower, { t, sway: this.sway, air: this.air, welcome }); ctx.restore(); }
+    Story.tell('drawHud', t);
+  },
+  drawBar(p) {
+    const bx = BAR.x, bw = BAR.w, by = BAR.y;
+    box(bx - 3, by - 3, bw + 6, 28, 14, '#fffcef', OUT, 4);
+    box(bx + 2, by + 2, bw - 4, 18, 9, '#c3d6e8');
+    box(bx + 2, by + 2, Math.max(18, (bw - 4) * p), 18, 9, fade(by, by + 21, '#d7ff72', '#2dcc71'));
   },
   drawHUD(t) {
     // yıldız sayacı
     drawStarCount(this.stars, this.starPulse, t);
     // ilerleme çubuğu
-    const p = clamp((this.dist + CARX) / COURSE_LEN, 0, 1);
-    const bx = 400, bw = 480, by = 40;
-    box(bx - 3, by - 3, bw + 6, 28, 14, '#fffcef', OUT, 4);
-    box(bx + 2, by + 2, bw - 4, 18, 9, '#c3d6e8');
-    box(bx + 2, by + 2, Math.max(18, (bw - 4) * p), 18, 9, fade(by, by + 21, '#d7ff72', '#2dcc71'));
+    const p = this.barP, bx = BAR.x, bw = BAR.w, by = BAR.y;
+    if (!Story.ask('drawBar', t, p)) this.drawBar(p);
+    if (!Story.started && this.startT <= 2.25) { // içinde ne var? macera başlayınca patlar
+      ctx.save(); ctx.translate(bx + bw * Story.parcel, by + 25); ctx.rotate(Math.sin(t * 4) * 0.08); ctx.scale(0.36, 0.36); drawGift(t * 0.6, '#9775fa'); ctx.restore();
+    }
     drawSymbol('🏁', bx + bw + 23, by + 6, 28, t);
-    if (this.startT <= 2.25) { const k = (1 + Math.sin(t * 3) * 0.06) * 0.2; ctx.save(); ctx.translate(952, 70 - Math.abs(Math.sin(t * 2)) * 3); ctx.scale(k, k); drawTieredCake(FRIENDS[this.party.bday].party, true, t, true); ctx.restore(); }
+    if (this.startT <= 2.25) Story.drawMini(t);
     // arkadaş yuvaları: binen arkadaş parlar
     const lastPop = this.allIn ? Math.max(...this.slotPop) : 0;
     const slotX = i => 44 + i * 58, y = 118;
@@ -4749,7 +5323,7 @@ const Drive = {
     drawCar(mc, bx + bw * p, by + 18, fitCar(mc, 0.2, 53), { t }); ctx.restore();
     // ipuçları
     if (this.startT <= 0 && this.t < 14 && !this.finished && !touchUsed) {
-      const a = clamp((14 - this.t) / 2, 0, 1);
+      const a = clamp((14 - this.t) / 2, 0, 1) * this.keyA; // ilk seçimden ya da maceradan önce kaybolur
       ctx.globalAlpha = a;
       const kc = (x, y, s) => { ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.beginPath(); rr(x - 24, y - 22, 48, 44, 10); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke(); text(s, x, y + 2, 26, OUT); };
       ctx.save(); ctx.translate(372, 0);
@@ -4791,7 +5365,7 @@ const Drive = {
   drawInvite(t) {
     const pop = easeOut(clamp((4.0 - this.startT) / 0.25, 0, 1));
     const fly = clamp((2.6 - this.startT) / 0.35, 0, 1), fe = fly * fly;
-    const x = lerp(640, 952, fe), y = lerp(230, 50, fe), sc = (0.4 + 0.6 * pop) * (1 - fe * 0.93) * (pop < 1 ? 1 + Math.sin(pop * Math.PI) * 0.15 : 1);
+    const x = lerp(640, CAKE_HUD.x, fe), y = lerp(230, CAKE_HUD.y - 30, fe), sc = (0.4 + 0.6 * pop) * (1 - fe * 0.93) * (pop < 1 ? 1 + Math.sin(pop * Math.PI) * 0.15 : 1);
     ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.rotate(Math.sin(t * 2) * 0.03);
     ctx.globalAlpha = 1 - fe * 0.4;
     box(-256, -100, 520, 220, 28, '#35275555');
@@ -4821,7 +5395,9 @@ const _du = Drive.update;
 Drive.update = function (dt) { if (this.startT <= 0 && this.startT > -1) this.startT -= dt; _du.call(this, dt); };
 
 // üç katlı doğum günü pastası (ctx: pastanın tabanı ortası)
-function drawTieredCake(col, candles, t, tiny = false) {
+// cake: yolda süslenen pasta { cream, tops, crystal, toy, bite, crown }; kreması yoksa sade kek. Verilmezse col renginde klasik pasta
+function drawTieredCake(col, candles, t, tiny = false, cake = null) {
+  if (cake) col = cake.cream ? CREAMS[cake.cream][0] : '#ffe9c4';
   ctx.save(); ctx.strokeStyle = OUT; ctx.lineJoin = 'round';
   let y = 0;
   for (const [w, h] of [[180, 60], [136, 50], [92, 42]]) {
@@ -4844,6 +5420,9 @@ function drawTieredCake(col, candles, t, tiny = false) {
         const x = k * w / 3, cy = y - h / 2 + 7;
         circ(x, cy, 6, ['#ff5275', '#ffbc21', '#3cc889'][k + 1]); circ(x - 2, cy - 2, 2, '#fff');
       }
+    }
+    if (cake && cake.tops.length) for (const k of [-1, 0, 1]) { // geçici süsler: rengiyle birer top
+      ctx.lineWidth = 4; circ(k * w * 0.36, top + 2, tiny ? 14 : 11, TOPS[cake.tops[(k + 1) % cake.tops.length]][0], true);
     }
     y = top;
   }
@@ -4883,6 +5462,7 @@ const End = {
       carX: -250, skidded: false, candles: true, nagged: false, quietT: 0, songD: 6, balloons: [], balT: 0, idleT: 0, closed: false,
       keyT: 0, voice: new Narrator(), hostJy: 0, hostJv: 0, beat: -1, hostSliceT: undefined, closeQueued: false, closeSaid: false, bus: undefined,
       sang: false, gagN: 0, gagT: undefined, eggs: [], hostMud: false, pinkT: 0, puddleT: 0, cntA: 1, poured: 0, banked: 0, pourT: 0.6, jarPulse: 0, reveal: null, badge: -1 });
+    this.cam = null; // { x, y, k }: sahnenin (x, y) noktası ortada, k kat büyük; göstergeler dışında kalır
     this.host = (Drive.party && Drive.party.bday) || ANIMALS[partyN % ANIMALS.length];
     const src = Drive.tower && Drive.tower.length ? Drive.tower : ANIMALS.filter(k => k !== this.host).map(k => newRider(k));
     this.guests = src.map((r, i) => ({ kind: r.kind, look: JSON.parse(JSON.stringify(r.look)), mem: Object.assign({}, r.mem),
@@ -4906,6 +5486,7 @@ const End = {
     partySave(partyN + 1);
     Music.play('party');
     confetti(40);
+    Story.partyStart();
     // yarışın son cümlesi bitmeden başlamaz; o arada pastaya geçildiyse söylenmez
     this.later.push({ t: 0.3, f: () => this.voice.say('Partiye geldik!', 2, { ttl: 1.5, ok: () => this.phase === 'arrive' || this.phase === 'out' }) });
     this.later.push({ t: 0.9, f: () => { if (this.phase === 'arrive' || this.phase === 'out') comic('PARTİ!', 640, 300, '#ff6fb5', 80); } });
@@ -5099,7 +5680,7 @@ const End = {
     // şarkıyı ve arkadaşların anlattıklarını bölmesin
     if (this.phase === 'free') this.voice.say(pick(['Pat!', 'Bir balon daha!'])); // laf: kimseyi kesmez, konuşan bitince sığarsa söylenir
   },
-  honkCar() { honk(car, this.carX, PARTY_CAR.y, PARTY_CAR.s); },
+  honkCar() { honk(car, this.carX, PARTY_CAR.y, PARTY_CAR.s); Story.party('partyHonk'); },
   update(dt) {
     this.t += dt; this.pt += dt;
     updateCarAnim(car, dt);
@@ -5136,7 +5717,8 @@ const End = {
       }
       if (Math.random() < dt * 6) addP({ kind: 'note', x: rand(380, 1220), y: rand(420, 560), vy: rand(-80, -40), vx: rand(-20, 20), size: rand(24, 34), life: 1.3, col: pick(['#ff6fb5', '#3d8bff', '#9b5de5', '#ff9f1c']) });
       if (pt >= this.songD) this.setPhase('cheer');
-    } else if (ph === 'cheer') { if ((pt >= 1.6 && !this.voice.busy()) || pt >= 4) this.setPhase('thanks'); } // ismi kesilmesin
+    } else if (ph === 'cheer') { if ((pt >= 1.6 && !this.voice.busy()) || pt >= 4) this.setPhase(Cake.tatLen && !Cake.dead ? 'tat' : 'thanks'); } // ismi kesilmesin
+    else if (ph === 'tat') { if (pt >= Cake.tatLen || Cake.dead) this.setPhase('thanks'); } // pastanın tadı: Cake.party… çizer
     else if (ph === 'thanks') { if ((pt >= 2.3 && !this.voice.busy()) || pt >= 8) this.setPhase('free'); } // ilk anı bitsin (Enter kesmesin)
     else if (ph === 'free') {
       this.idleT += dt;
@@ -5165,7 +5747,7 @@ const End = {
     this.hostJv -= 1800 * dt; this.hostJy = Math.max(0, this.hostJy + this.hostJv * dt); if (this.hostJy <= 0) this.hostJv = Math.max(0, this.hostJv);
     if (ph === 'arrive' && Math.floor(pt * 2.5) !== Math.floor((pt - dt) * 2.5)) this.hostJv = 420;
     // uçan balonlar (şarkıdan sonra)
-    if (ph === 'song' || ph === 'cheer' || ph === 'thanks' || ph === 'free') {
+    if (ph === 'song' || ph === 'cheer' || ph === 'tat' || ph === 'thanks' || ph === 'free') {
       this.balT -= dt;
       if (this.balT <= 0 && this.balloons.length < 8) {
         this.balT = 0.8;
@@ -5181,6 +5763,7 @@ const End = {
     }
     if (Math.random() < 0.08) confetti(1);
     this.updateJar(dt);
+    Story.party('partyUpdate', dt);
   },
   drawLawn(t, th) {
     ctx.fillStyle = fade(416, H, th.grass, th.grass2); ctx.fillRect(0, 418, W, H - 418);
@@ -5243,7 +5826,7 @@ const End = {
     // pasta (şarkı öncesi nabız gibi atar)
     const pulse = this.phase === 'cake' ? 1 + Math.sin(t * 6) * 0.04 : 1;
     ctx.save(); ctx.translate(CAKE.x, 468); ctx.scale(pulse, pulse);
-    drawTieredCake(col, this.candles, t);
+    drawTieredCake(col, this.candles, t, false, Story.cake && Story.cake.cream ? Story.cake : null);
     ctx.restore();
   },
   drawHost(t) {
@@ -5278,15 +5861,19 @@ const End = {
   },
   draw() {
     const t = this.t, th = THEMES[Drive.theme] || THEMES.gunduz;
-    drawWorld(COURSE_LEN - CARX, t, Drive.theme, { garden: true, extra: () => drawHostHouse(815, 418, t, this.host) });
+    const cam = this.cam;
+    if (cam) { ctx.save(); ctx.translate(W / 2 - cam.x * cam.k, H / 2 - cam.y * cam.k); ctx.scale(cam.k, cam.k); }
+    drawWorld(GARDEN, t, Drive.theme, { garden: true, extra: () => drawHostHouse(815, 418, t, this.host) });
     this.drawLawn(t, th);
     // bahçede uçuşan kelebekler
     if (Drive.theme !== 'gece' && Drive.theme !== 'kar') for (let i = 0; i < 3; i++) {
       const u = t * (0.13 + i * 0.03) + i * 2.1;
       drawButterfly(640 + Math.sin(u) * 560 + Math.sin(u * 3.3) * 40, 470 + Math.sin(u * 2.1 + i) * 50 + Math.sin(t * 6 + i) * 6, t + i, ['#ff6fb5', '#ffd23f', '#9775fa'][i]);
     }
+    Story.party('partyDraw', 'far', t);
     this.drawBunting(t);
     this.drawCake(t);
+    Story.party('partyDraw', 'back', t);
     // misafirler (yerdekiler), yüzleri pastaya dönük
     const beat = this.phase === 'song' ? Math.abs(Math.sin(this.pt * Math.PI / 0.24)) * 14 : 0;
     const landed = this.guests.filter(g => g.state === 'land').sort((a, b) => a.y - b.y);
@@ -5336,7 +5923,10 @@ const End = {
       ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.moveTo(b.x, b.y + 34); ctx.quadraticCurveTo(b.x + Math.sin(t * 3 + b.ph) * 12, b.y + 70, b.x, b.y + 100); ctx.stroke();
       drawBalloon(b.x, b.y, b.col);
     }
+    Story.party('partyDraw', 'front', t);
     drawP();
+    if (cam) ctx.restore();
+    Story.party('partyDraw', 'jar', t);
     // yıldızlar sayaçtan kavanoza taşınır: sayaç azalır, kavanozun altındaki +N artar; hepsi dökülünce sayaç kaybolur
     const left = this.shown - this.poured;
     this.cntA = left > 0 || this.banked === 0 ? 1 : Math.max(0, (this.cntA == null ? 1 : this.cntA) - 1 / 30);
@@ -5368,6 +5958,7 @@ const End = {
       ctx.save(); ctx.translate(g.x + 26, g.y - this.guestTop(g) - 70 - Math.abs(Math.sin(t * 3 + g.home.x)) * 8); ctx.scale(k, k);
       emoji('💬', 0, 0, 52); ctx.restore();
     }
+    Story.party('partyDraw', 'hud', t);
   },
   // dokunulan misafir: gövdesi, elindeki balon ya da üstündeki 💬
   guestAt(p) {
@@ -5395,11 +5986,14 @@ const End = {
     if (this.again.hit(p)) { this.again.press = 1; Snd.pop(); go(Drive); return; }
     if (this.garage.hit(p)) { this.garage.press = 1; Snd.pop(); go(Garage); return; }
     if (this.phase === 'arrive' || this.phase === 'out') { this.skip(); return; }
+    const c = this.cam; if (c) p = Object.assign({}, p, { x: (p.x - W / 2) / c.k + c.x, y: (p.y - H / 2) / c.k + c.y });
+    if (this.phase === 'tat' && Story.party('partyClick', p)) return;
     if (this.phase === 'cake' && (Math.hypot(p.x - CAKE.x, p.y - CAKE.y) < 120 || p.x > 760)) { this.setPhase('blow'); return; }
     // arkadaşlar (ve 💬) önlerinden geçen balondan önce gelir
     const g = this.guestAt(p);
     if (g) { this.talk(g); return; }
     if (this.hostAt(p)) { this.hostTalk(); return; }
+    if (this.phase !== 'tat' && Story.party('partyClick', p)) return;
     // şarkıdan sonra da pasta oyuncak: dokununca mumlar yeniden yanar, bir daha dokununca PUF! ve bir dilim uçar
     if ((this.phase === 'thanks' || this.phase === 'free') && Math.abs(p.x - CAKE.x) < 120 && p.y > 250 && p.y < 480) { this.cakeTap(); return; }
     for (const b of this.balloons) if (Math.hypot(p.x - b.x, p.y - b.y) < 50) { this.popBalloon(b); return; }
@@ -5546,6 +6140,17 @@ requestAnimationFrame(frame);
 
 // test / hata ayıklama için
 window.__game = { get scene() { return scene; }, Title, Garage, WheelStudio, Drive, End, car, go, P: () => P, drawCar, newCar, artCv, artClear, FRIENDS,
+  Story, Macera, ADV_T, Cake, Raccoon, Cave, Voice, Snd, LAYOUTS, LANES, buildCourse, drawTieredCake, ctxDepth: () => ctxDepth, touch(v) { touchUsed = v; }, updateP, keys,
+  // n. yarışı başlat; opts'takiler dayatılır: { ep: 'A'|'B'|'C', layout: 1-6, opening: 1-4, twist, match, chase, cave, host, theme, start: geri sayımı atla }
+  race(n = 1, opts = {}) {
+    Macera.n = n - 1;
+    for (const k in LEVEL_MAX) if (opts[k] !== undefined) Macera[k] = opts[k];
+    if (opts.host) partyN = ANIMALS.indexOf(opts.host);
+    Story.force = opts;
+    go(Drive);
+    if (opts.theme) { Drive.theme = opts.theme; Drive.track = opts.theme === 'gunduz' ? 'drive' : 'drive_' + opts.theme; Music.play(Drive.track); }
+    if (opts.start) Drive.startT = 0.01;
+  },
   // n misafirli, rastgele görünüşlü bir partiye atla
   party(n = 4) {
     const bday = ANIMALS[partyN % ANIMALS.length], guests = ANIMALS.filter(k => k !== bday).slice(0, n);
