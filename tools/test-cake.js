@@ -369,6 +369,144 @@ const GROUPS = {
     check('🏁 çıkar', r.now[1] > 0 && r.tat[1] > 0, [r.now[1], r.tat[1]]);
     check('büyütülmüş sahnede dokunuş', r.cam && r.jump, r);
   },
+  // "Pastayı sen yap!": dilek, kapaklar, kuruluş, dokunuşlar
+  async pasta(page, check) {
+    const r = await page.evaluate(() => {
+      const G = window.__game, { Story, Drive, Cake, Macera, ADV_T, Voice } = G, bad = {}, n = { wish: 0, dome: 0, box: 0, cream: 0 };
+      const fail = (m, i) => { (bad[m] = bad[m] || []).push(i); };
+      const sx = o => o.x - Drive.dist;
+      // dilek sırası: her seviyede, her araba şeridinden
+      for (let i = 0; i < 48; i++) {
+        const lvl = i % 4, lane = (i >> 2) % 3, id = [i, lvl, lane];
+        T.said.length = 0; G.race(6 + i % 5, { start: true, ep: 'A', layout: 1 + i % 2, match: lvl });
+        let open = null, lift = 0, reach = 0, k = 0;
+        for (; k < 3000 && !reach; k++) {
+          if (!open && Drive.lane !== lane) (Drive.lane < lane ? Drive.laneDown : Drive.laneUp).call(Drive);
+          const before = Drive.lane; T.step(false);
+          const row = Story.rows.B; if (!row || !row.open) continue;
+          const w = Cake.wish;
+          if (!open) {
+            open = { t: k / 60, w }; n.wish++;
+            const on = row.trays.filter(o => o.item === w.top);
+            if (on.length !== 1) fail('istenen süs tam bir tepside', id); else if (on[0].lane === before) fail('dilek arabanın şeridinde', id);
+            if (new Set(row.trays.map(o => o.item)).size !== 3) fail('üç ayrı tepsi', id);
+            if (row.trays.some(o => sx(o) < 1220)) fail('tepsi dilekten önce ekranda', id);
+            if (row.trays.some(o => o.item === 'kutu')) n.box++;
+          }
+          if (lvl === 3) {
+            if (w && w.open > 0.02 && !w.peek && row.trays.some(o => o.liftT !== undefined)) fail('balon ve tepsi aynı anda', id);
+            if (!lift && row.trays.some(o => o.liftT !== undefined)) { lift = k / 60; n.dome++; if (lift - open.t < ADV_T.wishClose - 0.05) fail('balon erken kapandı', id); }
+          }
+          if (Math.min(...row.trays.map(sx)) < 330) reach = k / 60;
+        }
+        const q = T.said.find(q => / olsun!$/.test(q.line));
+        if (!q) fail('dilek söylenmedi', id);
+        if (reach - open.t < ADV_T.wishOpen - 0.1) fail('dilek için az süre', [id, reach - open.t]);
+        if (lvl === 3 && reach - lift < ADV_T.wishLeft - 0.1) fail('kapaktan sonra az süre', [id, reach - lift]);
+      }
+      // seviye: tutturunca artar, üst üste iki kaçırınca azalır; hangi tepsi olursa olsun pasta süslenir
+      const levels = [];
+      const play = good => {
+        G.race(6, { start: true, ep: 'A', layout: 1, theme: 'gunduz' });
+        for (let k = 0; k < 4000; k++) {
+          T.step(false); const row = Story.rows.B, w = Cake.wish;
+          if (w && !w.done) { const o = row.trays.find(q => (q.item === w.top) === good); if (o.lane !== Drive.lane) (o.lane < Drive.lane ? Drive.laneUp : Drive.laneDown).call(Drive); }
+          if (w && w.done) { if ((w.done === 'yes') !== good) fail('seçim sonucu', w.done); break; }
+        }
+        if (!Story.cake.tops.length || !Story.cake.cream) fail('pasta süslenmedi', good);
+        if (!Drive.tower.every(q => q.mem[Story.cake.tops[0]])) fail('süs anısı', good);
+        levels.push(Macera.match);
+      };
+      Macera.match = 1; Macera.seen.kacan = 0; [true, true, true, false, false, true, false, true].forEach(play);
+      // krema: sözün kendisi sıradan önce biter, seçilen kremanın adı söylenir
+      for (let i = 0; i < 24; i++) {
+        T.said.length = 0; G.race(1 + i % 3, { start: true, ep: 'A', theme: 'gunduz' });
+        let start = 0, reach = 0;
+        for (let k = 0; k < 3000 && !reach; k++) {
+          T.step(false); if (i % 4 === 0 && k % 9 === 0) Drive.doHonk();
+          const row = Story.rows.A; if (!row || !row.open) continue;
+          if (!start) { start = performance.now() / 1000; n.cream++; if (Story.cakeAt !== 'hop') fail('pasta zıplamadı', i); }
+          if (Math.min(...row.trays.map(sx)) < 330) reach = performance.now() / 1000;
+        }
+        const q = T.said.find(q => q.line === 'Pastamızı süsleyelim!');
+        if (!q || q.t + Voice.est(q.line) > reach) fail('krema sözü', [i, q && q.t - start]);
+      }
+      // çizilen bir şeye dokunmak direksiyon çevirmez: pasta, dilek balonu, dileyen baş (her 40 pikselde bir)
+      const taps = (name, on) => {
+        for (const g of Story.targets.filter(q => q.lane === undefined)) for (let x = -80; x <= 80; x += 40) for (let y = -80; y <= 80; y += 40) {
+          if (Math.hypot(x, y) > g.r * 0.95) continue;
+          const lane = Drive.lane; on[name] = (on[name] || 0) + 1; Drive.click({ x: g.x + x, y: g.y + y }); if (Drive.lane !== lane) fail('dokununca şerit değişti: ' + name, [g.x + x, g.y + y]);
+        }
+      };
+      const on = {};
+      G.race(6, { start: true, ep: 'A', layout: 1, theme: 'gunduz', match: 0 });
+      for (let k = 0; k < 4000 && !(on.kuruldu && Story.cakeAt === 'hud'); k++) {
+        T.step(k % 40 === 0);
+        if (Story.cakeAt === 'hop' && Cake.hopT > 1 && !on.acikti) taps('acikti', on);
+        if (Story.cakeAt === 'build' && Cake.buildT > 0.6 && !on.kuruldu && Cake.row.id === 'B') { taps('kuruldu', on); }
+        if (Cake.wish && !Cake.wish.done && Cake.wish.t > 1 && !on.dilek) taps('dilek', on);
+      }
+      T.clearKeys();
+      return { bad, n, levels, on };
+    });
+    for (const k in r.bad) check(k, false, r.bad[k].slice(0, 4));
+    check('dilek sıraları oynandı', r.n.wish === 48 && r.n.dome === 12 && r.n.cream === 24, r.n);
+    check('gizemli kutu bazen çıkar', r.n.box > 0 && r.n.box < 48, r.n);
+    check('seviye değişimi', r.levels.join() === '2,3,3,3,2,3,3,3', r.levels);
+    check('her vuruşta dokunuldu', r.on.acikti && r.on.kuruldu && r.on.dilek, r.on);
+  },
+
+  // partide tadım: altı süs, bıyık, anılar, kristal mumlar, kamera
+  async tadim(page, check) {
+    const r = await page.evaluate(() => {
+      const G = window.__game, { Story, Drive, End, Cake, ADV_T, Macera } = G, bad = {}, seen = {};
+      const fail = (m, i) => { (bad[m] = bad[m] || []).push(i); };
+      const TOPS = ['cilek', 'biber', 'misir', 'sakiz', 'corap', 'limon'], CREAMS = ['ciko', 'pembe', 'mavi', 'muz', 'gok', 'camur'], hosts = ['koyun', 'inek', 'tavuk', 'domuz', 'ordek'];
+      const go = (cake, host) => {
+        G.race(6, { start: true, ep: 'A', theme: 'gunduz', host }); T.step(false); const own = Story.cake;
+        G.party(4); Story.cake = Object.assign(own, cake); for (const q of Drive.tower) for (const k of cake.tops) q.mem[k] = true;
+        G.go(End);
+      };
+      const until = (f, max = 60) => { for (let k = 0; k < max * 60; k++) { T.step(k % 30 === 0); if (f()) return true; } return false; };
+      TOPS.concat('ikili').forEach((top, i) => {
+        const tops = top === 'ikili' ? ['sakiz', 'biber'] : [top], host = hosts[i % 5], toy = [null, 'dino', 'train'][i % 3];
+        go({ cream: CREAMS[i % 6], tops, toy, crystal: i % 2 === 0, bite: i % 3 === 0, crown: false }, host);
+        if (!End.guests.length) fail('misafir yok', top);
+        if (i % 2 === 0) { until(() => !End.candles); let stars = 0; for (let k = 0; k < 60; k++) { T.step(false); stars = Math.max(stars, G.P().filter(p => p.kind === 'star').length); } if (stars < 12) fail('kristal havai fişek', [top, stars]); if (G.P().length > 260) fail('çok parçacık', G.P().length); }
+        if (!until(() => End.phase === 'tat')) { fail('tadım yok', top); return; }
+        let live = 0, kmax = 0;
+        until(() => {
+          if (End.phase !== 'tat') return true;
+          for (const g of End.guests) { const p = Cake.pose(g); if (p && !Object.values(p).every(v => typeof v === 'string' || Number.isFinite(v))) fail('duruş sayı değil', top); if (p) live++; }
+          kmax = Math.max(kmax, End.cam ? End.cam.k : 0);
+          if (End.cam) { // çerçeve sahnenin dışını göstermez; ev sahibi çekiminde ev sahibi ve oyuncağın tepesi içeride
+            const c = End.cam, w = 640 / c.k, h = 360 / c.k;
+            if (c.x - w < -1 || c.x + w > 1281 || c.y - h < -1 || c.y + h > 721) fail('kamera sahneden taştı', [top, c]);
+            if (Math.abs(End.pt - 3) < 0.02 && (c.x + w < 1262 || toy && c.y - h > 162)) fail('oyuncak ya da ev sahibi kesik', [top, toy, c.y - h]);
+          }
+          return false;
+        });
+        if (live < 200) fail('tadan yok', [top, live]); if (kmax < 1.2) fail('kamera yaklaşmadı', kmax);
+        if (!End.guests.every(g => g.stache) || !Cake.mate.stache) fail('bıyık', top);
+        const adv = End.guests.filter(g => TOPS.includes(g.ico)).length; if (adv > 2 || adv < 1) fail('macera anısı', [top, adv]);
+        if (End.cam) fail('kamera kaldı', top);
+        if (!until(() => End.phase === 'free', 30)) fail('serbest bölüme geçmedi', top);
+        if (!End.guests.every(g => g.stache)) fail('bıyık silindi', top);
+        if (toy) { Story.cake.wob = 0; End.click({ x: 1000, y: 200 }); if (!(Story.cake.wob > 0)) fail('oyuncak tepkisiz', top); }
+        seen[top] = live;
+      });
+      // sade pasta: tadım bölümü yok
+      go({ cream: null, tops: [] }, 'inek'); const seq = []; until(() => { if (seq[seq.length - 1] !== End.phase) seq.push(End.phase); return End.phase === 'free'; }, 90);
+      // ikinci partiden sonra dokununca hızlanır
+      const len = n => { go({ cream: 'muz', tops: ['limon'] }, 'inek'); Macera.n = n; until(() => End.phase === 'tat'); let k = 0; while (End.phase === 'tat' && k < 600) { if (k === 40) End.click({ x: 300, y: 300 }); T.step(false); k++; } return k / 60; };
+      const slow = len(0), fast = len(5);
+      return { bad, seen, plain: seq.includes('tat'), slow, fast, tat: ADV_T.tat };
+    });
+    for (const k in r.bad) check(k, false, r.bad[k].slice(0, 4));
+    check('yedi pasta tadıldı', Object.keys(r.seen).length === 7, r.seen);
+    check('kremasız pastada tadım yok', !r.plain, r.plain);
+    check('tadımın süresi, hızlı geçiş', Math.abs(r.slow - r.tat) < 0.1 && r.fast < r.tat * 0.6, [r.slow, r.fast]);
+  },
 };
 
 (async () => {

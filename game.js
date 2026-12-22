@@ -393,6 +393,11 @@ const Snd = {
     this.noise(0.6, { freq: 7000, ftype: 'highpass', vol: 0.08, delay: 0.16 });
   },
   crunch() { for (let k = 0; k < 4; k++) this.noise(0.07, { freq: 1700 - k * 200, ftype: 'bandpass', q: 1.2, vol: 0.4, delay: k * 0.11 }); },
+  yum() { this.animal({ dur: 0.5, vol: 0.2, att: 0.06, rel: 0.2, f: [[0, 260], [0.45, 340], [1, 230]], vib: [6, 5], fo: [[340, 5, 1], [900, 8, 0.2]] }); }, // "hımm"
+  pour() { // koyu krema dökülür
+    this.noise(0.8, { freq: 420, slide: 900, vol: 0.28, attack: 0.08 });
+    for (let k = 0; k < 6; k++) this.tone(rand(190, 300), 0.11, { vol: 0.14, slide: rand(420, 640), delay: 0.04 + k * 0.12 });
+  },
   // ---- parti sesleri
   hop() { this.tone(420, 0.12, { type: 'sine', vol: 0.2, slide: 980 }); this.pop(); },
   clap() {
@@ -656,7 +661,7 @@ class Narrator {
     return false;
   }
   play(it, force) {
-    this.cur = it.pri; this.idle = 0; this.started = this.t;
+    this.cur = it.pri; this.it = it; this.idle = 0; this.started = this.t;
     say(it.line, force, it.who);
     if (it.f) it.f();
   }
@@ -828,6 +833,7 @@ function drawP() {
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
         for (let k = 0; k < 5; k++) { ctx.rotate(TAU / 5); circ(p.size * 0.7, 0, p.size * 0.55, p.col); }
         circ(0, 0, p.size * 0.45, '#ffd23f'); ctx.restore(); break;
+      case 'corn': ctx.globalAlpha = 1; drawCorn(p.x, p.y, p.size / 9 * Math.min(1, p.life * 4)); break;
       case 'note': text('♪', p.x, p.y, p.size, p.col, { stroke: OUT, lw: 4, font: 'sans-serif' }); break;
     }
   }
@@ -2593,6 +2599,13 @@ const FRIENDS = {
 };
 // partide anlatılan anılar (öncelik sırasıyla); bayrak, olay arkadaş araçtayken olunca konur
 const MEMORY = [
+  // macera anıları (adv: bir partide en çok ikisi anlatılır); pastaya konurken arabada olan anlatır
+  { k: 'cilek', adv: true, say: 'Çilekler çok tatlıydı!', ico: 'cilek' },
+  { k: 'biber', adv: true, say: 'Biber çok acıydı!', ico: 'biber' },
+  { k: 'misir', adv: true, say: 'Mısırlar pat pat patladı!', ico: 'misir' },
+  { k: 'sakiz', adv: true, say: 'Sakızla uçtum!', ico: 'sakiz' },
+  { k: 'corap', adv: true, say: 'Pastadan çorap çıktı!', ico: 'corap' },
+  { k: 'limon', adv: true, say: 'Limon çok ekşiydi!', ico: 'limon' },
   { k: 'fell', say: 'Muzdan düştüm, çok güldüm!', ico: '🍌' },
   { k: 'hat', say: 'Sihirli şapkama bak!', ico: '🎩' },
   { k: 'balloon', say: 'Balonuma bak!', ico: '🎈' },
@@ -3966,7 +3979,7 @@ const ADV_T = {
   watchdog: 30, rise: 1540, riseEarly: 1320, // uzaktaki dev maceradan bu kadar px önce doğrulur (3.5 / 3 sn)
   // süs sıraları
   trayGap: 90, build: 1.5, buildFly: 1.1, glow: 1.5, // yapım anı 1.1 + dönüş 0.4
-  wishClose: 2.0, wishPeek: 1, wishOpen: 3.5, wishLeft: 2.0,
+  wishClose: 2.0, wishPeek: 1, wishOpen: 3.5, wishLeft: 2.0, wishReact: 1.1, hop: 0.5, // hop: pastanın göstergeden ortaya zıplaması
   // hırsızlık ve kovalamaca
   theft: 2.4, theftAt: { tail: 0, climb: 0.5, grab: 1.3, jump: 1.6, tongue: 2.1 }, theftSpoons: 3,
   chase: { x: 720, hit: 425, slide: 0.55, slideGas: 0.35, spring: 0.6, bumps: 3, bumpsFirst: 2, dwell: [3, 2.6, 2.2], dwellFirst: 3.6, signal: 0.6, teach: 2,
@@ -3976,7 +3989,10 @@ const ADV_T = {
   cave: { sink: 0.45, enter: 3.6, eyes1: 2.5, eyes1Max: 5, reveal1: 1.2, reveal1Solo: 1.6, eyes2: 2.5, eyes2Max: 5, eyes2MaxC: 4.5, eyes2Try: 7, tryLane: 2, tryRight: 2.5, late: 1,
     reveal2: 1, reveal2C: 1.4, disco: 4, heykel: 1.8, sneeze: 1.6, puff: 0.18, land: 0.9, wave: 2.5, cakeBack: 0.5 },
   // parti
-  tat: 4.1, tatAt: { push: 0.4, chew: 1.0, guests: 2.1, pan: 2.4, host: 3.7, back: 4.1 }, seekQuiet: 6, seekFinds: 2,
+  tat: 4.1, tatAt: { push: 0.4, chew: 1.0, guests: 2.1, pan: 2.4, host: 3.7, back: 4.1 },
+  taste: { chew: 0.6, len: 2.8, host: 2.1, later: 2.52 }, // çiğneme, sonra süsün tadı: misafirler, ev sahibi, sonradan uçan dilimler
+  cam: { guests: { x: 545, y: 466, k: 1.42 }, host: { x: 780, y: 439, k: 1.28 }, guestsGum: { x: 545, y: 432, k: 1.25 }, hostGum: { x: 768, y: 432, k: 1.25 } }, // tadımın kamerası
+  seekQuiet: 6, seekFinds: 2,
   // yolun tutulma bütçesi
   hold: {
     A1: { active: 9.7, passive: 12, max: 13 }, A: { active: 12.5, passive: 16.5, max: 17.6 },
@@ -4246,63 +4262,662 @@ const Story = {
   party(name, ...args) { for (const m of this.mods()) if (this.call(m, name, ...args) === true) return true; return false; },
 };
 
-// ---- 1: "Pastayı sen yap!" (geçici: sıralar çalışır, resimler ve tadım sonra)
+// ---- 1: "Pastayı sen yap!"
+// ---- pastanın resimleri: krema, süs, tepsi, kapak, oyuncak, taç, küçük pasta. (x, y) resmin ortası, r yarıçapı
+const RAINBOW = ['#ff6b81', '#ffb13d', '#ffe14d', '#6fdc7a', '#58b8ff'];
+const PLAIN_CAKE = '#ffe9c4';
+const creamCol = c => (c ? CREAMS[c][0] : PLAIN_CAKE);
+// krema boyası: gökkuşağı yana doğru, ötekiler yukarıdan aşağı
+function creamFill(c, x0, x1, y0, y1) {
+  if (c !== 'gok') { const col = creamCol(c); return fade(y0, y1, shade(col, 0.45), col, shade(col, -0.12)); }
+  const g = ctx.createLinearGradient(x0, 0, x1, 0);
+  RAINBOW.forEach((k, i) => g.addColorStop(0.06 + i * 0.22, k));
+  return g;
+}
+// tekrar eden kısa eğri (sallanan solucan, koku, dil): kalın dış çizgi, içi renkli
+function squiggle(x, y, dx, col, lw, out = 6) {
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 9, y - 8, x + 4, y - 18); ctx.quadraticCurveTo(x, y - 28, x + 10 + dx, y - 31);
+  if (out) { ctx.lineWidth = lw + out; ctx.strokeStyle = OUT; ctx.stroke(); }
+  ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke();
+}
+function drawWorm(x, y, t) {
+  const w = Math.sin(t * 6) * 5;
+  squiggle(x, y, w, '#ff9dbb', 9);
+  circ(x + 8 + w, y - 33, 2.6, OUT); circ(x + 15 + w, y - 31, 2.6, OUT);
+}
+const CUP_ART = 'M-30 12 H30 L21 40 H-21Z';
+// krema: külahta sarmal krema (çamur: kovada, içinden solucan el sallar)
+function drawCream(k, x, y, r, t) {
+  const c = CREAMS[k];
+  ctx.save(); ctx.translate(x, y); ctx.scale(r / 40, r / 40); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (k === 'camur') {
+    ink('M-26 6 L-18 40 H18 L26 6Z', '#8fb4d9', OUT, 5); ink('M-24 16 H24', null, '#ffffff88', 4);
+    ink('M-36 2 C-44 -14 -22 -18 -20 -26 C-12 -44 12 -42 16 -26 C30 -24 44 -10 34 4 C32 20 24 20 24 10 C18 6 14 22 6 26 C-2 24 0 10 -8 8 C-16 8 -14 18 -22 16 C-28 14 -28 8 -36 2Z', '#7a5230', OUT, 5);
+    ink('M-20 -10 Q-10 -26 2 -28', null, '#b08050', 6); circ(20, -10, 3.5, '#5c3b20'); circ(-6, -4, 3, '#5c3b20');
+    drawWorm(2, -26, t);
+  } else {
+    ink(CUP_ART, '#ffc98a', OUT, 5); ink('M-18 14 L-12 38 M0 14 V38 M18 14 L12 38', null, '#d9964f', 4);
+    ctx.lineWidth = 5; ctx.strokeStyle = OUT;
+    [[34, 8], [27, -7], [19, -21], [11, -33]].forEach(([w, ty], i) => {
+      ell(0, ty, w, 11, -0.06, k === 'gok' ? RAINBOW[i] : fade(ty - 10, ty + 10, c[1], c[0]), true);
+      ell(-w * 0.2, ty - 6, w * 0.36, 2.2, -0.08, '#ffffff99');
+    });
+    ink('M-7 -38 Q-2 -52 10 -50 Q4 -44 8 -36Z', k === 'gok' ? RAINBOW[4] : c[1], OUT, 4);
+    if (k === 'muz') for (const [a, b] of [[-15, -4], [12, -16]]) { ctx.lineWidth = 3; ctx.strokeStyle = OUT; circ(a, b, 7, '#fffbe0', true); circ(a, b, 2, '#c79b3a'); }
+    if (k === 'ciko') [[-14, 2, 0.4], [10, -12, -0.5], [-6, -24, 0.8], [16, 6, 0.2]].forEach(([a, b, q], i) => { ctx.save(); ctx.translate(a, b); ctx.rotate(q); box(-5, -2, 10, 4, 2, ['#ffd23f', '#ff6fb5', '#6fe9ff'][i % 3]); ctx.restore(); });
+  }
+  ctx.restore();
+}
+const SOCK_ART = 'M-16 -34 L14 -34 C14 -14 10 -4 16 4 C24 14 40 14 38 28 C36 42 12 42 -4 34 C-20 26 -18 6 -16 -34Z';
+const TOP_ART = {
+  cilek() {
+    ink('M0 38 C-52 4 -40 -30 -8 -24 Q0 -20 8 -24 C40 -30 52 4 0 38Z', fade(-28, 38, '#ff7a86', '#ff3b52'), OUT, 5);
+    for (const [a, b] of [[-18, -4], [0, -8], [18, -4], [-9, 9], [9, 9], [0, 22]]) ell(a, b, 2.6, 4.2, 0, '#ffe38a');
+    ink('M-24 -26 L-8 -20 L0 -36 L8 -20 L24 -26 L14 -10 L0 -14 L-14 -10Z', '#4cc95a', OUT, 4);
+  },
+  biber() {
+    ink('M-26 -20 C-34 12 -6 34 36 32 C16 22 8 6 10 -20 C6 -32 -22 -32 -26 -20Z', fade(-30, 34, '#ff6b4a', '#e02b2b'), OUT, 5);
+    ink('M-16 -14 C-20 6 -8 18 4 22', null, '#ffffff99', 5);
+    ink('M-26 -20 Q-8 -36 10 -20 Q-8 -14 -26 -20Z', '#4cc95a', OUT, 4);
+    ink('M-8 -30 Q-10 -42 2 -44', null, OUT, 9); ink('M-8 -30 Q-10 -42 2 -44', null, '#4cc95a', 4);
+  },
+  misir() {
+    ctx.lineWidth = 5; ctx.strokeStyle = OUT;
+    for (const [a, b] of [[-20, -14], [20, -14], [0, -26], [-10, -12], [11, -12]]) circ(a, b, 14, '#fff6cf', true);
+    for (const [a, b] of [[-20, -16], [1, -27], [19, -16]]) circ(a, b, 5, '#ffd84d');
+    ink('M-28 -6 L28 -6 L20 38 L-20 38Z', '#fff', OUT, 5); ink('M-18 -3 L-13 35 L-4 35 L-6 -3Z M6 -3 L4 35 L13 35 L18 -3Z', '#ff4d5e', null);
+  },
+  sakiz() { // sakız makinesi
+    ink('M-17 14 H17 L23 38 H-23Z', '#ff4d5e', OUT, 5); box(-7, 21, 14, 9, 3, '#fff', OUT, 3);
+    circ(0, -9, 27, '#e9f7ff');
+    [[-14, 4], [0, 8], [14, 4], [-18, -9], [-6, -6], [7, -5], [19, -9], [-10, -19], [3, -18]].forEach(([a, b], i) => circ(a, b, 6.6, ['#ff5fa8', '#ffd23f', '#58b8ff', '#6fdc7a', '#ff8f3c'][i % 5]));
+    ctx.lineWidth = 5; ctx.strokeStyle = OUT; circ(0, -9, 27, null, true);
+    box(-13, -41, 26, 9, 4, '#ff4d5e', OUT, 4); ink('M-17 -20 Q-14 -27 -8 -30', null, '#fff', 5);
+  },
+  corap() {
+    ctx.rotate(-0.12);
+    ink(SOCK_ART, '#ff6fb5', null);
+    ctx.save(); ctx.clip(paths.get(SOCK_ART));
+    for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#ffe14d' : '#fff'; ctx.fillRect(-30, -22 + i * 13, 70, 7); }
+    ell(36, 30, 15, 15, 0, '#58b8ff'); ell(-12, 26, 13, 14, 0.4, '#58b8ff'); ctx.restore();
+    ink(SOCK_ART, null, OUT, 5);
+    box(-20, -42, 38, 13, 6, '#fff', OUT, 4); ink('M-11 -39 v7 M-2 -39 v7 M7 -39 v7', null, '#c9d2e6', 3);
+    ink('M-32 -14 q-7 -8 0 -16 t0 -16 M28 -14 q-7 -8 0 -16 t0 -16', null, '#8dc63f', 4.5);
+  },
+  limon() { // gözlerini sımsıkı yummuş
+    ink('M-40 0 Q-32 -4 -28 -12 Q0 -40 28 -12 Q32 -4 40 0 Q32 4 28 12 Q0 40 -28 12 Q-32 4 -40 0Z', fade(-28, 28, '#fff27a', '#ffcf1f'), OUT, 5);
+    ink('M-17 -8 l6 5 l6 -5 M5 -8 l6 5 l6 -5 M-8 10 q4 -6 8 0 t8 0', null, OUT, 4);
+  },
+};
+function drawTopping(k, x, y, r, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(r / 40, r / 40); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (TOP_ART[k]) TOP_ART[k](t);
+  ctx.restore();
+}
+// "?" kutusu: içinde iki süs birden var, kapağı zıplayıp duruyor
+function drawMystery(x, y, r, t) {
+  const hop = Math.max(0, Math.sin(t * 7)) * 7;
+  ctx.save(); ctx.translate(x, y); ctx.scale(r / 40, r / 40); ctx.rotate(Math.sin(t * 9) * 0.09); ctx.lineJoin = 'round';
+  if (hop > 1) glow(0, -24, 34, '#fff3a0ee');
+  box(-28, -18, 56, 50, 7, fade(-18, 32, '#b99bff', '#8a63e8'), OUT, 5);
+  box(-34, -30 - hop, 68, 15, 6, '#d5c2ff', OUT, 5);
+  text('?', 0, 9, 40, '#ffe14d', { stroke: OUT, lw: 8 });
+  ctx.restore();
+}
+// gümüş kapak; up 0: kapalı ve tıkırdıyor, 1: havalanıp gitti
+function drawDome(x, y, r, t, up = 0) {
+  if (up >= 1) return;
+  ctx.save(); ctx.translate(x + up * 30, y + r * 0.7 - easeOut(up) * r * 2.4); ctx.rotate(up ? up * 0.9 : Math.sin(t * 22) * 0.06 * Math.max(0, Math.sin(t * 2.6)));
+  ctx.scale(r / 40, r / 40); ctx.globalAlpha = clamp((1 - up) * 2.5, 0, 1); ctx.lineJoin = 'round';
+  ink('M-38 0 C-38 -60 38 -60 38 0Z', fade(-50, 0, '#ffffff', '#c5cfe4', '#8f9cbd'), OUT, 5); ctx.lineWidth = 5; circ(0, -50, 6, '#ffd23f', true);
+  box(-44, -4, 88, 9, 4, '#e4e9f5', OUT, 4); text('?', 0, -20, 34, '#ff5fa8', { stroke: '#fff', lw: 7 }); ink('M-26 -12 Q-24 -36 -8 -40', null, '#ffffffcc', 5);
+  ctx.restore();
+}
+const drawTrayItem = (k, x, y, r, t) => (CREAMS[k] ? drawCream(k, x, y + 4, r * 0.88, t) : k === 'kutu' ? drawMystery(x, y, r, t) : drawTopping(k, x, y, r, t));
+/* Çizgili tepsi arabası (ctx: yerdeki yeri, ölçeklenmiş). hop: zıplama yüksekliği, lit: istenen süs, ışıl ışıl (0..1) */
+function drawTrayCart(o, t, hop, lit) {
+  const r = 40, y = -36 - r - Math.abs(Math.sin(t * 4 + o.x)) * hop;
+  ell(0, 4, 62, 12, 0, 'rgba(0,0,0,0.25)'); glow(0, -6, 80, '#fff0a099');
+  if (lit) { // yerde ışık, arkada dönen ışınlar
+    ctx.save(); ctx.globalAlpha = lit * (0.8 + Math.sin(t * 6) * 0.2);
+    glow(0, -20, 130, '#ffe45ecc');
+    ctx.translate(0, y); ctx.rotate(t * 0.9); ctx.fillStyle = '#fff3a0cc'; ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; ctx.moveTo(Math.cos(a) * 40, Math.sin(a) * 40); ctx.lineTo(Math.cos(a - 0.14) * 86, Math.sin(a - 0.14) * 86); ctx.lineTo(Math.cos(a + 0.14) * 86, Math.sin(a + 0.14) * 86); }
+    ctx.fill(); ctx.restore();
+  }
+  box(-50, -22, 100, 22, 8, '#fff', OUT, 4);
+  for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? '#ff6fb5' : '#ffd23f'; ctx.fillRect(-42 + i * 17, -18, 17, 14); }
+  ctx.lineWidth = 4; ctx.strokeStyle = OUT; circ(-30, 0, 8, '#5a5a78', true); circ(30, 0, 8, '#5a5a78', true);
+  ell(0, -26, 48, 8, 0, '#dfe6f2', true);
+  if (lit) { ctx.lineWidth = 14; ctx.strokeStyle = '#ffc21f'; circ(0, y, r + 11, null, true); }
+  ctx.lineWidth = 5; ctx.strokeStyle = OUT; circ(0, y, r + 8, '#fffdf5', true);
+  const up = !o.dome ? 1 : o.liftT === undefined ? 0 : clamp(o.liftT / 0.45, 0, 1);
+  if (up > 0) { const k = up < 1 ? 0.6 + 0.4 * up + Math.sin(up * Math.PI) * 0.25 : 1; drawTrayItem(o.item, 0, y, r * 0.9 * k, t); }
+  drawDome(0, y, r, t + o.x, up);
+}
+// pastanın tepesindeki dev oyuncak: 'dino' ya da 'train' (~100 birim boyunda, ayakları 0'da); wob: dokunulunca sallanır
+function drawToy(k, x, y, s, t, wob = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s * (1 + Math.sin(wob * 26) * wob * 0.14), s * (1 - Math.sin(wob * 26) * wob * 0.14)); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.rotate(Math.sin(t * 2.6) * 0.03);
+  if (k === 'train') {
+    box(-46, -46, 60, 34, 8, '#58b8ff', OUT, 5); box(6, -76, 42, 64, 7, '#ff6b81', OUT, 5); box(15, -66, 24, 20, 4, '#dff4ff', OUT, 4);
+    box(0, -86, 54, 13, 5, '#ffd23f', OUT, 4); ink('M-36 -46 L-40 -70 H-16 L-20 -46Z', '#ffd23f', OUT, 5);
+    ctx.lineWidth = 5; ctx.strokeStyle = OUT; for (const a of [-30, -4, 28]) { circ(a, -10, 13, '#5a5a78', true); circ(a, -10, 4, '#fff'); }
+    for (const a of [-28, -12]) { circ(a, -31, 4, '#fff'); circ(a - 1, -31, 2.4, OUT); }
+    ink('M-28 -22 q7 6 14 0', null, OUT, 3.5);
+    for (let i = 0; i < 3; i++) { const u = (t * 0.6 + i / 3) % 1; ctx.globalAlpha = 1 - u; circ(-28 + u * 26, -80 - u * 24, 6 + u * 7, '#fff'); }
+  } else {
+    ctx.scale(0.8, 0.8); const arm = Math.sin(t * 7) * 6;
+    ink('M22 -118 l12 -12 l2 16 l14 -4 l-6 16 l14 4 l-14 10', '#ffb13d', OUT, 4);
+    ink('M30 -14 Q62 -10 70 -40 Q48 -34 34 -46Z', '#7ddb7a', OUT, 5);
+    ink('M-34 0 C-44 -50 -34 -78 -30 -96 C-34 -128 34 -132 34 -98 C34 -84 24 -80 20 -76 C40 -50 44 -20 38 0Z', '#7ddb7a', OUT, 5);
+    circ(-14, -104, 7, '#fff'); circ(-16, -104, 3.6, OUT); ink('M-30 -88 q12 9 24 2', null, OUT, 4); circ(4, -92, 5, '#ff9ccf99');
+    ell(-4, -34, 17, 26, 0, '#d6f7b0');
+    for (const [lw, c] of [[12, OUT], [6, '#7ddb7a']]) { ctx.lineWidth = lw; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(-28, -60); ctx.lineTo(-50, -70 - arm); ctx.moveTo(30, -60); ctx.lineTo(52, -74 + arm); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+function drawCrown(x, y, s, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round';
+  ink('M-60 10 L-68 -42 L-34 -18 L0 -56 L34 -18 L68 -42 L60 10Z', fade(-56, 10, '#fff0a0', '#ffd23f', '#ffb01f'), OUT, 6);
+  ctx.lineWidth = 4; ctx.strokeStyle = OUT; ['#ff5fa8', '#58b8ff', '#6fdc7a'].forEach((c, i) => circ(-30 + i * 30, -5, 8, c, true));
+  for (const [a, b] of [[-68, -44], [0, -58], [68, -44]]) circ(a, b, 7, '#fff6c8', true);
+  const u = (t * 0.7) % 1; glint(lerp(-50, 50, u), -8, Math.sin(u * Math.PI) * 13);
+  ctx.restore();
+}
+const CRYSTAL = ['#ff6fd0', '#6fe9ff', '#ffe27a', '#8dff9a', '#c79bff'];
+// kristal mum: alev yerine renkten renge geçen yıldız
+function drawCrystalCandle(x, y, s, i, t, lit = true) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  box(-5, -32, 10, 30, 3, CRYSTAL[(i + 1) % 5], OUT); box(-2.5, -28, 3, 20, 1.5, '#ffffffaa');
+  if (lit) {
+    const c = CRYSTAL[(i + Math.floor(t * 2.5)) % 5], k = 1 + Math.sin(t * 8 + i * 2) * 0.12;
+    glow(0, -45, 22, c + 'ee'); starPath(0, -45, 13 * k, 5.5 * k, 4); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = c; ctx.stroke();
+  }
+  ctx.restore();
+}
+// süslerin büyük pastadaki yerleri [x, y, r]: önce ön yüzler (alttan üste), sonra katların kenarları
+const TOP_SPOTS = [[-60, -23, 16], [0, -23, 16], [60, -23, 16], [-44, -78, 16], [0, -78, 16], [44, -78, 16], [-30, -125, 13], [0, -125, 13], [30, -125, 13], [-79, -70, 14], [79, -70, 14], [-57, -120, 14], [57, -120, 14]];
+const TOP_FALL = 0.18; // bir süsün yukarıdan düşme süresi
+// at(n): n. süsün düşmeye başlamasından beri geçen süre (verilmezse hepsi yerinde)
+function drawCakeTops(cake, t, at) {
+  const k = cake.tops.length;
+  if (k) TOP_SPOTS.forEach(([x, y, r], n) => {
+    if (cake.bite && (n === 2 || n === 10)) return; // ısırılan yer
+    let u = 9; if (at) { u = at(n); if (u < 0) return; }
+    const f = clamp(u / TOP_FALL, 0, 1), sq = clamp(1 - (u - TOP_FALL) / 0.14, 0, 1) * (u >= TOP_FALL ? 0.35 : 0);
+    ctx.save(); ctx.translate(x, y - (1 - f) * 300 * (1 - f * 0.4) + sq * r * 0.6); ctx.scale(1 + sq, 1 - sq);
+    drawTopping(cake.tops[n % k], 0, 0, r, t); ctx.restore();
+    if (f > 0 && f < 1) { ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 6, y - (1 - f) * 300 - 26); ctx.lineTo(x - 6, y - (1 - f) * 300 - 48); ctx.moveTo(x + 6, y - (1 - f) * 300 - 22); ctx.lineTo(x + 6, y - (1 - f) * 300 - 40); ctx.stroke(); }
+  });
+}
+// ısırık: kırpma yolu (dışı) ve diş izlerinin kenarı. Büyük ve küçük pasta için
+function bitePath(d) { const q = new Path2D(); q.rect(-400, -600, 800, 640); q.addPath(new Path2D(d)); return [q, new Path2D(d)]; }
+const BITE_BIG = bitePath('M104 -70 A22 22 0 0 0 68 -50 A15 15 0 0 0 53 -26 A16 16 0 0 0 66 0 L66 12 L104 12Z');
+const BITE_MINI = bitePath('M52 -36 A12 12 0 0 0 31 -26 A8 8 0 0 0 22 -12 A9 9 0 0 0 29 2 L29 8 L52 8Z');
+// ısırılmış pastayı çiz: f pastanın kendisi, w alt katın eni, h boyu
+function bitten([clip, edge], w, h, lw, f) {
+  ctx.save(); ctx.clip(clip, 'evenodd'); f();
+  ctx.beginPath(); ctx.rect(-w / 2, -h, w, h + lw / 2); ctx.clip(); ctx.lineWidth = lw * 2; ctx.strokeStyle = OUT; ctx.stroke(edge);
+  ctx.restore();
+}
+/* Küçük pasta: göstergede, hırsızın elinde, havada. İki kat, ayağı (x, y)'de, s 1 iken 84 px en.
+   Oyuncak varsa hepsi %72'ye küçülür, süs öne geçer. "?" kreması olmayan pastada (yüzü varsa yüzü yeter) */
+function drawCakeMini(x, y, s, t, cake, face = false) {
+  const k = s * (cake.toy ? 0.72 : 1), c = cake.cream;
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (cake.crystal) {
+    const u = t * 1.6, i = Math.floor(u) % 5;
+    glow(0, -42, 74 + Math.sin(t * 5) * 6, CRYSTAL[i] + 'dd');
+    ctx.fillStyle = '#ffffffd0'; for (let n = 0; n < 5; n++) { const a = n / 5 * TAU + t * 0.8; starPath(Math.cos(a) * 58, -40 + Math.sin(a) * 40, 8, 3, 4); ctx.fill(); }
+  }
+  if (cake.toy) drawToy(cake.toy, 0, -52, 0.92, t, cake.wob);
+  const tiers = () => {
+    for (const [w, h, ty] of [[84, 30, 0], [56, 24, -30]]) {
+      const top = ty - h, n = Math.round(w / 14), sw = w / n;
+      box(-w / 2, top, w, h, 8, fade(top, ty, '#ffb478', '#ffe9b8'), OUT, 4);
+      ctx.beginPath(); ctx.moveTo(-w / 2, top + 8);
+      for (let q = 0; q < n; q++) { const a = -w / 2 + q * sw; ctx.quadraticCurveTo(a + sw / 2, top + 21 + hash(q) * 8, a + sw, top + 8); }
+      ctx.quadraticCurveTo(w / 2, top - 4, w / 2 - 8, top - 4); ctx.lineTo(-w / 2 + 8, top - 4); ctx.quadraticCurveTo(-w / 2, top - 4, -w / 2, top + 8);
+      ctx.fillStyle = creamFill(c, -w / 2, w / 2, top - 4, top + 16); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke();
+    }
+    if (c === 'camur') { circ(-28, -21, 2.6, '#5c3b20'); circ(16, -47, 2.4, '#5c3b20'); circ(24, -23, 2.2, '#5c3b20'); }
+  };
+  if (cake.bite) bitten(BITE_MINI, 84, 34, 4, tiers); else tiers();
+  if (cake.crystal) [[-22, -53], [22, -53], [-36, -29], [36, -29]].forEach(([a, b], i) => { if (!cake.bite || i !== 3) drawCrystalCandle(a, b, 0.5, i, t); });
+  if (cake.crown) drawCrown(0, -56, 0.5, t);
+  const T = cake.tops, front = cake.toy || cake.crown;
+  if (T.length === 1) drawTopping(T[0], 0, front ? -18 : -72, front ? 16 : 17, t);
+  else if (T.length) T.forEach((q, i) => drawTopping(q, (i ? 1 : -1) * 15, front ? -18 : -68, 14, t));
+  if (!c && !face) text('?', 0, -27, 34, '#fff', { stroke: OUT, lw: 9 });
+  ctx.restore();
+}
+// acıkmış pastanın yüzü (küçük pastanın birimlerinde): (lx, ly) baktığı yön, lick: yalanma 0..1, open: ağzı ne kadar açık
+function drawCakeFace(t, lx, ly, lick, open) {
+  const bl = (t % 2.7) < 0.12 ? 0.12 : 1;
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (const d of [-13, 13]) {
+    ctx.lineWidth = 3; ctx.strokeStyle = OUT; ell(d, -46, 11.5, 12.5 * bl, 0, '#fff', true);
+    if (bl === 1) { circ(d + lx * 4.6, -46 + ly * 4.6, 6.6, OUT); circ(d + lx * 4.6 - 2.2, -48.5 + ly * 4.6, 2.2, '#fff'); }
+  }
+  circ(-32, -17, 5, '#ff8fb5aa'); circ(32, -17, 5, '#ff8fb5aa');
+  ctx.save(); ctx.translate(0, -16); ctx.scale(1, 0.6 + open * 0.5);
+  ink('M-15 -4 Q0 2 15 -4 Q12 15 0 15 Q-12 15 -15 -4Z', '#a3264e', OUT, 3); ell(0, 10, 7, 4.5, 0, '#ff8fb5'); ctx.restore();
+  if (lick > 0 && lick < 1) { const x = lerp(-14, 14, lick); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ell(x, -19 - Math.sin(lick * Math.PI) * 4, 7, 5, (lick - 0.5) * -0.9, '#ff8fb5', true); }
+}
+// kalan yer: kesik çizgili boş pasta
+function drawCakeGhost(x, y, t) {
+  ctx.save(); ctx.setLineDash([9, 8]); ctx.lineDashOffset = -t * 20; ctx.lineJoin = 'round';
+  ctx.beginPath(); rr(x - 42, y - 30, 84, 30, 8); rr(x - 28, y - 54, 56, 24, 7);
+  ctx.fillStyle = '#ffffff40'; ctx.fill(); ctx.lineWidth = 7; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.restore();
+}
+function drawThought(x, y, r) { // düşünce balonu; kuyruğu solda, düşünenin başına doğru
+  ctx.lineWidth = 5; ctx.strokeStyle = OUT; circ(x, y, r, '#fff', true); circ(x - r * 1.1, y + r * 0.22, r * 0.23, '#fff', true);
+}
+// krema bıyığı: ağzın üstünde, iki ucu kıvrık
+const STACHE_ART = 'M0 -4 C-8 -16 -26 -12 -30 0 C-32 8 -42 8 -42 -3 C-50 14 -30 22 -16 11 C-10 16 -4 13 0 7 C4 13 10 16 16 11 C30 22 50 14 42 -3 C42 8 32 8 30 0 C26 -12 8 -16 0 -4Z';
+function drawStache(x, y, c) {
+  ctx.save(); ctx.translate(x, y - 8); ctx.scale(0.62, 0.62); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const col = creamCol(c); ink(STACHE_ART, c === 'gok' ? creamFill(c, -46, 46) : fade(-14, 18, '#ffffff', shade(col, 0.55), col), OUT, 5);
+  ink('M-26 -2 Q-20 -8 -12 -5 M12 -5 Q20 -8 26 -2', null, '#fff', 4); ctx.restore();
+}
+function drawCorn(x, y, s) { // patlamış mısır tanesi
+  ctx.lineWidth = 3 * s; ctx.strokeStyle = OUT;
+  circ(x - 6 * s, y, 8 * s, '#fff6cf', true); circ(x + 6 * s, y - 2 * s, 9 * s, '#fff6cf', true); circ(x, y + 6 * s, 7 * s, '#ffe69a', true);
+}
+
+/* Süslerin tadı. pose(p, T, L, k, n): yiyenin duruşu (kendi biriminde; k 0..1 etkinin gücü, T geçen, L toplam süre, n kime ait),
+   face(F, T, L, k): yüzünde ve başının üstünde çizilenler, car(p, …): arabanın duruşu */
+const TASTE = {
+  cilek: { txt: 'OOOH!', // kalp gözler, tatlı tatlı sallanma
+    pose(p, T, L, k) { p.rot += Math.sin(T * 6) * 0.14 * k; p.dy -= Math.abs(Math.sin(T * 6)) * 12 * k; },
+    face(F, T, L, k) { for (const [x, y, r] of F.eyes) { heartPath(x, y - 1, r * 2 * k * (1 + Math.sin(T * 12) * 0.12)); ctx.fillStyle = '#ff3b6b'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = OUT; ctx.stroke(); } },
+    car(p, T, L, k) { p.rot = Math.sin(T * 6) * 0.05 * k; },
+    sound() { [784, 988, 1175, 1568].forEach((f, i) => Snd.tone(f, 0.4, { type: 'triangle', vol: 0.09, delay: i * 0.09 })); } },
+  biber: { txt: 'YANDIM!', // titreme, kulaklardan buhar, ağızdan alev
+    pose(p, T, L, k) { p.dx += Math.sin(T * 95) * 3 * k; p.dy -= Math.abs(Math.sin(T * 13)) * 24 * k; p.mood = 'scared'; },
+    face(F, T, L, k) {
+      ctx.save(); for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const u = (T * 1.7 + i / 3) % 1; ctx.globalAlpha = (1 - u) * k; circ(F.head[0] + d * (22 + u * 36), F.top + 16 - u * 46, 6 + u * 10, '#ffffff'); } ctx.restore();
+      const f = k * (1 + Math.sin(T * 34) * 0.1); ctx.save(); ctx.translate(F.mouth[0] - 10, F.mouth[1] + 4); ctx.rotate(0.62 + Math.sin(T * 5) * 0.12); ctx.scale(f * 0.86, k * 0.86);
+      ink('M0 0 C-34 -30 -84 -34 -128 -14 Q-104 -6 -118 8 Q-92 10 -96 26 C-54 28 -24 18 0 0Z', '#ff6a1f', OUT, 4); ink('M-6 1 C-34 -14 -62 -16 -88 -6 Q-72 2 -78 10 C-48 14 -26 10 -6 1Z', '#ffe14d', null); ctx.restore();
+    },
+    car(p, T, L, k) { p.dy = -Math.abs(Math.sin(T * 7)) * 46 * k; p.rot = Math.sin(T * 14) * 0.05 * k; },
+    sound() { Snd.noise(0.9, { freq: 500, slide: 2200, ftype: 'bandpass', vol: 0.35, attack: 0.05 }); Snd.wiu(); } },
+  misir: { txt: 'PAT PAT!', // her hoplayışta yarım dönüş, mısırlar saçılır
+    pose(p, T, L, k, n) { const d = 0.42, N = 2 * Math.floor(L / d / 2), q = Math.min(T / d, N), i = Math.floor(q), u = q - i, h = clamp((u - 0.25) / 0.5, 0, 1); p.dy -= Math.sin(u * Math.PI) * (62 + hash(n + i) * 66); p.sx *= Math.cos(Math.PI * (i + h * h * (3 - 2 * h))); p.mood = 'yay'; },
+    face() {},
+    car(p, T, L, k) { p.dy = -Math.abs(Math.sin(T * Math.PI / 0.42)) * 40 * k; },
+    sound() { for (let i = 0; i < 9; i++) Snd.tone(rand(500, 1100), 0.06, { vol: 0.17, slide: 1500, delay: i * 0.16 + rand(0, 0.07) }); } },
+  sakiz: { txt: 'PUFFF!', // balon gibi şişer, yükselir, sonunda "fııırt" diye iner
+    pose(p, T, L, k, n) { const v = clamp((T - L + 0.8) / 0.8, 0, 1), up = easeOut(clamp(T / 0.7, 0, 1)); p.sx *= 1 + 0.18 * k * (1 - v); p.sy *= 1 + 0.12 * k * (1 - v); p.dy -= up * (145 + Math.sin(T * 4 + n) * 12) * (1 - v * v); p.dx += Math.sin(v * 20) * 26 * (v > 0 ? 1 - v : 0); p.rot += Math.sin(T * 3 + n) * 0.13 * (1 - v) + Math.sin(v * 17) * 0.3 * (1 - v); p.mood = 'yay'; },
+    face(F, T, L, k) { for (const [x, y] of F.eyes) circ(x - 2, y + 16, 7 * k, '#ff8fb5aa'); },
+    car(p, T, L, k) { const v = clamp((T - L + 0.8) / 0.8, 0, 1); p.sx = p.sy = 1 + 0.16 * k * (1 - v); p.dy = -easeOut(clamp(T / 0.7, 0, 1)) * (60 + Math.sin(T * 4) * 8) * (1 - v * v); p.rot = Math.sin(T * 3) * 0.05 * k; },
+    sound() { Snd.tone(180, 0.8, { type: 'sine', vol: 0.25, slide: 620, vib: [11, 18] }); } },
+  corap: { txt: 'IYYY!', // geri kaçar, yeşil kokular; sonra kıkırdar
+    pose(p, T, L, k) { const g = T > L * 0.55; p.rot += (g ? 0.08 : 0.3) * k; p.dx += (g ? 4 : 16) * k; if (g) p.mood = 'giggle'; },
+    face(F, T, L, k) { ctx.save(); ctx.globalAlpha = k; for (let i = 0; i < 3; i++) squiggle(F.head[0] - 34 + i * 26, F.top - 14 - ((T * 26 + i * 9) % 22), Math.sin(T * 6 + i) * 6, '#7ec13c', 6, 0); ctx.restore(); },
+    car(p, T, L, k) { p.rot = -0.05 * k; },
+    sound() { Snd.raspberry(); } },
+  limon: { txt: 'EKŞİİ!', // büzülür, gözler sımsıkı, tir tir titrer
+    pose(p, T, L, k) { p.sx *= 1 + 0.04 * k; p.sy *= 1 - 0.34 * k; p.dx += Math.sin(T * 160) * 3 * k; p.mood = 'giggle'; },
+    face(F, T, L, k) { const [x, y] = F.head, w = 1 + Math.sin(T * 20) * 0.12; ctx.strokeStyle = '#ffcf1f'; ctx.lineWidth = 7 * k; ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = -2.6 + i * 0.5; ctx.moveTo(x + Math.cos(a) * 58 * w, y + Math.sin(a) * 58 * w); ctx.lineTo(x + Math.cos(a) * 82 * w, y + Math.sin(a) * 82 * w); } ctx.stroke(); },
+    car(p, T, L, k) { p.sx = 1 + 0.12 * k; p.sy = 1 - 0.2 * k; p.dx = Math.sin(T * 150) * 3 * k; },
+    sound() { Snd.tone(900, 0.5, { type: 'triangle', vol: 0.16, slide: 2100, vib: [30, 90] }); Snd.squeak(); } },
+};
+// söylenenler (say alanlarını tools/gen-voice.mjs de bulur); dileği ev sahibi söyler
+const CREAM_SAY = { ciko: { say: 'Çikolata!' }, pembe: { say: 'Pembe krema!' }, mavi: { say: 'Mavi krema!' }, muz: { say: 'Muz!' }, gok: { say: 'Gökkuşağı!' }, camur: { say: 'Çamur mu?!' } };
+const WISH_SAY = { cilek: { say: 'Çilekli olsun!' }, biber: { say: 'Biberli olsun!' }, misir: { say: 'Mısırlı olsun!' }, sakiz: { say: 'Sakızlı olsun!' }, corap: { say: 'Çoraplı olsun!' }, limon: { say: 'Limonlu olsun!' } };
+const WISH_AT = { hx: 560, hy: 210, x: 690, y: 190 }; // dileyen baş ve düşünce balonu
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = randi(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
 const Cake = {
-  on: false, dead: false, buildT: 0, row: null, flown: false, wait: false,
+  on: false, dead: false, at: { x: 640, y: 400, s: 1, turn: 1 }, // at: havadaki pastanın yeri (hırsız buradan kapar)
   tatLen: 0, // partideki tadım bölümünün süresi; 0: bölüm yok, atlanır
-  start() { this.buildT = 0; this.row = null; this.flown = this.wait = false; },
-  stop() { this.on = false; this.row = null; },
-  // yavaş yol başladı: tepsiler (daha ekrana girmeden) dağıtılır
+  P: { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, mood: '' },
+  start() { this.stop(); this.on = true; },
+  stop() { Object.assign(this, { on: false, buildT: 0, hopT: 0, row: null, wish: null, flown: false, wait: false, spin: 0, notes: 0, fly: null, under: null, over: null, redo: [], hudT: 0, wasAt: 'hud', wobT: 0 }); },
+
+  // ---- sıralar
+  // yavaş yol başladı: tepsiler (daha ekrana girmeden) dağıtılır, pasta acıkır ya da ev sahibi diler
   open(row) {
-    const items = Object.keys(row.id === 'A' ? CREAMS : TOPS).sort(() => Math.random() - 0.5);
+    if (row.id === 'A') this.openCream(row); else this.openTops(row);
+  },
+  openCream(row) {
+    const items = shuffle(Object.keys(CREAMS)), un = Story.un;
     row.trays.forEach((o, i) => { o.item = items[i]; });
+    if (un.dome) pick(row.trays).dome = true;
+    if (Story.cakeAt === 'hud') { Story.cakeAt = 'hop'; this.hopT = 0; Snd.hop(); }
+    if (Story.race <= 3) this.urge('Pastamızı süsleyelim!'); // söz ilk üç yarışta, sonra yalnızca bakışı
+  },
+  openTops(row) {
+    const un = Story.un, trays = row.trays, keys = Object.keys(TOPS);
+    if (!un.wish) { const items = shuffle(keys); trays.forEach((o, i) => { o.item = items[i]; }); return; }
+    // dilek: ilk seferinde ev sahibinin sevdiği, sonra çoğu kez torbadan; hiçbir zaman arabanın şeridinde değil
+    const key = 'dilek-' + Story.host, top = !Macera.times(key) || Math.random() < 0.4 ? FAV_TOP[Story.host] : Macera.deal('dilek', keys);
+    Macera.tick(key);
+    const others = shuffle(keys.filter(k => k !== top)), lane = pick([0, 1, 2].filter(l => l !== Drive.lane));
+    for (const o of trays) o.item = o.lane === lane ? top : others.pop();
+    if (un.mystery && Math.random() < 1 / 3) { const o = pick(trays.filter(q => q.lane !== lane)); o.item = 'kutu'; o.tops = shuffle(keys).slice(0, 2); }
+    const lvl = Macera.match;
+    if (lvl === 3) for (const o of trays) o.dome = true;
+    this.wish = { top, lvl, miss: Macera.times('kacan') > 0, t: 0, open: 0, peek: 0, shut: false, done: '', doneT: 0, hop: 0 };
+    animalSound(Story.host);
+    this.urge(WISH_SAY[top].say, Story.host);
+  },
+  // sıranın sözü bekleyemez: bekleyen olay cümleleri atılır, konuşan susar; yarıda kalan arkadaş sıradan sonra baştan söyler
+  urge(line, who) {
+    const v = Drive.voice, cut = v.busy() && v.it && v.it.pri >= 2 && Voice.left() > 0.4 ? v.it : null;
+    v.drop(2);
+    if (cut) this.redo.push(Object.assign({}, cut, { f: undefined }));
+    for (const it of v.q) if (it.pri === 3) this.redo.push(it);
+    v.only(it => it.pri !== 3);
+    v.say(line, 2, { now: true, who });
   },
   pick(o, row) {
-    const c = Story.cake, A = o.rowId === 'A', kind = A ? CREAMS[o.item] : TOPS[o.item];
-    if (A) { c.cream = o.item; if (!Story.rows.B) c.tops = [FAV_TOP[Story.host]]; } else c.tops = [o.item]; // ilk yarışlarda süs kendiliğinden konur
-    Story.cakeAt = 'build'; this.buildT = 0; this.row = row; this.flown = this.wait = false;
-    Snd.magic(); Drive.addStar(CARX + 80, Drive.carY() - 90, 3);
-    comic(kind[2], CARX + 60, Drive.carY() - 180 * Drive.carS(), kind[0], 60);
-  },
-  update(dt) {
-    if (Story.slow) for (const o of Story.slow.trays) { // tepsiye dokun: o şeride geç
-      const x = Drive.sx(o), ls = laneScale(LANES[o.lane]);
-      if (!o.picked && x > -80 && x < W + 80) Story.target({ x, y: LANES[o.lane] - 70 * ls, r: 75, lane: o.lane });
+    const c = Story.cake, A = row.id === 'A', w = A ? null : this.wish, x = CARX + 90, y = Drive.carY() - 90;
+    this.under = Object.assign({}, c, { tops: [] });
+    if (A) { c.cream = o.item; if (!Story.rows.B) c.tops = [FAV_TOP[Story.host]]; } else c.tops = o.tops || [o.item]; // ilk yarışlarda süs kendiliğinden konur
+    this.over = Object.assign({}, c, { tops: [] });
+    for (const k of c.tops) for (const r of Drive.tower) r.mem[k] = true; // partide anlatacak
+    this.from = Story.cakeAt === 'hop' ? { x: this.at.x, y: this.at.y, s: this.at.s * 84 / 180 } : { x: CAKE_HUD.x, y: CAKE_HUD.y, s: 84 / 180 };
+    Object.assign(this, { buildT: 0, row, pour: A, flown: false, wait: false, spin: 0, notes: 0, fly: { item: o.item, x: CARX + 40, y: LANES[o.lane] - 80 } });
+    Story.cakeAt = 'build';
+    if (o.dome) Snd.tada();
+    Snd.magic(); sparkle(x, y, 0.8, 10); car.hatV += 300; car.squash = Math.max(car.squash, 0.3);
+    const good = w && c.tops.includes(w.top);
+    Drive.addStar(x, y, good ? 5 : 3);
+    if (!w) { comic(A ? CREAMS[o.item][2] : TOPS[o.item][2], 900, 290, (CREAMS[o.item] || TOPS[o.item])[0], 62); if (A) Drive.voice.say(CREAM_SAY[o.item].say, 1, { ttl: 1.5 }); return; }
+    Object.assign(w, { done: good ? 'yes' : 'no', doneT: 0, shut: true, peek: 0 });
+    if (good) {
+      comic('TAM İSTEDİĞİM!', 900, 215, '#ff6fb5', 66); animalSound(Story.host); Snd.tada();
+      Drive.voice.say('Tam istediğim!', 2, { ttl: 2, who: Story.host });
+      Macera.seen.kacan = 0; Macera.level('match', 1);
+    } else { // yanlış değil, şaka
+      comic('SÜRPRİZ!', 900, 215, '#ffd23f', 66); Snd.boing();
+      Drive.voice.say('Sürpriz!', 2, { ttl: 2, who: Story.host });
+      for (const r of Drive.tower) r.giggleT = 1;
+      Macera.level('match', Macera.tick('kacan') % 2 ? 0 : -1);
     }
-    if (Story.cakeAt !== 'build') return;
-    this.buildT += dt;
-    Story.target({ x: 640, y: 320, r: 120, f: () => { Snd.bubble(); sparkle(640, 300, 0.6, 6); } });
-    if (!this.flown && this.buildT >= ADV_T.buildFly) { this.flown = true; this.wait = Story.flyBack(this.row.id); }
-    if (!this.wait && this.buildT >= ADV_T.build) { Story.cakeAt = 'hud'; Snd.pop(); }
   },
-  duck(o) { o.duck = 1; comic('VIN!', Drive.sx(o), LANES[o.lane] - 130, '#ffffff', 44); }, // hedef şerit değil: araba üstünden geçerken eğilir
+  duck(o) { o.duck = 1; o.duckT = 0.5; Snd.swish(); comic('VIN!', Drive.sx(o), LANES[o.lane] - 130, '#ffffff', 44); }, // hedef şerit değil: araba üstünden geçerken eğilir
+
+  update(dt) {
+    const at = Story.cakeAt;
+    this.wobT = Math.max(0, this.wobT - dt * 1.6);
+    if (at !== this.wasAt) { if (at === 'hud') { this.hudT = 1; sparkle(CAKE_HUD.x, CAKE_HUD.y - 40, 0.6, 7); } this.wasAt = at; }
+    this.hudT = Math.max(0, this.hudT - dt * 2.5);
+    for (const id in Story.rows) for (const o of Story.rows[id].trays) {
+      if (o.duckT > 0) o.duckT -= dt;
+      if (o.liftT !== undefined) o.liftT += dt;
+      const x = Drive.sx(o), ls = laneScale(LANES[o.lane]) / 0.62;
+      if (Story.slow && !o.picked && x > -60 && x < W + 60) Story.target({ x, y: LANES[o.lane] - 66 * ls, r: 75, lane: o.lane }); // tepsiye dokun: o şeride geç
+    }
+    if (at === 'hud') Story.target({ x: CAKE_HUD.x, y: CAKE_HUD.y - 36, r: 48, f: () => { this.wobT = 1; Snd.yum(); } });
+    else if (at === 'hop') this.updateHop(dt);
+    else if (at === 'build') this.updateBuild(dt);
+    if (this.wish) this.updateWish(dt);
+    if (this.redo.length && at === 'hud' && !Story.slow && !Story.hold) {
+      for (const it of this.redo) Drive.voice.say(it.line, it.pri, { ttl: 3.5, who: it.who, ok: it.ok, f: it.f });
+      this.redo = [];
+    }
+  },
+  // sade pasta göstergeden zıplayıp ortaya gelir, tepsilere aç aç bakar
+  updateHop(dt) {
+    const T0 = 0.12, D = ADV_T.hop, was = this.hopT, a = this.at; this.hopT += dt;
+    const u = clamp((this.hopT - T0) / (D - T0), 0, 1), e = u * u * (3 - 2 * u);
+    a.x = lerp(CAKE_HUD.x, 640, e); a.y = lerp(CAKE_HUD.y, 250, e) + Math.sin(u * Math.PI) * 30; a.s = lerp(1, 1.75, e);
+    if (was < D && this.hopT >= D) { Snd.boing(); for (const d of [-1, 1]) for (let i = 0; i < 4; i++) addP({ x: 640 + d * 90, y: 254, vx: d * rand(60, 200), vy: rand(-50, 10), drag: 3, size: rand(7, 13), grow: 16, life: 0.4 }); }
+    if (Math.floor(was / 1.7) !== Math.floor(this.hopT / 1.7)) Snd.yum();
+    if (this.hopT > 1 && Math.random() < dt * 2.5) addP({ kind: 'drop', x: 640 + rand(-14, 14), y: 236, g: 500, size: 4, life: 0.5 });
+    Story.target({ x: 640, y: 205, r: 95, f: p => { this.wobT = 1; this.hopT = Math.ceil(this.hopT / 1.7) * 1.7 + 0.1; Snd.yum(); for (let i = 0; i < 4; i++) addP({ kind: 'heart', x: p.x, y: p.y, vx: rand(-90, 90), vy: rand(-180, -80), size: rand(8, 12), life: 0.8, col: '#ff8fb8' }); } }); // parmağını yalar
+  },
+  updateBuild(dt) {
+    const F = ADV_T.buildFly, was = this.buildT, a = this.at;
+    this.buildT = this.wait ? F : was + dt;
+    const T = this.buildT;
+    if (was < 0.26 && T >= 0.26) { if (this.pour) Snd.pour(); this.fly = null; }
+    // her süs konunca bir nota daha tiz
+    if (this.over.tops !== Story.cake.tops && Story.cake.tops.length) while (this.notes < TOP_SPOTS.length && this.topAt(this.notes) >= TOP_FALL) { const n = this.notes++; Snd.tone(523.25 * 2 ** ([0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 24][n] / 12), 0.22, { type: 'triangle', vol: 0.1 }); }
+    if (was < F - 0.06 && T >= F - 0.06) { Snd.ding(); sparkle(640, 230, 1, 12); }
+    if (!this.flown && T >= F) { this.flown = true; this.wait = Story.flyBack(this.row.id); if (!this.wait) Snd.whoosh(); }
+    if (this.wait) { // hırsız kapana kadar olduğu yerde döner; kapan olmazsa göstergeye gider
+      this.spin += dt; a.turn = Math.cos(this.spin * 7); a.y = 400 - Math.abs(Math.sin(this.spin * 5)) * 16;
+      if (Story.epDone || Raccoon.dead) { this.wait = false; this.buildT = F + 0.01; }
+    } else {
+      const f = this.from, u = clamp(T / 0.2, 0, 1), k = 1 - (1 - u) ** 3 * (1 - 2.2 * u), b = clamp((T - F) / (ADV_T.build - F), 0, 1), e = b * b * (3 - 2 * b);
+      a.x = lerp(lerp(f.x, 640, k), CAKE_HUD.x, e); a.y = lerp(lerp(f.y, 400, k), CAKE_HUD.y, e) + Math.sin(b * Math.PI) * 40;
+      a.s = lerp(lerp(f.s, 1.35, k), 84 / 180, e); a.turn = Math.cos(b * Math.PI * 2);
+      this.b = b;
+    }
+    if (this.wait) this.b = 0;
+    // pastaya dokun: tepesinden krema fışkırır
+    const f = () => { this.wobT = 1; Snd.bubble(); Snd.squelch(); const col = creamCol(Story.cake.cream); for (let i = 0; i < 12; i++) addP({ x: a.x + rand(-20, 20), y: a.y - 205 * a.s, vx: rand(-220, 220), vy: rand(-520, -260), g: 1300, size: rand(6, 12), life: 0.8, col: i % 3 ? col : '#ffffff' }); };
+    Story.target({ x: a.x, y: a.y - 40 * a.s, r: 105 * a.s, f }); Story.target({ x: a.x, y: a.y - 130 * a.s, r: 85 * a.s, f });
+    if (T >= ADV_T.build && !this.wait) { Story.cakeAt = 'hud'; Snd.pop(); this.under = this.over = null; }
+  },
+  // n. süs düşmeye başlayalı ne kadar oldu (krema da dökülüyorsa süsler onun ardından)
+  topAt(n) { return this.buildT - (this.pour ? 0.52 + n * 0.028 : 0.26 + n * 0.048); },
+  updateWish(dt) {
+    const w = this.wish, A = WISH_AT; w.t += dt; w.peek = Math.max(0, w.peek - dt);
+    if (w.lvl === 3 && !w.shut && w.t >= ADV_T.wishClose - 0.1) { w.shut = true; Snd.pop(); }
+    w.open = clamp(w.open + dt * (w.shut && !w.peek ? -12 : 8), 0, 1);
+    if (w.shut && !w.up && w.lvl === 3 && w.t >= ADV_T.wishClose) { w.up = true; Snd.tada(); for (const o of Story.rows.B.trays) if (!o.picked) o.liftT = 0; } // balon kapanır kapanmaz kapaklar açılır: ikisi birlikte görünmez
+    w.hop = Math.max(0, w.hop - dt * 2);
+    if (w.done) {
+      w.doneT += dt; if (w.doneT > ADV_T.wishReact) { this.wish = null; return; }
+      const q = this.wishHead(w); Story.target({ x: q.x, y: q.y, r: 55, f: () => { animalSound(Story.host); w.hop = 1; } });
+      if (w.done === 'yes' && Math.random() < dt * 14) addP({ kind: 'heart', x: q.x + rand(-40, 40), y: q.y - 30, vx: rand(-50, 50), vy: rand(-170, -90), size: rand(9, 14), life: 0.9, col: pick(['#ff4d79', '#ff8fb8']) });
+      return;
+    }
+    const f = () => { w.hop = 1; if (w.shut) w.peek = ADV_T.wishPeek; if (!Drive.voice.busy()) Drive.voice.say(WISH_SAY[w.top].say, 2, { ttl: 1, who: Story.host }); else Snd.bubble(); };
+    Story.target({ x: A.hx, y: A.hy, r: 62, f }); if (w.open > 0.5) Story.target({ x: A.x, y: A.y, r: 76, f });
+  },
+  // dileyenin başı: seçimden sonra pastanın yanına kayar, sevinir ya da şaşırıp güler
+  wishHead(w) { const u = w.done ? easeOut(clamp(w.doneT / 0.25, 0, 1)) : 0; return { x: lerp(WISH_AT.hx, 900, u), y: lerp(WISH_AT.hy, 345, u) - (w.done === 'yes' ? Math.abs(Math.sin(w.doneT * 11)) * 26 : 0) - Math.sin(w.hop * Math.PI) * 18 }; },
+  mood(i, r) { return Story.cakeAt === 'build' && this.buildT < 0.9 && r.giggleT <= 0 ? 'yay' : null; },
+  // bu tepsi parlasın mı: istenen süs, seviyeye göre hep / son 1.5 sn / yalnızca geçen sefer kaçtıysa / hiç
+  lit(o, sx) {
+    const w = this.wish; if (!w || w.done || o.item !== w.top || o.dome) return 0;
+    if (w.lvl === 0 || (w.lvl === 2 && w.miss)) return 1;
+    return w.lvl === 1 ? clamp((ADV_T.glow - (sx - CARX) / Math.max(200, Drive.speed)) / 0.25, 0, 1) : 0;
+  },
+
+  // ---- çizim
   drawTray(o, sx, t) {
-    const y = LANES[o.lane], ls = laneScale(y) / 0.62, c = o.item ? (CREAMS[o.item] || TOPS[o.item]) : ['#fff', '#fff'];
-    ctx.translate(sx, y); ctx.scale(ls, ls * (o.duck ? 0.6 : 1));
-    ell(0, 4, 62, 12, 0, 'rgba(0,0,0,0.25)'); glow(0, -6, 80, '#fff0a099');
-    box(-50, -22, 100, 22, 8, '#ffd23f', OUT, 4);
-    for (let i = 0; i < 3; i++) { ctx.fillStyle = '#ff6fb5'; ctx.fillRect(-32 + i * 26, -19, 13, 16); }
-    ctx.lineWidth = 4; ctx.strokeStyle = OUT; circ(-30, 0, 8, '#5a5a78', true); circ(30, 0, 8, '#5a5a78', true);
-    const y2 = -72 - Math.abs(Math.sin(t * 4 + o.x)) * (o.lane === Drive.lane ? 12 : 4);
-    circ(0, y2, 44, '#fffdf5', true); circ(0, y2, 28, c[0], true); circ(-8, y2 - 9, 10, c[1]);
+    const y = LANES[o.lane], ls = laneScale(y) / 0.62, d = o.duckT > 0 ? Math.sin(clamp(o.duckT / 0.5, 0, 1) * Math.PI) : 0;
+    if (!o.item) return;
+    ctx.translate(sx, y); ctx.scale(ls * (1 + d * 0.25), ls * (1 - d * 0.55));
+    drawTrayCart(o, t, o.lane === Drive.lane ? 14 : 4, this.lit(o, sx));
   },
   drawFront(t) {
-    if (Story.cakeAt !== 'build') return;
-    const u = clamp(this.buildT / 0.2, 0, 1), b = this.wait ? 0 : clamp((this.buildT - ADV_T.buildFly) / (ADV_T.build - ADV_T.buildFly), 0, 1);
-    const k = lerp(0.42, 1.35, u * (1 - b));
-    ctx.translate(lerp(CAKE_HUD.x, 640, u * (1 - b)), lerp(CAKE_HUD.y, 400, u * (1 - b))); ctx.scale(k, k);
-    drawTieredCake('', false, t, false, Story.cake);
+    if (Story.cakeAt === 'hop') this.drawHop(t);
+    else if (Story.cakeAt === 'build') this.drawBuild(t);
+    if (this.wish) this.drawWish(this.wish, t);
+  },
+  drawHop(t) {
+    const a = this.at, T = this.hopT, D = ADV_T.hop, land = clamp((T - D) / 0.3, 0, 1);
+    // zıplamadan önce çömelir, inince yaylanır
+    const sq = T < 0.12 ? T / 0.12 * 0.25 : T < D ? -0.16 : Math.sin((T - D) * 22) * 0.2 * Math.exp((D - T) * 6), w = Math.sin(this.wobT * 20) * this.wobT * 0.1;
+    const o = Story.rows.A.trays.map(q => [Drive.sx(q), LANES[q.lane] - 70]).filter(q => q[0] < W + 60 && q[0] > CARX);
+    const q = o.length ? o[Math.floor(t / 0.8) % o.length] : [1250, 520], dx = q[0] - a.x, dy = q[1] - a.y + 80, L = Math.hypot(dx, dy) || 1; // gözü sırayla her tepside
+    glow(a.x, a.y - 40, 130 * land, '#fff6b8cc');
+    ctx.translate(a.x, a.y - Math.abs(Math.sin(t * 4)) * 6 * land);
+    if (land) { ctx.lineWidth = 4; ctx.strokeStyle = OUT; ell(0, 5, 98 * easeOut(land), 14, 0, '#fff', true); ell(0, 3, 84 * easeOut(land), 9, 0, '#dfe9ff'); }
+    ctx.scale(a.s * (1 + sq + w), a.s * (1 - sq - w));
+    drawCakeMini(0, 0, 1, t, Story.cake, true);
+    ctx.scale(Story.cake.toy ? 0.72 : 1, Story.cake.toy ? 0.72 : 1);
+    drawCakeFace(t, dx / L, dy / L, (T % 1.7) / 0.55, clamp((T - 1) / 0.5, 0, 1) * (0.6 + Math.sin(t * 5) * 0.4));
+  },
+  drawBuild(t) {
+    const T = this.buildT, a = this.at, b = this.b, full = Story.cake, g = clamp(T / 0.2, 0, 1) * clamp(1 - b * 2, 0, 1);
+    if (g > 0) { // arkada dönen ışınlar
+      ctx.save(); ctx.globalAlpha = g; glow(640, 280, 260, '#fff6b8dd'); ctx.translate(640, 290); ctx.rotate(t * 0.4); ctx.fillStyle = '#ffffff30'; ctx.beginPath();
+      for (let i = 0; i < 14; i++) { const q = i / 14 * TAU; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(q - 0.08) * 420, Math.sin(q - 0.08) * 420); ctx.lineTo(Math.cos(q + 0.08) * 420, Math.sin(q + 0.08) * 420); }
+      ctx.fill(); ctx.restore();
+    }
+    // tepsiden kalkan krema/süs kavis çizip pastanın tepesine
+    ctx.save(); ctx.translate(a.x, a.y);
+    const w = Math.sin(this.wobT * 20) * this.wobT * 0.07, hit = Math.sin(clamp((T - 0.98) / 0.12, 0, 1) * Math.PI) * 0.1;
+    ctx.scale(a.s * a.turn * (1 + w + hit), a.s * (1 - w - hit));
+    if (b < 1) { const k = 1 - clamp(b * 2.5, 0, 1); if (k) { ctx.lineWidth = 5; ctx.strokeStyle = OUT; ell(0, 8, 130 * k, 18 * k, 0, '#ffffff', true); ell(0, 6, 118 * k, 12 * k, 0, '#dfe9ff'); } }
+    if (b > 0.25) { drawCakeMini(0, 0, 180 / 84, t, full); ctx.restore(); return; } // dönerken ince göründüğü an küçük pastaya geçer
+    const p = this.pour ? clamp((T - 0.24) / (full.tops.length ? 0.42 : 0.74), 0, 1) : 1;
+    if (p < 1) {
+      drawTieredCake('', false, t, true, this.under);
+      const cy = lerp(-175, 2, p);
+      ctx.save(); ctx.beginPath(); ctx.moveTo(-200, -300); ctx.lineTo(200, -300); ctx.lineTo(200, cy); // akan kremanın dalgalı kenarı
+      for (let i = 15; i >= 0; i--) ctx.quadraticCurveTo(-200 + i * 25 + 12, cy + (i % 2 ? 28 : 10), -200 + i * 25, cy);
+      ctx.closePath(); ctx.clip(); drawTieredCake('', false, t, true, this.over); ctx.restore();
+      if (p > 0) this.drawPour(t, p);
+    } else drawTieredCake('', false, t, true, this.over);
+    drawCakeTops(full, t, n => this.topAt(n));
+    ctx.restore();
+    if (this.fly) {
+      const f = this.fly, u = clamp(T / 0.26, 0, 1), x = lerp(f.x, 640, u), y = lerp(f.y, 190, easeOut(u)) - Math.sin(u * Math.PI) * 60;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(u * TAU); drawTrayItem(f.item, 0, 0, 40 + u * 14, t); ctx.restore();
+    }
+  },
+  drawPour(t, p) {
+    const c = Story.cake.cream, col = creamCol(c), n = c === 'gok' ? 5 : 1, w = 34 * clamp((1 - p) * 6, 0, 1), top = -330;
+    ctx.lineCap = 'butt';
+    const line = (dx, lw, s) => { ctx.beginPath(); ctx.moveTo(dx, top); ctx.bezierCurveTo(dx - 10, -260, dx + 10 + Math.sin(t * 9) * 5, -240, dx, -170); ctx.lineWidth = lw; ctx.strokeStyle = s; ctx.stroke(); };
+    line(0, w + 10, OUT); for (let i = 0; i < n; i++) line((i - (n - 1) / 2) * w / n, w / n + 0.6, n > 1 ? RAINBOW[i] : col);
+    line(-w * 0.25, w * 0.2, '#ffffff66');
+    ctx.lineWidth = 5; ctx.strokeStyle = OUT; ell(0, -165, 44, 15, 0, creamFill(c, -44, 44, -180, -150), true); ell(-10, -169, 22, 5, 0, '#ffffff88');
+    for (let i = 0; i < 6; i++) { const q = i * 1.05 + t * 3; ctx.lineWidth = 4; circ(Math.cos(q) * 66, -176 - Math.abs(Math.sin(q * 2)) * 26, 6 + i % 3 * 2, n > 1 ? RAINBOW[i % 5] : col, true); }
+    ctx.lineCap = 'round';
+  },
+  drawWish(w, t) {
+    const pop = a => { const u = clamp(a, 0, 1); return u < 1 ? easeOut(u) * (1 + Math.sin(u * Math.PI) * 0.25) : 1; }, q = this.wishHead(w), A = WISH_AT;
+    const h = pop(w.t / 0.25) * (w.done ? 1 - clamp((w.doneT - ADV_T.wishReact + 0.2) / 0.2, 0, 1) : 1);
+    if (w.open > 0.03) {
+      const k = pop((w.t - 0.18) / 0.3) * w.open, y = A.y + Math.sin(t * 3) * 4 - Math.sin(w.hop * Math.PI) * 10;
+      ctx.save(); ctx.translate(A.x, y); ctx.scale(k, k); ctx.translate(-A.x, -y); drawThought(A.x, y, 62); drawTopping(w.top, A.x, y, 40 + Math.sin(t * 5) * 2, t); ctx.restore();
+      ctx.lineWidth = 5; ctx.strokeStyle = OUT; circ(A.hx + 52, A.hy - 6, 8 * k, '#fff', true);
+    }
+    if (h <= 0) return;
+    ctx.save(); ctx.translate(q.x, q.y); ctx.scale(h, h);
+    if (w.done === 'no') ctx.rotate(Math.sin(w.doneT * 30) * 0.08);
+    drawFriendHead(Story.host, 0, 0, 46, t, w.done === 'yes' ? 'yay' : w.done === 'no' ? (w.doneT < 0.45 ? 'scared' : 'giggle') : 'wave', '#fff3bf');
+    if (w.done === 'no' && w.doneT < 0.45) { ctx.lineWidth = 5; ctx.strokeStyle = '#ffd23f'; for (let i = 0; i < 5; i++) { const a = -2.4 + i * 0.4; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 56, Math.sin(a) * 56); ctx.lineTo(Math.cos(a) * 72, Math.sin(a) * 72); ctx.stroke(); } }
+    ctx.restore();
   },
   drawMini(t) {
     const { x, y } = CAKE_HUD;
-    if (Story.cakeAt === 'gone') { // çalındı: kesik çizgili boş yeri
-      ctx.setLineDash([9, 8]); ctx.lineDashOffset = -t * 20; ctx.lineWidth = 5; ctx.strokeStyle = '#fff';
-      ctx.beginPath(); rr(x - 42, y - 30, 84, 30, 8); rr(x - 29, y - 54, 58, 24, 8); ctx.stroke();
-    } else if (Story.cakeAt === 'hud') {
-      const k = (1 + Math.sin(t * 3) * 0.05) * 0.42;
-      ctx.translate(x, y - Math.abs(Math.sin(t * 2)) * 3); ctx.scale(k, k); drawTieredCake('', true, t, true, Story.cake);
-      if (!Story.cake.cream) text('?', 0, -24, 60, '#fff', { stroke: OUT, lw: 14 });
+    if (Story.cakeAt === 'gone') { drawCakeGhost(x, y, t); return; } // çalındı
+    if (Story.cakeAt !== 'hud') return;
+    const k = 1 + Math.sin(t * 3) * 0.03 + Math.sin(this.hudT * Math.PI) * 0.22, w = Math.sin(this.wobT * 20) * this.wobT * 0.14;
+    ctx.translate(x, y); ctx.scale(k * (1 + w), k * (1 - w)); drawCakeMini(0, 0, 1, t, Story.cake);
+  },
+
+  // ---- parti: tadım. Yiyen herkes { x, y, … } bir nesne: feed(o) ile yer, pose(o) ile durur, face(F, o) ile yüzü çizilir
+  partyStart() {
+    const c = Story.cake;
+    this.tatLen = c && c.cream ? ADV_T.tat : 0;
+    Object.assign(this, { eaters: [], fed: false, fast: false, lit0: true, mate: { x: HOST.x, y: HOST.y }, wheels: { x: PARTY_CAR.x, y: PARTY_CAR.y } });
+    if (c) c.wob = 0;
+  },
+  // o bir dilim yer: chew sn çiğner, sonra süsün tadı len sn sürer; loud: sesi ve yazısı da olsun
+  feed(o, chew = ADV_T.taste.chew, len = ADV_T.taste.later, loud = false) {
+    o.eat = { t: 0, chew, len, loud, fx: Story.cake.tops.filter(k => TASTE[k]), n: this.eaters.length };
+    if (!this.eaters.includes(o)) this.eaters.push(o);
+  },
+  tasting(o) { return !!o.eat && o.eat.t < o.eat.chew + o.eat.len; },
+  partyUpdate(dt) {
+    const c = Story.cake; if (!this.tatLen || !c) return;
+    c.wob = Math.max(0, (c.wob || 0) - dt * 1.6);
+    if (this.lit0 && !End.candles && c.crystal) this.fireworks();
+    this.lit0 = End.candles;
+    if (End.phase === 'tat') {
+      if (this.fast) { End.pt += dt * 2; dt *= 3; }
+      const A = ADV_T.tatAt;
+      if (!this.fed && End.pt >= A.push) {
+        this.fed = true; Snd.yum();
+        End.guests.forEach((g, i) => this.feed(g, A.chew - A.push + i * 0.07, ADV_T.taste.len, !i));
+        this.feed(this.wheels, A.chew - A.push, ADV_T.taste.len); this.feed(this.mate, A.pan - A.push - 0.05, ADV_T.taste.host, true);
+      }
+      this.moveCam(End.pt);
+    } else {
+      End.cam = null;
+      if (this.fed && (End.phase === 'thanks' || End.phase === 'free')) for (const g of End.guests) if (g.cake && !this.tasting(g)) this.feed(g, undefined, undefined, true); // sonradan uçan dilimler de
     }
+    for (const o of this.eaters) if (this.tasting(o)) this.eatUpdate(o, dt);
+  },
+  // tadım kamerası: araba ve misafirler → pasta ile ev sahibi → geri
+  moveCam(pt) {
+    const A = ADV_T.tatAt, C = ADV_T.cam, gum = Story.cake.tops.includes('sakiz'), ez = (a, b) => { const u = clamp((pt - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+    const i = ez(0, A.push) * (1 - ez(A.host, A.back)), j = ez(A.guests, A.pan), g = gum ? C.guestsGum : C.guests, h = gum ? C.hostGum : C.host;
+    const cam = End.cam || (End.cam = { x: 640, y: 360, k: 1 });
+    cam.x = lerp(640, lerp(g.x, h.x, j), i); cam.y = lerp(360, lerp(g.y, h.y, j), i); cam.k = lerp(1, lerp(g.k, h.k, j), i);
+  },
+  eatUpdate(o, dt) {
+    const e = o.eat, was = e.t, isCar = o === this.wheels; e.t += dt;
+    if (was < 0.16 && e.t >= 0.16) { // ham!
+      if (o === this.mate) End.hostSliceT = undefined; else if (!isCar) o.cake = false;
+      if (e.loud) Snd.crunch();
+      if (!isCar) { o.stache = Story.cake.cream; for (let i = 0; i < 4; i++) addP({ x: o.x + rand(-10, 30), y: o.y - 60, vx: rand(-90, 90), vy: rand(-160, -40), g: 700, size: rand(3, 6), life: 0.6, col: '#ffe8a3' }); }
+    }
+    const T = e.t - e.chew, T0 = was - e.chew; if (T < 0) return;
+    const every = s => Math.floor(T / s) !== Math.floor(Math.max(T0, -s) / s);
+    if (T0 < 0 && e.loud) {
+      for (const k of e.fx) TASTE[k].sound();
+      if (e.fx.length) comic(TASTE[e.fx[0]].txt, o === this.mate ? 1175 : End.phase === 'tat' ? 640 : o.x, o === this.mate ? 370 : 400, TOPS[e.fx[0]][0], 58);
+    }
+    const a = isCar ? carAnchor(car, o.x, o.y, PARTY_CAR.s, 'trail') : null, live = T < e.len - 0.3;
+    if (live) for (const k of e.fx) {
+      if (k === 'cilek' && every(isCar ? 0.13 : 0.3)) addP({ kind: 'heart', x: a ? a.x + 6 : o.x + rand(-20, 40), y: a ? a.y : o.y - 100, vx: a ? rand(-70, 10) : rand(-25, 25), vy: rand(-130, -70), size: rand(9, 15), life: 1.2, col: pick(['#ff4d79', '#ff8fb8', '#ffffff']) });
+      if (k === 'biber' && a && every(0.03)) addP({ x: a.x, y: a.y + rand(-6, 6), vx: rand(-330, -180), vy: rand(-40, 40), size: rand(10, 18), grow: -20, life: 0.4, col: pick(['#ff6a00', '#ffd000', '#ff3b00']) });
+      if (k === 'misir' && every(0.42)) for (let i = 0; i < 2; i++) addP({ kind: 'corn', x: o.x + rand(-20, 20), y: o.y - 80, vx: rand(-150, 150), vy: rand(-460, -260), g: 900, size: rand(8, 12), life: 1.1, vr: 5 });
+      if (k === 'corap' && every(isCar ? 0.12 : 0.35)) addP({ x: a ? a.x : o.x + rand(10, 50), y: a ? a.y : o.y - rand(20, 90), vx: rand(-60, 20), vy: rand(-70, -30), size: rand(8, 13), grow: 14, life: 0.9, alpha: 0.6, col: '#9ad24a' });
+      if (k === 'limon' && !a && every(0.4)) addP({ kind: 'drop', x: o.x + 30, y: o.y - 60, vx: rand(30, 120), vy: rand(-220, -140), g: 800, size: 5, life: 0.6 });
+    }
+    if (e.fx.includes('sakiz') && T0 < e.len - 0.8 && T >= e.len - 0.8 && e.loud) Snd.fart(0, 0.8); // fııırt
+    if (e.fx.includes('sakiz') && T > e.len - 0.8 && every(0.09)) addP({ x: o.x, y: o.y - 60, vx: rand(-90, 90), vy: rand(20, 90), size: rand(6, 11), grow: 12, life: 0.35, col: '#ffffff', alpha: 0.7 });
+    if (e.fx.includes('corap') && e.loud && T0 < e.len * 0.55 && T >= e.len * 0.55) Snd.chitter();
+  },
+  // yiyenin duruşu, kendi biriminde (hep aynı nesne, hemen kullanılır); yemiyorsa null
+  pose(o, isCar) {
+    if (!this.tasting(o)) return null;
+    const e = o.eat, p = this.P, T = e.t - e.chew; p.dx = p.dy = p.rot = 0; p.sx = p.sy = 1; p.mood = '';
+    if (T < 0) { const c = Math.sin(e.t * 24) * 0.045 * clamp(e.t / 0.15, 0, 1); p.sy += c; p.sx -= c * 0.6; return p; } // hımm…
+    const u = clamp(T / 0.2, 0, 1), k = this.power(e, T) * (u < 1 ? 1 + Math.sin(u * Math.PI) * 0.4 : 1);
+    if (isCar) { for (const q of e.fx) TASTE[q].car(p, T, e.len, k); return p; }
+    p.sx = p.sy = 1 + 0.2 * k; // önce herkes şişer
+    for (const q of e.fx) TASTE[q].pose(p, T, e.len, k, e.n);
+    return p;
+  },
+  power: (e, T) => clamp(T / 0.2, 0, 1) * clamp((e.len - T) / 0.3, 0, 1),
+  // duruşu uygula (ctx yiyenin ayağında ve ölçeğinde)
+  stand(p) { ctx.translate(p.dx, p.dy); ctx.rotate(p.rot); ctx.scale(p.sx, p.sy); },
+  // yüzü: dolu yanaklar, krema bıyığı (partinin sonuna kadar), süsün tadı. F: { head, mouth, eyes, top, skin }
+  face(F, o) {
+    const [mx, my] = F.mouth, e = o.eat; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (e && e.t < e.chew) { ctx.lineWidth = 3; ctx.strokeStyle = OUT; circ(mx + 12 + Math.sin(e.t * 12) * 6, my + 2, 10 + Math.sin(e.t * 24) * 2, shade(F.skin, 0.12), true); }
+    if (o.stache) drawStache(mx, my, o.stache);
+    if (!e || e.t < e.chew || !this.tasting(o)) return;
+    const T = e.t - e.chew, k = this.power(e, T); if (k > 0.02) for (const q of e.fx) TASTE[q].face(F, T, e.len, k);
+  },
+  // kristal mumlar üflenince beş küçük havai fişek
+  fireworks() {
+    for (let i = 0; i < 5; i++) {
+      const x = CAKE.x - 36 + i * 18, x1 = CAKE.x + (i - 2) * 62, y1 = 150 + Math.abs(i - 2) * 26, d = 0.08 + i * 0.13;
+      End.later.push({ t: d, f: () => { addP({ kind: 'star', x, y: 278, vx: (x1 - x) / 0.35, vy: (y1 - 278) / 0.35, size: 11, life: 0.35, col: CRYSTAL[i], vr: 12 }); Snd.tone(700 + i * 90, 0.3, { vol: 0.07, slide: 2200 }); } });
+      End.later.push({ t: d + 0.35, f: () => { Snd.pop(); Snd.tone(1568 + i * 196, 0.5, { type: 'triangle', vol: 0.06 }); addP({ kind: 'ring', x: x1, y: y1, size: 10, grow: 160, life: 0.4, col: CRYSTAL[i] }); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + i; addP({ kind: 'star', x: x1, y: y1, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, g: 160, drag: 1.5, size: 15, life: 0.9, col: k % 2 ? CRYSTAL[i] : '#ffffff', vr: 6 }); } } });
+    }
+  },
+  partyClick(p) {
+    const c = Story.cake, ph = End.phase; if (!this.tatLen || !c) return false;
+    if (ph === 'tat') { // ikinci partiden sonra dokunmak tadımı hızlandırır; ilkinde dokunulan zıplar
+      if (Macera.n >= 2 && End.pt > ADV_T.tatAt.push) this.fast = true;
+      const g = End.guestAt(p); if (g) { End.hop(g); animalSound(g.kind); } else { Snd.bubble(); sparkle(p.x, p.y, 0.5, 5); }
+      return true;
+    }
+    // tepedeki oyuncak ciyaklar; altındaki pasta gibi mumları da yakar, söndürür
+    if (!c.toy && !c.crown || Math.abs(p.x - CAKE.x) > 85 || p.y < (c.toy ? 150 : 215) || p.y > 320) return false;
+    c.wob = 1; if (c.toy) Snd.squeak(); else Snd.ding();
+    if (ph === 'thanks' || ph === 'free') End.cakeTap();
+    return true;
   },
 };
 
@@ -5394,11 +6009,8 @@ const Drive = {
 const _du = Drive.update;
 Drive.update = function (dt) { if (this.startT <= 0 && this.startT > -1) this.startT -= dt; _du.call(this, dt); };
 
-// üç katlı doğum günü pastası (ctx: pastanın tabanı ortası)
-// cake: yolda süslenen pasta { cream, tops, crystal, toy, bite, crown }; kreması yoksa sade kek. Verilmezse col renginde klasik pasta
-function drawTieredCake(col, candles, t, tiny = false, cake = null) {
-  if (cake) col = cake.cream ? CREAMS[cake.cream][0] : '#ffe9c4';
-  ctx.save(); ctx.strokeStyle = OUT; ctx.lineJoin = 'round';
+// pastanın üç katı, kreması ve süsleri
+function drawTiers(col, t, tiny, cake) {
   let y = 0;
   for (const [w, h] of [[180, 60], [136, 50], [92, 42]]) {
     const top = y - h;
@@ -5408,11 +6020,11 @@ function drawTieredCake(col, candles, t, tiny = false, cake = null) {
     const n = Math.round(w / 18), sw = w / n;
     for (let k = 0; k < n; k++) {
       const x = -w / 2 + k * sw;
-      ctx.quadraticCurveTo(x + sw / 2, top + 22 + hash(k + h) * 12, x + sw, top + 10);
+      ctx.quadraticCurveTo(x + sw / 2, top + (cake ? 32 : 22) + hash(k + h) * 12, x + sw, top + 10); // süslenen pastanın kreması daha bol
     }
     ctx.quadraticCurveTo(w / 2 + 1, top - 4, w / 2 - 12, top - 4);
     ctx.lineTo(-w / 2 + 12, top - 4); ctx.quadraticCurveTo(-w / 2, top - 4, -w / 2, top + 10);
-    ctx.fillStyle = fade(top - 4, top + 20, shade(col, 0.45), col, shade(col, -0.12)); ctx.fill();
+    ctx.fillStyle = cake && cake.cream === 'gok' ? creamFill('gok', -w / 2, w / 2) : fade(top - 4, top + 20, shade(col, 0.45), col, shade(col, -0.12)); ctx.fill();
     ctx.lineWidth = 3.5; ctx.stroke();
     if (!tiny) {
       box(-w / 2 + 6, top, w / 4, 4, 2, '#fffaf1bb');
@@ -5421,14 +6033,24 @@ function drawTieredCake(col, candles, t, tiny = false, cake = null) {
         circ(x, cy, 6, ['#ff5275', '#ffbc21', '#3cc889'][k + 1]); circ(x - 2, cy - 2, 2, '#fff');
       }
     }
-    if (cake && cake.tops.length) for (const k of [-1, 0, 1]) { // geçici süsler: rengiyle birer top
-      ctx.lineWidth = 4; circ(k * w * 0.36, top + 2, tiny ? 14 : 11, TOPS[cake.tops[(k + 1) % cake.tops.length]][0], true);
-    }
     y = top;
   }
+  if (cake && cake.cream === 'camur') { drawWorm(38, -150, t); for (const [x, q] of [[-66, -48], [22, -50], [-34, -100], [52, -98], [-12, -142]]) circ(x, q, 3.5, '#5c3b20'); }
+  if (cake) drawCakeTops(cake, t);
+}
+// üç katlı doğum günü pastası (ctx: pastanın tabanı ortası)
+// cake: yolda süslenen pasta { cream, tops, crystal, toy: 'dino' | 'train', bite, crown }; kreması yoksa sade kek. Verilmezse col renginde klasik pasta
+function drawTieredCake(col, candles, t, tiny = false, cake = null) {
+  if (cake) col = creamCol(cake.cream);
+  ctx.save(); ctx.strokeStyle = OUT; ctx.lineJoin = 'round';
+  if (cake && cake.toy) drawToy(cake.toy, 2, -148, 1.4, t, cake.wob);
+  if (cake && cake.bite) bitten(BITE_BIG, 180, 66, 5, () => drawTiers(col, t, tiny, cake)); else drawTiers(col, t, tiny, cake);
+  if (cake && cake.bite) { circ(76, -5, 5, '#ffcf8f', true); circ(90, -3, 3.5, '#e0a15a'); circ(100, -4, 4.5, '#ffcf8f', true); }
+  const y = -152;
   if (candles && !tiny) glow(0, y - 40, 85 + Math.sin(t * 7) * 4, '#fff5aee6');
   for (let i = 0; i < 5; i++) {
     const x = -36 + i * 18;
+    if (cake && cake.crystal) { drawCrystalCandle(x, y, 1, i, t, candles); continue; }
     box(x - 5, y - 32, 10, 30, 3, ['#86d2ff', '#ff85b8', '#ffdc4c', '#71edaf', '#bd8bff'][i], OUT);
     if (!tiny) {
       ctx.lineWidth = 4; ctx.strokeStyle = '#ffffffbe'; ctx.beginPath();
@@ -5442,6 +6064,7 @@ function drawTieredCake(col, candles, t, tiny = false, cake = null) {
       ell(0, -5, 3, 5, 0, '#fff8a8'); ctx.restore();
     }
   }
+  if (cake && cake.crown) { ctx.save(); ctx.scale(1, 0.72); drawCrown(0, y / 0.72 + 6, 0.82, t); ctx.restore(); }
   ctx.restore();
 }
 
@@ -5469,10 +6092,10 @@ const End = {
       state: 'ride', x: 0, y: 0, x0: 0, y0: 0, vx: 0, vy: 0, st: 0, T: 0.6, home: { x: PARTY_SPOTS[i % 4], y: PARTY_Y },
       ly: 0, jy: 0, hop: 0, hv: 0, stepT: 0, heard: false, line: '', pri: 99, cake: false, sliceT: -99, mood: 'idle' }));
     // anılar: her misafir, öncekilerin almadığı en önemli anısını anlatır; yoksa teşekkür eder
-    const taken = {};
+    const taken = {}; let adv = 0;
     for (const g of this.guests) {
-      const m = MEMORY.find(q => g.mem[q.k] && !taken[q.k]);
-      if (m) { taken[m.k] = true; g.line = m.say; g.pri = MEMORY.indexOf(m); g.ico = m.ico; } else { g.line = FRIENDS[g.kind].sayThx; g.ico = '❤️'; }
+      const m = MEMORY.find(q => g.mem[q.k] && !taken[q.k] && !(q.adv && adv >= 2));
+      if (m) { taken[m.k] = true; if (m.adv) adv++; g.line = m.say; g.pri = MEMORY.indexOf(m); g.ico = m.ico; } else { g.line = FRIENDS[g.kind].sayThx; g.ico = '❤️'; }
     }
     // 🏁 yine yarış (garajdaki yeşil 🏁 ile aynı), garaj: döner platformdaki kendi araban
     this.again = new Button({ x: 700, y: 200, r: 64, bg: '#40c057', icon: '🏁', visible: false });
@@ -5848,7 +6471,10 @@ const End = {
     const look = Object.assign(newLook(), { hat: 1, balloon: F.party });
     if (this.hostMud) look.mud = [{ u: -0.4, v: 0, r: 20 }, { u: 0.3, v: 0.3, r: 18 }, { u: 0.5, v: -0.4, r: 14 }];
     if (this.pinkT > 0) look.paint = [{ u: -0.5, v: -0.2, r: 26, col: '#ff9ccf' }, { u: 0.2, v: 0.2, r: 30, col: '#ffc9e3' }, { u: 0.6, v: -0.3, r: 22, col: '#ff9ccf' }];
-    drawFriend(this.host, t, look, mood, 'idle', 4, true, { cake: this.hostSliceT >= 0.5 && mood === 'idle' });
+    const me = Cake.mate, tp = me && Story.call(Cake, 'pose', me); // tadım
+    if (tp) Cake.stand(tp);
+    drawFriend(this.host, t, look, tp && tp.mood || mood, 'idle', 4, true, { cake: this.hostSliceT >= 0.5 && mood === 'idle' });
+    if (me && (me.stache || tp)) Story.call(Cake, 'face', F, me);
     ctx.restore();
   },
   guestTop(g) { return -FRIENDS[g.kind].top * PARTY_SC; },
@@ -5883,7 +6509,10 @@ const End = {
       const sc = PARTY_SC * (1 + step * 0.1);
       if (pass === 'skip') ell(g.x, g.y + step * 22 + 2, 50, 10, 0, 'rgba(0,0,0,0.2)');
       ctx.save(); ctx.translate(g.x + step * 10, g.y + step * 22 - g.hop - beat); ctx.scale(-sc, sc);
-      drawFriend(g.kind, t + g.home.x, g.look, g.mood, 'idle', 4, true, { cake: g.cake && g.mood === 'idle', balloon: pass });
+      const tp = Story.call(Cake, 'pose', g), mood = tp && tp.mood || g.mood; // tadım: duruşu ve yüzü pastadan
+      if (tp) Cake.stand(tp);
+      drawFriend(g.kind, t + g.home.x, g.look, mood, 'idle', 4, true, { cake: g.cake && mood === 'idle', balloon: pass });
+      if (pass === 'skip' && (g.stache || tp)) Story.call(Cake, 'face', FRIENDS[g.kind], g);
       ctx.restore();
     }
     if (this.puddleT > 0) { const a = clamp(this.puddleT, 0, 1); ctx.globalAlpha = a; ctx.lineWidth = 4; ctx.strokeStyle = OUT; ell(HOST.x - 20, HOST.y + 4, 110, 18, 0, '#74c0fc', true); ell(HOST.x - 50, HOST.y, 40, 5, 0, 'rgba(255,255,255,0.6)'); ctx.globalAlpha = 1; }
@@ -5902,7 +6531,9 @@ const End = {
     const ride = this.riding();
     ride.forEach((g, i) => { g.ly = towerH(ride, i); g.jy = car.hatLift * (0.5 + 0.3 * i) * 0.6; g.mood = this.phase === 'arrive' ? 'yay' : 'idle'; });
     ell(this.carX, PARTY_CAR.y + 2, 130, 16, 0, 'rgba(0,0,0,0.25)');
-    drawCar(car, this.carX, PARTY_CAR.y, PARTY_CAR.s, { t, noHat: ride.length > 0 });
+    const cp = Cake.wheels && Story.call(Cake, 'pose', Cake.wheels, true); // araba da pastanın tadını alır
+    ctx.save(); ctx.translate(this.carX, PARTY_CAR.y); if (cp) Cake.stand(cp);
+    drawCar(car, 0, 0, PARTY_CAR.s, { t, noHat: ride.length > 0 }); ctx.restore();
     drawTower(car, this.carX, PARTY_CAR.y, PARTY_CAR.s, ride, { t });
     // havada takla atanlar
     for (const g of this.guests) if (g.state === 'fly') {
@@ -5940,7 +6571,9 @@ const End = {
     this.drawJarHUD(t);
     // ipuçları: pastayı göster, anlatacak arkadaşın üstünde 💬
     if (this.phase === 'cake') {
-      ctx.save(); ctx.translate(CAKE.x, 230 + Math.abs(Math.sin(t * 4)) * 22); emoji('👇', 0, 0, 84); ctx.restore();
+      const sc = Story.cake, off = Math.abs(Math.sin(t * 4)) * 22; // tepesinde oyuncak ya da taç varsa el yandan gösterir
+      ctx.save(); if (sc && (sc.toy || sc.crown)) { ctx.translate(1128 + off, 330); ctx.rotate(Math.PI / 2); } else ctx.translate(CAKE.x, 230 + off);
+      emoji('👇', 0, 0, 84); ctx.restore();
     }
     for (const g of landed) if (g.picT > 0) {
       const a = clamp(g.picT / 0.3, 0, 1), k = easeOut(clamp((3.2 - g.picT) / 0.25, 0, 1)) * a;
@@ -5950,6 +6583,7 @@ const End = {
       ctx.beginPath(); ctx.moveTo(-14, 36); ctx.lineTo(-4, 66); ctx.lineTo(14, 36); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
       circ(0, 0, 46, '#fff', true); ctx.fillStyle = '#fff'; ctx.fillRect(-16, 30, 32, 12);
       if (g.ico === 'mud') { circ(-6, 4, 22, '#7a4a1e'); circ(16, -10, 10, '#7a4a1e'); circ(-22, -16, 8, '#9a6a3a'); circ(14, 18, 7, '#7a4a1e'); }
+      else if (TOPS[g.ico]) { ctx.rotate(Math.sin(t * 6) * 0.12); drawTopping(g.ico, 0, 0, 30, t); }
       else { ctx.rotate(Math.sin(t * 6) * 0.12); emoji(g.ico || '💬', 0, 2, 58); }
       ctx.restore();
     }
@@ -6140,7 +6774,7 @@ requestAnimationFrame(frame);
 
 // test / hata ayıklama için
 window.__game = { get scene() { return scene; }, Title, Garage, WheelStudio, Drive, End, car, go, P: () => P, drawCar, newCar, artCv, artClear, FRIENDS,
-  Story, Macera, ADV_T, Cake, Raccoon, Cave, Voice, Snd, LAYOUTS, LANES, buildCourse, drawTieredCake, ctxDepth: () => ctxDepth, touch(v) { touchUsed = v; }, updateP, keys,
+  Story, Macera, ADV_T, Cake, Raccoon, Cave, Voice, Snd, LAYOUTS, LANES, buildCourse, drawTieredCake, drawCakeMini, ctxDepth: () => ctxDepth, touch(v) { touchUsed = v; }, updateP, keys,
   // n. yarışı başlat; opts'takiler dayatılır: { ep: 'A'|'B'|'C', layout: 1-6, opening: 1-4, twist, match, chase, cave, host, theme, start: geri sayımı atla }
   race(n = 1, opts = {}) {
     Macera.n = n - 1;
