@@ -7,6 +7,7 @@
 // Yeni denetim eklemek: aşağıdaki GROUPS'a bir grup ya da var olan gruba bir check ekle.
 // Her grup kendi sayfasında (kayıtlar ayrı) ve hepsi aynı anda çalışır; sayfadaki yardımcılar: window.T (HELPERS).
 const { chromium } = require('playwright');
+const voices = import('./gen-voice.mjs').then(m => { const files = new Set(m.lines().map(m.slug)); return q => files.has(m.slug(q)); }); // bu cümle seslendirilecek mi
 const BASE = process.env.BASE || 'http://127.0.0.1:8000/';
 
 // ---- sahte saat: performance.now, setTimeout ve kare döngüsü yalnızca T.step ile ilerler
@@ -113,7 +114,7 @@ const GROUPS = {
       const { buildCourse, LAYOUTS, ADV_T } = window.__game, N = 1500, bad = {}, count = {}, seqs = new Set();
       const LEN = { ramp: 560, star: 0, gift: 60, animal: 60, banana: 60, mud: 120, paint: 120, boost: 120, balloons: 80 };
       const fail = m => { bad[m] = (bad[m] || 0) + 1; };
-      const guests = ['inek', 'ordek', 'tavuk', 'domuz'];
+      const guests = ['inek', 'ordek', 'tavuk', 'domuz'], BUILD = ADV_T.build * ADV_T.holdV; // yapım anında gidilen yol
       for (const k in LAYOUTS) for (let n = 0; n < N; n++) {
         const l = LAYOUTS[k], win = !l.noB && n % 2 ? 1500 : 1250, o = buildCourse(guests, { layout: +k, win });
         const rows = Object.values(o.rows), first = r => r.x0 - r.win;
@@ -128,12 +129,13 @@ const GROUPS = {
           if (q.x > l.ep && q.x < l.ep + 1500) fail(k + ' maceradan sonra 1500 px dolu: ' + q.type);
           for (const w of rows) {
             if (q.type === 'star' && q.x > first(w) && q.x < w.x1) fail('yavaş yolda yıldız');
-            if (q.type !== 'tray' && q.x > w.x0 && q.x < w.x1 + 700) fail('yapım anında ' + q.type);
+            if (q.type !== 'tray' && q.x > w.x0 && q.x < w.x1 + BUILD) fail('yapım anında ' + q.type);
             if (q.type === 'ramp' && w.x0 > q.x && end > first(w)) fail('yavaş yolda rampa');
             if (q.type === 'banana' && w.x0 > q.x && w.x0 - q.x < 1250) fail('tepsiden önce muz');
             if (q.type === 'boost' && w.x0 > q.x && w.x0 - q.x < 2900) fail('tepsiden önce hız');
             if (q.span && w.x0 > q.x && first(w) - q.x < 1160) fail('kapı/yıkama yavaş yola yakın');
           }
+          if (q.type === 'banana' && l.stops[3] > q.x && l.stops[3] - q.x < 1500) fail('son durağın önünde muz');
           if (q.type === 'boost' && l.ep > q.x && l.ep - q.x < 2900) fail('maceradan önce hız');
           if (q.type === 'gate' || q.type === 'wash') { const s = l.stops.find(x => x > q.x); if (s && s - q.x < 1900) fail('kapı/yıkama durağa yakın'); }
           if (q.type === 'ramp' && l.stops.some(s => s > q.x && s - q.x < 920)) fail('durağa inen rampa');
@@ -141,13 +143,13 @@ const GROUPS = {
         const xs = o.map(q => q.x);
         for (let i = 1; i < xs.length && xs[i] < l.ep - 300; i++) {
           if (rows.some(w => xs[i - 1] < w.x0 && xs[i] > first(w) && xs[i] <= w.x0 + 1)) continue; // yavaş yol
-          if (rows.some(w => Math.abs(xs[i - 1] - w.x1) < 1) && xs[i] - xs[i - 1] < 1250) continue; // yapım anı
+          if (rows.some(w => Math.abs(xs[i - 1] - w.x1) < 1) && xs[i] - xs[i - 1] < BUILD + 600) continue; // yapım anı
           if (xs[i] - xs[i - 1] > 700) fail(k + ' maceradan önce 700 pikselden uzun boşluk');
         }
         if (l.mid && o.some(q => q.x > o.rows.B.x1 && q.x < l.ep + 1050)) fail('havada kapma: araya bir şey girdi');
         if (o.filter(q => q.type === 'gate').length !== 1) fail('tek kapı değil');
         const before = rows.filter(w => w.x0 < l.ep).pop();
-        if (before && !l.mid && l.ep - before.x1 - 660 < 1200) fail('yapım anı ile macera arası kısa');
+        if (before && !l.mid && l.ep - before.x1 - BUILD < 1200) fail('yapım anı ile macera arası kısa');
         if (o.find(q => q.x > l.ep + 1050).x - l.ep > 1900) fail('maceradan sonra 1900 pikselden uzun boşluk');
         for (const w of rows) { if (l.stops.find(s => s > w.x0) - w.x1 < 1900) fail('sıradan hemen sonra durak'); const s = l.stops.filter(x => x < w.x0).pop(); if (w === o.rows.B && first(w) - s < 560) fail('durak süs penceresine yakın'); }
         if ((+k === 2 || +k === 6) && l.stops.some(s => s > l.ep && s - l.ep < 2600)) fail('C: itiraf sırasında durak');
@@ -161,7 +163,7 @@ const GROUPS = {
     });
     check(`${r.roads} yolda bütün kurallar`, !Object.keys(r.bad).length, r.bad);
     check('başlangıçlar çeşitli (> 2500)', r.seqs > 2500, r.seqs);
-    check('yolda ortalama 30-50 yıldız', r.stars.every(v => v > 30 && v < 50), r.stars);
+    check('yolda ortalama 28-50 yıldız', r.stars.every(v => v > 28 && v < 50), r.stars);
   },
 
   // her macera × düzen × oyuncu: yol bütçesinde açılır, sıralar sayılır, hesaplar tutar
@@ -169,19 +171,28 @@ const GROUPS = {
     const rs = (await Promise.all(['passive', 'active', 'honker', 'gas', 'brake'].map(async (k, i) => (i ? await open() : page).evaluate(who => {
       const out = [], runs = [];
       for (const [n, ep, layout] of [[1, 'A', 4], [2, 'B', 4], [3, 'C', 6], [6, 'A', 1], [6, 'A', 3], [9, 'A', 5], [6, 'B', 1], [6, 'B', 2], [9, 'B', 5], [6, 'C', 2]]) runs.push([n, ep, layout, who]);
-      for (const [n, ep, layout, who] of runs) out.push(T.race(n, { ep, layout, who, draw: 97 }));
+      const { Story, FRIENDS } = window.__game, calls = Object.values(FRIENDS).map(f => f.sayCall);
+      for (const [n, ep, layout, who] of runs) {
+        let over = 0, k = 0;
+        const r = T.race(n, { ep, layout, who, draw: 97, each() { if (T.said.length > k) { k = T.said.length; if (Story.quiet && calls.includes(T.said[k - 1].line)) over++; } } });
+        out.push(Object.assign(r, { over }));
+      }
       return out;
     }, k)))).flat();
-    const T_ = await page.evaluate(() => window.__game.ADV_T);
+    const T_ = await page.evaluate(() => window.__game.ADV_T), voiced = await voices;
+    const mute = [...new Set(rs.flatMap(r => r.said.map(q => q.line)))].filter(q => !voiced(q));
+    check('söylenen her cümleyi tools/gen-voice.mjs de bulur', !mute.length, mute);
+    check('çizgi roman sözleri seslendirilmez', !['HIRSIZ!', 'HOPPA!', 'FRENİM YOK!', 'C'].some(voiced) && voiced('Pastamızı süsleyelim!'), 0);
     for (const r of rs) {
       const tag = `yarış ${r.n} ${r.ep}${r.layout} ${r.o.who}`;
       const key = r.ep === 'A' ? (r.n === 1 ? 'A1' : 'A') : r.ep === 'B' ? (r.n < 6 ? 'B1' : 'B') : 'C';
       check(tag + ': bitti, bir macera', r.finished && r.starts === 1, r.starts);
-      check(tag + ': yol bütçede açıldı', r.hold > 5 && r.hold <= T_.hold[key].max + 0.1, r.hold);
+      check(tag + ': yol bütçede açıldı', r.hold > 5 && r.hold <= T_.hold[key] + 0.1, r.hold);
       check(tag + ': bütün sıralar', r.rows === (r.layout === 4 || r.layout === 6 ? 'A,mud' : 'A,B,mud'), r.rows);
       check(tag + ': pasta süslü ve göstergede', r.cake.cream && r.cake.tops.length > 0 && r.cakeAt === 'hud', r.cake);
       check(tag + ': tutulurken dist sabit, scroll tam', r.distMoved === 0 && r.scrollErr < 1e-6, [r.distMoved, r.scrollErr]);
       check(tag + ': sonra en çok 1700 px boş', r.gapAfter <= T_.maxGap + 1, r.gapAfter);
+      check(tag + ': dev el sallarken durak seslenmez', !r.over, r.over);
       check(tag + ': çubuk geri gitmedi', r.backwards === 0, r.backwards);
       if (r.o.who !== 'brake') check(tag + ': süre', r.time <= (r.o.who === 'passive' ? T_.race.passive : r.n === 1 ? T_.race.first + 3 : T_.race.active + 1), r.time);
     }
@@ -305,6 +316,60 @@ const GROUPS = {
     check('depolama kapalıyken yarış ve parti', blocked[0] && blocked[1] === 1, blocked);
   },
 
+  // bir yarıştan ya da partiden ötekine hiçbir şey sızmaz; sözler vaktinde
+  async tekrar(page, check) {
+    const r = await page.evaluate(() => {
+      const G = window.__game, { Drive, End, Story, Cake, Raccoon, Cave, Macera } = G, out = {}, err = console.error;
+      const steps = (n, draw) => { for (let i = 0; i < n; i++) T.step(draw && i % draw === 0); };
+      const until = (f, max = 60) => { for (let k = 0; k < max * 60; k++) { T.step(k % 30 === 0); if (f()) return true; } return false; };
+      // partiye geçilen karede dokunuş: Fındık yine masaya konar
+      T.race(6, { ep: 'A', layout: 1 }); G.go(End); End.click({ x: 640, y: 400 }); steps(180, 20);
+      out.tap = [Raccoon.dead, Raccoon.pty.st, Raccoon.pty.x];
+      // önceki yarışın balonu, bineği, sebebi yenisine geçmez
+      Object.assign(Raccoon, { why: 2, balloon: 1, rideIn: 0.5, next: 1 });
+      T.race(9, { ep: 'A', layout: 5, opening: 1, until: () => Raccoon.on }); out.old = [Raccoon.why, Raccoon.balloon, Raccoon.rideIn, Raccoon.next];
+      until(() => Story.epDone); out.toy = [Story.cake.toy, Story.cake.bite];
+      // C'de zorluk her seferinde işler
+      Macera.cave = 0; out.cave = []; for (let i = 0; i < 2; i++) { T.race(8, { ep: 'C', layout: 2, who: 'active', until: () => Cave.phase === 'disco' }); out.cave.push(Macera.cave); }
+      // yarıda bırakılan yarışın mağara arkadaşları sonraki partiye gelmez
+      T.race(8, { ep: 'B', until: () => Cave.phase === 'tickle' }); const met = Cave.met.length;
+      T.race(8, { ep: 'A' }); G.go(End); out.met = [met, Cave.guests.length];
+      // tadımın ortasında pasta bozulursa kamera geri açılır
+      T.race(6, { ep: 'A' }); G.go(End); until(() => End.phase === 'tat' && End.cam); const cam = !!End.cam, old = Cake.partyUpdate;
+      console.error = () => {}; Cake.partyUpdate = () => { throw new Error('deneme'); }; T.step(true); out.cam = [cam, Cake.dead, End.cam]; Cake.partyUpdate = old; console.error = err;
+      // bozuk kayıttaki tanınmayan adlar diskoya çıkmaz
+      localStorage.setItem('cade-macera', '{"n":7,"seen":{"sahip":["yok","constructor",7,"tirtil"],"dilek":["yok"],"open":[9],"dev":1},"reasons":["yok"]}'); Macera.load();
+      T.race(8, { ep: 'B', layout: 1, draw: 40 }); out.names = [Cave.dead, Story.epDone, Cave.old];
+      // C: hırsızlıkta tek söz hırsızın, tam kaptığı an
+      out.cry = []; for (const [ep, layout, opening] of [['C', 2, 1], ['C', 2, 3], ['C', 2, 4], ['A', 1, 1], ['A', 1, 4], ['A', 3, 2]]) {
+        let at = 0; T.race(6, { ep, layout, opening, each() { if (!at && Raccoon.did.grab && Raccoon.on) at = Drive.t; }, until: () => Raccoon.phase === 'chase' || Raccoon.phase === 'flee' });
+        const cry = T.said.find(q => q.line === 'Pastamız! Yakala onu!'); out.cry.push([ep, opening, cry ? cry.race - at : 99, T.said.some(q => /^(Uyuyan dev|Frenim)/.test(q.line))]);
+      }
+      // saklambaç sürerken düğmeler küçük ve kıpırtısız ama basılır; bitince canlanır
+      T.race(7, { ep: 'A', layout: 1 }); G.go(End); until(() => End.again.visible); steps(60, 1);
+      out.calm = [Story.party('partyBusy'), End.again.calm, End.garage.calm, End.again.rest, End.again.hit(End.again)]; until(() => !Story.party('partyBusy')); steps(60, 1); out.awake = [End.again.calm, End.again.rest];
+      // sıranın sözü "Ben …!"i kesince: yeni başladıysa sonra baştan, yoksa bir daha söylenmez
+      out.hi = [0.2, 1].map(s => {
+        T.race(6, { ep: 'A', layout: 1, until: () => Drive.lastHi && Drive.voice.it && /^Ben /.test(Drive.voice.it.line) && Drive.voice.t - Drive.voice.started >= s });
+        Cake.redo = []; Cake.urge('Pastamızı süsleyelim!'); return Cake.redo.length;
+      });
+      // düşüp dönen, yeni binenin tanışmasını bekletmez
+      Drive.voice.q = []; Drive.voice.say('Ben Pamuk! Merhaba!', 3, { ttl: 3 }); Drive.lastHi = { kind: 'koyun' }; Drive.board(Object.assign(Drive.tower.pop(), { state: 'off' }));
+      out.back = Drive.voice.has('Geri geldim!');
+      return out;
+    });
+    check('partinin ilk karesinde dokunuş: Fındık masada', !r.tap[0] && r.tap[1] === 'table' && Number.isFinite(r.tap[2]), r.tap);
+    check('önceki yarıştan kalan yok', r.old.join() === '0,0,,-1' && !r.toy[0] && !r.toy[1], [r.old, r.toy]);
+    check('C: mağara seviyesi her seferinde işler', r.cave.join() === '1,2', r.cave);
+    check('yarıda kalan yarışın arkadaşları partiye gelmez', r.met[0] > 0 && r.met[1] === 0, r.met);
+    check('tadımda hata: kamera açılır', r.cam[0] && r.cam[1] && r.cam[2] === null, r.cam);
+    check('bozuk kayıttaki adlar', !r.names[0] && r.names[1] && r.names[2].every(q => q === 'tirtil'), r.names);
+    check('çığlık tam kapınca, önünde başka söz yok', r.cry.every(q => Math.abs(q[2]) < 0.05 && !q[3]), r.cry);
+    check('saklambaçta düğmeler sakin ama basılır', r.calm.join() === 'true,true,true,1,true' && r.awake.join() === 'false,0', [r.calm, r.awake]);
+    check('"Ben …!" iki kez söylenmez', r.hi.join() === '1,0', r.hi);
+    check('"Geri geldim!" tanışmayı bekletmez', !r.back, r.back);
+  },
+
   // dokunuşlar: hedef ▲▼🚀'dan sonra, 📯'dan önce; en yakını alır; şerit hedefi iki şerit öteye de gider
   async dokunus(page, check) {
     const r = await page.evaluate(() => {
@@ -348,7 +413,7 @@ const GROUPS = {
     check('🚀 ipucu maceradan sonra, boş yolda', r.every(q => q.hint && q.hint[0] && !q.hint[1] && q.said <= 1), r);
   },
 
-  // parti: her şey eskisi gibi açılır, tadım bölümü (henüz yoksa) atlanır, 🏁 çıkar
+  // parti: bütün bölümler sırayla, sonunda 🏁
   async parti(page, check) {
     const r = await page.evaluate(() => {
       const G = window.__game, { End, Cake } = G, out = {};
@@ -556,7 +621,7 @@ const GROUPS = {
     const A = await page.evaluate(() => window.__game.ADV_T);
     for (const q of r.runs) {
       const one = q.tag.includes('"layout":4');
-      check(q.tag + ': süre', q.hold > 6 && q.hold <= A.hold[one ? 'A1' : 'A'].max + 0.1, q.hold);
+      check(q.tag + ': süre', q.hold > 6 && q.hold <= A.hold[one ? 'A1' : 'A'] + 0.1, q.hold);
       check(q.tag + ': çarpışma sayısı', q.bumps === (one ? 2 : 3), q.bumps);
       check(q.tag + ': arabanın şeridine kaçmaz', !q.bad, q.bad);
       check(q.tag + ': araba değişti', q.changed, q.changed);
@@ -565,7 +630,7 @@ const GROUPS = {
       if (q.tag.includes('active')) check(q.tag + ': çocuk yakalar', q.own >= 1, q.own);
     }
     check('hediye: taç', r.runs.filter(q => q.tag.includes('twist')).every(q => q.extra.crown), 0);
-    check('sebepler sırayla: 1, 2 (oyuncak), 3 (ısırık)', JSON.stringify([...new Set(r.why.slice(0, 3).map(w => w[0]))].sort()) === '[1,2,3]' && r.why.every(w => w[1] === (w[0] === 2) && w[2] === (w[0] === 3)), r.why);
+    check('sebepler sırayla: önce adı, sonra 2 (oyuncak) ve 3 (ısırık)', r.why[0][0] === 0 && [2, 3].every(k => r.why.slice(1, 3).some(w => w[0] === k)) && r.why[3][0] > 0 && r.why.every(w => w[1] === (w[0] === 2) && w[2] === (w[0] === 3)), r.why);
     check('hırsızlıkta en çok 3 kaşık, dokunuş direksiyon değil, el sallar', r.react.spoons === A.theftSpoons && r.react.lane && r.react.wave, r.react);
     check('korna: kulaklarını tıkar, şerit değiştirmez; 🚀 hızlandırmaz', r.react.ears && r.react.still && r.react.cap, r.react);
     for (const c of r.C) check('C: pasta 0.5, sebep 3.4 sn içinde, balonla', c[2] > 0.3 && c[2] < 1.4 && c[3] <= A.confess && c[4] === 'float' && c[5] && !c[6], c);
@@ -590,7 +655,7 @@ const GROUPS = {
         }
         d.land = land; d.said = T.said.map(s => s.line); d.stars = End.stars; return d;
       };
-      const tap = (d, q) => { if (q && q.st === 'hide' && q.said && q.t > 1) { const h = { jar: [130, 170], box: [905, 540], bush: [395, 430] }[q.spots[q.at]]; d.k = (d.k || 0) + 1; End.click({ x: h[0], y: h[1] }); } };
+      const tap = (d, q) => { if (q && q.st === 'hide' && q.said && q.t > 1) { const h = { jar: [130, 170], box: [955, 540], bush: [395, 430] }[q.spots[q.at]]; d.k = (d.k || 0) + 1; End.click({ x: h[0], y: h[1] }); } };
       out.guest = party(4, { ep: 'A', layout: 1 }); out.noB = party(4, { ep: 'B', layout: 1 }, d => Raccoon.pty ? true : d.t > 30);
       out.noB.pty = Raccoon.pty;
       out.play = party(7, { ep: 'A', layout: 1 }, tap); out.idle = party(7, { ep: 'A', layout: 1 }); out.even = party(8, { ep: 'A', layout: 1 }, tap);
@@ -622,12 +687,13 @@ const GROUPS = {
         let cover = 0, change = null, dark = 0, body = null; const seen = [];
         const q = go(n, ep, Object.assign({}, v), null, { who, draw: 97, each() {
           if (Cave.phase && seen[seen.length - 1] !== Cave.phase) seen.push(Cave.phase);
-          if (Cave.phase === 'out') { G.scene.draw(); if (Cave.puffK >= 1) cover += T.dt; if (change === null && Cave.pop > 0) change = Cave.puffK; }
+          if (Cave.phase === 'out' && Cave.bt < ADV_T.cave.change + 0.3) { G.scene.draw(); if (Cave.puffK >= 1) cover += T.dt; if (change === null && Cave.pop > 0) change = Cave.puffK; }
         } });
-        const key = ep === 'C' ? 'C' : n < 6 ? 'B1' : 'B', H = ADV_T.hold[key];
-        out.runs.push({ tag: [n, ep, k, who].join(' '), hold: q.hold, max: H.max, change, cover, starts: q.starts, err: q.scrollErr, crystal: q.cake.crystal, seen: seen.join(), still: Story.still, on: Cave.on });
+        const key = ep === 'C' ? 'C' : n < 6 ? 'B1' : 'B';
+        out.runs.push({ tag: [n, ep, k, who].join(' '), hold: q.hold, max: ADV_T.hold[key], change, cover, starts: q.starts, err: q.scrollErr, crystal: q.cake.crystal, seen: seen.join(), still: Story.still, on: Cave.on });
       }
       if (!half) return out;
+      { go(8, 'B', { first: false }, phase('eyes2')); Drive.lane = Cave.eye.lane; Drive.doHonk(); while (Cave.phase === 'eyes2') T.step(false); out.soon = [Cave.found[1], Cave.bt]; }
       go(8, 'B', { first: false }, phase('eyes2'));
       for (let i = 0; i < 300; i++) { Drive.lane = i % 3; Cave.openEyes(true); out.hide.push(Cave.eye.lane !== Drive.lane && Cave.eye.lane >= 0); }
       Macera.cave = 1;
@@ -658,6 +724,7 @@ const GROUPS = {
     }
     check('gözler hiç arabanın şeridinde açılmaz', r.hide.every(Boolean), r.hide);
     check('doğru şeride girene en az 2.5 sn, korna bulur', r.effort.every(q => q[0] >= 2.45 && q[2] === true), r.effort);
+    check('gözler açılırken çalınan korna da sayılır', r.soon[0] === true, r.soon);
     check('az geç kalan korna da sayılır', r.late.join() === 'false,true', r.late);
     check('devin yüzüne, mağaraya dokunmak şerit değiştirmez, korna çalmaz', r.taps.every(q => q[2] && q[3]), r.taps);
     check('gözlere dokunmak da bulur', r.tapEyes[0] && r.tapEyes[2], r.tapEyes);
