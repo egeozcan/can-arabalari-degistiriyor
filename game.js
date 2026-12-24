@@ -642,7 +642,8 @@ const VOICE_OF = {
 };
 
 // ---- sahne anlatıcısı: cümleler sıraya girer, hiçbiri yarıda kesilmez (yalnızca "laf"lar kesilebilir).
-// Önem: 3 tanışma (yeni binenin "Ben …!"i, ilk boşlukta) · 2 hikâye (arkadaşlar, başla, bitiş) · 1 olay (kapı, hediye, renk…) ·
+// Önem: 3 tanışma (yeni binenin "Ben …!"i, ilk boşlukta) · 2.5 yolda bekleyenin çağrısı ("Beni de al!") ·
+// 2 hikâye (arkadaşlar, başla, bitiş) · 1 olay (kapı, hediye, renk…) ·
 // 0 laf ("Hoop!", "Zıpla!"…).
 // Her cümle en çok bekleme süresi (ttl) kadar sırada bekler, dolarsa düşer. Sıra önce öneme göredir; daha az önemli
 // ama kısa ömürlü bir tepki ("Kırmızı!") ancak arkasındaki önemli cümlelerin hepsi yine vaktinde söylenebilecekse öne geçer.
@@ -657,7 +658,7 @@ class Narrator {
     if (o.ok && !o.ok()) return false;
     const it = { line, pri, until: this.t + (o.ttl != null ? o.ttl : pri === 2 ? 8 : 1.2), ok: o.ok, f: o.f, who: o.who };
     const busy = this.busy(), lafOld = busy && this.cur === 0 && this.t - this.started > LAF_YOUNG;
-    if (o.now || (!busy && !this.q.length) || (lafOld && pri > 0)) { this.play(it, true); return true; }
+    if (o.now || (!busy && !this.q.length) || (lafOld && pri > 0 && !this.q.some(q => q.pri > pri))) { this.play(it, true); return true; }
     if (pri === 0) {
       // laf, başka bir lafın üstüne hemen gelebilir (Voice'un kendi 0.9 sn sınırıyla); yoksa kısa süre bekler
       if (busy && this.cur === 0 && !this.q.length) { this.play(it, false); return true; }
@@ -690,7 +691,7 @@ class Narrator {
     const top = q.reduce((m, it) => Math.max(m, it.pri), 0);
     for (const it of q) {
       if (it.pri === top) return it;
-      if (it.pri === 0 || top === 3) continue; // laf önemli cümleyi, hiçbir şey tanışmayı bekletmez
+      if (it.pri === 0 || top > 2) continue; // laf önemli cümleyi, hiçbir şey tanışmayı ve çağrıyı bekletmez
       let t = this.t + Voice.est(it.line) + NARR_GAP, fits = true;
       for (const h of q) if (h.pri > it.pri) { if (t > h.until) { fits = false; break; } t += Voice.est(h.line) + NARR_GAP; }
       if (fits) return it;
@@ -700,7 +701,8 @@ class Narrator {
   update(dt) {
     this.t += dt;
     if (!this.q.length) return;
-    if (this.busy()) { this.idle = 0; return; }
+    const cut = this.cur === 0 && this.t - this.started > LAF_YOUNG && this.q.some(it => it.pri === 2.5); // çağrı lafı bekletmez, keser
+    if (this.busy() && !cut) { this.idle = 0; return; }
     this.idle += dt;
     if (this.idle < NARR_GAP) return;
     this.q = this.q.filter(it => this.live(it));
@@ -3890,16 +3892,17 @@ const laneScale = y => 0.56 + (y - LANES[0]) / (LANES[2] - LANES[0]) * 0.12;
 const GARDEN = 17200; // partinin manzarası: yolun boyu değişse de ağaçlar, evler yerinden oynamasın
 
 /* Yolun altı düzeni. ep: macera yeri · yap: yapışkan topun beklediği yer, bitişe kadar yol onundur · stops: duraklar · spec: sihirli kapı ve yıkama ·
-   show: sürpriz gösteri · either: ikinci spec ile show aynı yer; araba topla dönecekse kapı ya da yıkama, dönmeyecekse gösteri olur (her yarışta bir sürpriz) ·
-   fill: serbest yerler · A/B: krema ve süs arabalarının yeri · noB: süs sırası yok (ilk üç yarış) · early: macera en başta
+   show: sürpriz gösteri · fill: serbest yerler · A/B: krema ve süs arabalarının yeri · noB: süs sırası yok (ilk üç yarış) · early: macera en başta
    1 ve 2 her zamanki yol (2'de maceradan sonra uzun boş yol: C hep onu kullanır) · 3: pasta havada kapılır · 4 ve 6: 1 ve 2'nin süssüz hâli · 5: önce macera
-   4 ilk yarışın yoludur: son arkadaştan hırsıza kadar beş saniye sakin */
+   4 ilk yarışın yoludur: son arkadaştan hırsıza kadar beş saniye sakin, ikinci kapı ya da yıkama hırsızdan sonra */
 const LAYOUTS = {
-  1: { yap: 14750, ep: 11850, stops: [1450, 7000, 13350, 16600], spec: [2130, 13950], show: 13910, either: true, fill: [[10480, 11400], [15340, 16170]] },
-  2: { yap: 14750, ep: 13100, stops: [1450, 7000, 11400, 16600], spec: [2130, 12180], show: 11960, either: true,
-    fill: [[10480, 10880], [11640, 11820], [12500, 12690], [15340, 16170]] },
-  3: { yap: 14350, mid: true, ep: 10050, stops: [1450, 7000, 11700, 16600], spec: [2130, 12500], show: 12300, either: true, fill: [[12850, 13850], [15050, 16150]] },
-  4: { yap: 13800, noB: true, ep: 11850, stops: [1450, 7000, 9300, 16600], spec: [2130], show: 7700, fill: [[8020, 9000], [9700, 10700], [15050, 16150]] },
+  1: { yap: 14750, ep: 11850, stops: [1450, 7000, 13350, 16600], spec: [2130, 10830], show: 13910,
+    fill: [[10480, 10700], [11020, 11520], [15340, 16170]] },
+  2: { yap: 14750, ep: 13100, stops: [1450, 7000, 11400, 16600], spec: [2130, 12650], show: 11960,
+    fill: [[10480, 11000], [11640, 11820], [15340, 16170]] },
+  3: { yap: 14350, mid: true, ep: 10050, stops: [1450, 7000, 11700, 16600], spec: [2130, 13600], show: 12300, fill: [[12850, 13480], [15050, 16150]] },
+  4: { yap: 14050, noB: true, ep: 11850, stops: [1450, 7000, 9600, 16600], spec: [2130, 13350], show: 7700,
+    fill: [[8020, 9300], [9900, 10700], [14750, 16150]] },
   5: { yap: 14980, early: true, A: 7650, B: 12950, ep: 3550, stops: [1450, 5350, 10000, 16600], spec: [14300], show: 8950,
     fill: [[5700, 6250], [10300, 11200], [15500, 16170]] },
   6: { yap: 14750, noB: true, ep: 13100, stops: [1450, 7000, 11100, 16600], spec: [2130, 9200], show: 11800, fill: [[7620, 8640], [9600, 10700], [15340, 16170]] },
@@ -3920,9 +3923,8 @@ function dealCourse(guests, layout, win, ball) {
   // araba topla dönecekse son durak ve çamur sırası öne gelir, dönüşün önü ardı boş kalır
   if (turn) { l.stops = [...l.stops.slice(0, 3), turn.stop]; l.fill = l.fill.map(([a, b]) => [a, Math.min(b, turn.row - 150)]); }
   // her yarışta bir sürpriz gösteri: sıcak hava balonundan yıldız yağmuru ya da yolu kaplayan hayvan geçidi. Yanında başka şey olmaz
-  const show = !(l.either && turn), hotair = Math.random() < 0.5, end = l.show + (hotair ? 720 : 320);
-  if (l.either) l.spec = show ? l.spec.slice(0, 1) : l.spec;
-  if (show) l.fill = l.fill.map(([a, b]) => [a < end && b > l.show - 60 ? end : a, b]);
+  const hotair = Math.random() < 0.5, end = l.show + (hotair ? 720 : 320);
+  l.fill = l.fill.map(([a, b]) => [a < end && b > l.show - 60 ? end : a, b]);
   const A = (l.A || 4700) + rand(-120, 120), B = l.noB ? -9999 : (l.B || 9180) + rand(-120, 120);
   const add = (type, x, lane, extra = {}) => o.push(Object.assign({ type, x, lane, t: rand(0, 10) }, extra));
   const star = (x, lane, h = 45) => o.push({ type: 'star', x, lane, h });
@@ -3965,10 +3967,10 @@ function dealCourse(guests, layout, win, ball) {
     put(third, 6000); used.push(third);
     if (third !== 'ramp') { const last = pick(['gift', 'animal', 'balloons', 'mp'].filter(k => k !== third)); put(last, 6450); used.push(last); }
   }
-  if (show && hotair) {
+  if (hotair) {
     add('hotair', l.show + 280, 0, { dy: -10, deco: true });
     for (let i = 0; i < 9; i++) star(l.show + i * 70, [0, 1, 2, 1][i % 4], 45 + (i % 2) * 40);
-  } else if (show) shuffle(ANIMALS).slice(0, 3).forEach((kind, k) => beast(l.show + 120 + k * 30, k, kind, { parade: true }));
+  } else shuffle(ANIMALS).slice(0, 3).forEach((kind, k) => beast(l.show + 120 + k * 30, k, kind, { parade: true }));
 
   // önce henüz çıkmamış olanlar (hepsi en az bir kez), sonra rastgele birkaç şey daha
   const slots = [], miss = [];
@@ -3978,8 +3980,10 @@ function dealCourse(guests, layout, win, ball) {
   const rampOk = x => l.fill.some(([a, b]) => x >= a && x + 560 <= b + 100) && !l.stops.some(s => s > x && s < x + 920) && !before(x + 560, 1250); // rampadan inişi durağa denk gelmesin
   const take = ok => { const c = slots.filter(ok); if (!c.length) return null; const x = pick(c); slots.splice(slots.indexOf(x), 1); return x; };
   // son durağın hemen önünde ve durakların hemen ardında muz olmaz: düşenin sözleri orada binenin "Ben …!"ini düşürmesin
-  const bananaOk = x => !before(x, l.noB ? 2400 : 1250) && l.stops[3] - x >= 1500 && !l.stops.some(s => x > s && x < s + 500);
-  for (const [type, ok] of [['ramp', rampOk], ['boost', x => !before(x, 2900)], ['banana', bananaOk], ['animal', x => !nearStop(x)], ['gift', yes], ['balloons', yes], ['mp', yes]]) {
+  // 4'te üçüncü arkadaş ikincinin az ardında bekler: aralarında muz ve hız olmaz ki "Beni de al!" demeye vakti kalsın
+  const hurry = x => l.stops[2] - l.stops[1] < 3000 && x > l.stops[1] && x < l.stops[2];
+  const bananaOk = x => !hurry(x) && !before(x, l.noB ? 2400 : 1250) && l.stops[3] - x >= 1500 && !l.stops.some(s => x > s && x < s + 500);
+  for (const [type, ok] of [['ramp', rampOk], ['boost', x => !hurry(x) && !before(x, 2900)], ['banana', bananaOk], ['animal', x => !nearStop(x)], ['gift', yes], ['balloons', yes], ['mp', yes]]) {
     if (used.includes(type) && (turn || (type !== 'gift' && type !== 'animal'))) continue; // yolu kısalan yarışta her şeyden birer tane
     const x = take(ok);
     if (x === null) { miss.push(type); continue; }
@@ -3994,7 +3998,7 @@ function dealCourse(guests, layout, win, ball) {
   // 260 pikselden büyük her boşluğa 3-6 yıldızlık iz
   const busy = o.filter(q => q.type !== 'star').map(q => q.type === 'stop' ? [q.x - 260, q.x + 260] : q.span ? [q.x - 300, q.x + 300]
     : q.type === 'tray' ? [q.x - rows[q.rowId].win, q.x + (q.lane === 0 ? 1060 : 160)] : [q.x - 110, q.x + (OBJ_LEN[q.type] || 60) + 80]);
-  if (show) busy.push([l.show - 60, end]);
+  busy.push([l.show - 60, end]);
   busy.push([l.ep - 400, l.ep + 1500], [16950, COURSE_LEN]);
   busy.sort((a, b) => a[0] - b[0]);
   let from = 1700;
@@ -4276,8 +4280,8 @@ const Story = {
     for (const m of this.mods()) if (m.on && m.mood) try { const v = m.mood(i, r); if (v) return v; } catch (e) { this.fail(e, m); }
     return null;
   },
-  // dev el sallarken ve top yeni yapışmışken sıradaki durak seslenmez
-  get quiet() { return (Cave.phase === 'out' && Cave.sinkT < 0) || (Yapis.rolling && Yapis.rollT < 2.5); },
+  // dev el sallarken sıradaki durak seslenmez
+  get quiet() { return Cave.phase === 'out' && Cave.sinkT < 0; },
 
   // ---- sıralar
   // tepsi alındı (Drive.collide): seçim yalnızca buradan pastaya geçer
@@ -7914,7 +7918,8 @@ const YAP = {
   // tekme far kadar uzağa atar; çocuk önünü görsün diye büyük topu daha az, again sn içinde yinelenirse short katı
   kickV: 2050, far: 340, see: 380, again: 2, short: 0.55,
   col: 300, gap: 230, end: 17980, // yoldaki sıralar: ilki toptan ne kadar sonra, araları, sonuncunun en uzak yeri
-  turn: { row: 15900, stop: 16400, x: 16880, last: 16970, len: 460, clear: [16700, 17640], cap: 440, after: 410 }, // arabanın döndüğü yarış
+  // arabanın döndüğü yarış. calm: dönüşten bu kadar önce tekme biter (sakızı toplanmadan dönerse top bir karede sıçrardı)
+  turn: { row: 15900, stop: 16400, x: 16880, last: 16970, len: 460, clear: [16700, 17640], cap: 440, after: 410, calm: 360 },
   choir: 0.2, hit: 0.95, play: 1.1, rest: 0.6, wait: 5, // koronun arası · bitişte çarpma anı, her yeni dokunuşun kattığı süre, en çok
 };
 const YAP_SKIN = { // manzaraya göre [açığı, rengi, koyusu]: sakız, karamel, ay, kartopu
@@ -8033,23 +8038,28 @@ function yapFace(r, t) { const q = Yapis.pty; drawYapis(0, r * 0.06, r * 0.86, t
 function guestFace(r, t) { const q = Yapis.pty; if (q && q.guest) { ctx.translate(0, r * 0.8); ctx.scale(r / 44, r / 44); drawThing(q.guest, t); } }
 
 /* Topun yolu: 230 pikselde bir, iki şeritte iki başka şey, üçüncüsünde yıldız ya da boşluk. İlk sırada şapka, süs ve tekerlek yan yana: araba hangi
-   şeritte olursa olsun bir şey yapışır. Kenar şeritte en az bir hayvan (kornayla çağrılsın diye) ve varsa konuk hep olur.
+   şeritte olursa olsun bir şey yapışır. Aynı şerit art arda iki sıra eşyasız kalmaz: hep ortadan giden çocuk da toplar.
+   Kenar şeritte en az bir hayvan (kornayla çağrılsın diye) ve varsa konuk hep olur.
    o: dağıtılan yol (dealCourse), l: düzeni, ball: Yapis.deal'in seçtikleri */
 function dealThings(o, l, { turn, family, guest }) {
   const near = (q, x, lane) => (q.span ? Math.abs(q.x - x) < 90 : q.rowId === 'mud' ? Math.abs(q.x - x) < 130
     : q.lane === lane && x > q.x - 120 && x < q.x + (OBJ_LEN[q.type] || 0) + 100);
   const free = (x, lane) => !(turn && x > YAP.turn.clear[0] && x < YAP.turn.clear[1]) && !o.some(q => near(q, x, lane));
   const kind = () => (family && Math.random() < 0.7 ? family : pick(['hat', 'top', 'wheel']));
+  const hungry = [0, 0, 0]; // şeritler kaç sıradır eşyasız: en acıkanlar önce doyar
   let beast = null;
   for (let x = l.yap + YAP.col, c = 0; x < YAP.end; x += YAP.gap, c++) {
-    const kinds = c ? [kind(), kind()] : shuffle(['hat', 'top', 'wheel']), lanes = shuffle([0, 1, 2]);
+    const kinds = c ? [kind(), kind()] : shuffle(['hat', 'top', 'wheel']), lanes = shuffle([0, 1, 2]).sort((a, b) => hungry[b] - hungry[a]);
     const e = !beast && c > 2 ? lanes.findIndex((lane, i) => lane !== 1 && free(x + i * 45, lane)) : -1;
-    if (e >= 0) { kinds[e] = 'animal'; if (e > 1) kinds[0] = ''; }
+    if (e >= 0) { kinds[e] = 'animal'; if (e > 1) kinds[1] = ''; }
     lanes.forEach((lane, i) => {
       const at = x + i * 45, k = kinds[i];
+      hungry[lane]++;
       if (!free(at, lane)) return;
-      if (k) o.push({ type: 'thing', x: at, lane, t: rand(0, 10), it: { k, i: THINGS[k].any() } });
-      else if (Math.random() < 0.4) o.push({ type: 'star', x: at, lane, h: 45 });
+      if (k) {
+        hungry[lane] = 0;
+        o.push({ type: 'thing', x: at, lane, t: rand(0, 10), it: { k, i: THINGS[k].any() } });
+      } else if (Math.random() < 0.4) o.push({ type: 'star', x: at, lane, h: 45 });
       if (i === e) beast = o[o.length - 1];
     });
   }
@@ -8093,6 +8103,7 @@ const Yapis = {
   },
   get full() { return this.w / (YAP.full * this.easy); }, // 1: dolu
   get rolling() { return this.on && this.mode === 'roll'; },
+  get tied() { return this.turnT > 0 || (this.turn && Drive.dist + CARX > YAP.turn.x - YAP.turn.calm); }, // araba yapışacak: top burnunda kalır
   get landing() { return this.on && this.mode === 'end' && this.burst; }, // patladı: saçılanlara dokunulur, 📯 yine görünür
   // 🚀 ipucu: arabanın döndüğü yarışta toptan önce, ötekilerde top iki şey topladıktan sonra (ilk basış en komik cevabı alsın);
   // kimse düşmemiş, uçmuyorken
@@ -8156,7 +8167,7 @@ const Yapis = {
   },
   // çocuk topladıkça büyür; doyunca geğirir ve dev olur
   grow(dt) {
-    if (!this.dev && this.w >= YAP.dev * this.easy && !this.turnT) this.burp();
+    if (!this.dev && this.w >= YAP.dev * this.easy && !this.turnT && this.mode === 'roll') this.burp();
     const r = this.dev ? YAP.devR : lerp(YAP.r0, YAP.r1, 1 - Math.pow(1 - clamp(this.full, 0, 1), 1.2));
     // dönerken toparlanır: araba tepedeyken de görünsün
     this.r += ((this.turnT ? clamp(r, 96, 108) : r) - this.r) * Math.min(1, dt * (this.turnT ? 12 : 6));
@@ -8172,7 +8183,7 @@ const Yapis = {
   move(dt) {
     const gas = Drive.pedal || Drive.pedalT > this.tapT || keys.ArrowRight || keys.d || keys.D;
     this.by += (Drive.ly - this.by) * Math.min(1, dt * (this.off > 60 ? 7 : 16));
-    if (gas && !this.turnT && this.off < 26 && this.ov <= 60 && this.flat < 0.3) this.kick(); // basılı tutulursa sürer gibi, arka arkaya
+    if (gas && !this.tied && this.off < 26 && this.ov <= 60 && this.flat < 0.3) this.kick(); // basılı tutulursa sürer gibi, arka arkaya
     this.ov -= (YAP.pull * this.off + YAP.damp * this.ov) * dt; this.off += this.ov * dt;
     if (this.off < 0) { if (this.ov < -260) { this.sq = 0.5; Snd.thud(); } this.off = this.ov = 0; }
     const was = this.a;
@@ -8218,7 +8229,7 @@ const Yapis = {
     if (this.turn && cx > C.row && !this.turnT) { this.capped = true; Story.capV = C.cap; }
     if (this.turn && cx > C.last && !this.turnT) { this.turn = this.capped = false; Story.capV = 0; }
     if (this.turn && cx > C.x && !this.turnT && Drive.z <= 0 && Drive.riders.every(r => r.state === 'seat')) {
-      Object.assign(this, { turn0: cx, turnT: 1e-6, ov: 0, off: 0, zipT: 0, shapeT: 0 });
+      Object.assign(this, { turn0: cx, turnT: 1e-6, zipT: 0, shapeT: Math.min(this.shapeT, 0.4) });
       Snd.whee(); Snd.squelch(); comic('ARABA DA!', 940, 170, '#6fe3ff', 84); // sözsüz: o sırada son binen kendini tanıtıyor
     }
     if (!this.turnT) return;
@@ -8288,26 +8299,29 @@ const Yapis = {
     o.done = o.stuck = true; this.n++;
     if (!star) this.things++;
     if (!more) this.w += (own ? YAP.act : YAP.pas) * (star ? 0.5 : 1);
-    let p = Object.assign({ a: 0.5 - this.a, pop: 0, hop: 0, n: this.n }, q);
+    let p = Object.assign({ a: 0.5 - this.a, pop: 0, hop: 0, n: this.n, guest: o.guest }, q);
     if (q.k === 'hat') { p = this.hat && Object.assign(p, { i: this.hat, a: -2 - this.a }); this.hat = q.i; this.drop = 0; }
     if (p) this.load.push(p);
-    if (this.load.length > YAP.max) this.load.shift();
+    if (this.load.length > YAP.max) { // yer açılır: önce eski bir yıldız, yoksa konuk olmayanların en eskisi düşer
+      const old = this.load.slice(0, -1);
+      this.load.splice(this.load.indexOf(old.find(v => v.k === 'star') || old.find(v => !v.guest)), 1);
+    }
     // çocuğun aldığı daha çok şişirir, daha çok parlar
     this.sq = own ? 0.75 : 0.45; sparkle(x, y, own ? 0.8 : 0.4, own ? 9 : 4);
     Snd.pop(); Snd.tone(262 * 2 ** (PENTA[Math.min(this.n, 12)] / 12), 0.25, { type: 'triangle', vol: own ? 0.15 : 0.09 });
     if (more) return;
     if (!star) thingSound(q);
     if (o.type === 'animal') Drive.addStar(x, y);
-    if (o.guest) this.welcome(q, x, y); else this.react(q, x, Math.max(120, y - this.r - 60));
+    if (o.guest) this.welcome(q, x, y); else this.taste(q, x, Math.max(120, y - this.r - 60));
   },
   look(f, s) { this.face = f; this.faceT = s; },
   // Her şeyin bir huyu var: süsün tadı yüzüne vurur, tekerlek yuvarlanışını değiştirir
-  react(q, x, y) {
+  taste(q, x, y) {
     this.look('yay', 1);
     if (q.k === 'animal') comic(ANIMAL_TXT[q.i], x + 30, y, '#fff', 54);
     if (q.k === 'top') {
       this.look(q.i, 1.8); comic(TASTE[q.i].txt, x + 30, y, TOPS[q.i][0], 54);
-      if (q.i === 'biber' && this.off < 26 && !this.turnT) this.push(0.8);
+      if (q.i === 'biber' && this.off < 26 && !this.tied) this.push(0.8);
     }
     if (q.k !== 'wheel') return;
     const [shape, word, col] = { 3: ['kare', 'TAK TAK!', '#74c0fc'], 4: ['cicek', 'PIT PIT!', '#ff9ccf'] }[q.i] || ['', 'ZIP ZIP!', '#9dff6f'];
@@ -8316,7 +8330,7 @@ const Yapis = {
   // yolun konuğu: partiye de gelir
   welcome(q, x, y) {
     this.guest = q; this.look('yay', 1); Drive.addStar(x, y, 3); Snd.tada(); comic('AA!', x + 30, Math.max(120, y - this.r - 60), '#ffd93b', 64);
-    if (q.k === 'pal') Drive.voice.say(CAVE_PALS[q.i].say, 1, { ttl: 1 });
+    if (q.k === 'pal' && !Drive.calling) Drive.voice.say(CAVE_PALS[q.i].say, 1, { ttl: 1 }); // yolda bekleyenin çağrısını bastırmasın
   },
 
   // ---- sesler
@@ -8365,6 +8379,7 @@ const Yapis = {
       if (x > 1130) break;
       if (x < this.bx() || o.done || !['thing', 'animal', 'gift', 'balloons', 'star'].includes(o.type)) continue;
       Story.target({ x, y: LANES[o.lane] - 34, r: 62, lane: o.lane, mod: this });
+      if (o.type === 'balloons') Story.target({ x, y: LANES[o.lane] - 210 * laneScale(LANES[o.lane]), r: 62, lane: o.lane, mod: this }); // ipin ucundakiler
     }
     Story.target({ x: this.bx(), y: this.cy(), r: this.r * 0.75, f: () => this.poke(), mod: this });
   },
@@ -8373,14 +8388,15 @@ const Yapis = {
   letGo() {
     if (this.capped) { this.capped = false; Story.capV = 0; }
     for (const o of Drive.objs) if (o.leapT !== undefined && !o.stuck) this.stick(o, this.thingOf(o), true); // havadakiler de yetişir
-    Object.assign(this, { mode: 'end', T: 0, turnT: 0, flat: 0, shapeT: 0, p: clamp(this.full, 0.35, 1.3), fx: this.bx(), px: Drive.dist + 1095 });
+    Object.assign(this, { mode: 'end', T: 0, turnT: 0, p: clamp(this.full, 0.35, 1.3), fx: this.bx(), px: Drive.dist + 1095 });
   },
   finale(dt) {
     const T = this.T += dt, left = YAP.hit - T;
     if (left > 0) {
       const to = this.px - Drive.dist + (this.end === 'gol' ? 60 : -this.r);
       this.fx = lerp(this.fx, to, clamp(dt / (left + dt), 0, 1)); this.a += dt * 9;
-      if (this.end === 'pat') this.r += dt * 60;
+      if (this.end === 'pat') this.r += dt * 60; else this.grow(dt); // çizgiye varırken doyan da dev boyuna erişir
+      this.vz -= GRAV * dt; this.z = Math.max(0, this.z + this.vz * dt); this.flat *= Math.pow(0.002, dt); // havadaysa düşer, yassıysa doğrulur
       return;
     }
     if (!this.burst) this.boom();
@@ -8390,8 +8406,8 @@ const Yapis = {
     if (down.length && left < -0.9 && i !== this.hopI) { this.hopI = i; down[i % down.length].hop = 0.6; }
   },
   boom() {
-    const x = this.fx, y = this.by - this.r, p = this.p, cols = this.cols(), { word, say } = YAP_ENDS[this.end];
-    Object.assign(this, { burst: true, choir: [], r: YAP.r0, left: { load: this.load.slice(), hat: this.hat, cols, guest: this.guest } });
+    const x = this.fx, y = this.cy(), p = this.p, cols = this.cols(), { word, say } = YAP_ENDS[this.end];
+    Object.assign(this, { burst: true, choir: [], r: YAP.r0, z: 0, flat: 0, shapeT: 0, left: { load: this.load.slice(), hat: this.hat, cols, guest: this.guest } });
     Snd.pop(); Snd.poof(); Snd.tada(); Drive.shake = 0.5 + p; if (!Drive.voice.pending()) Drive.voice.say(say, 1, { ttl: 1.7 });
     confetti(Math.round(15 + 60 * p), x - 220, x + 220, y - 100); comic(word, 640, 230, '#ff6fb8', 85 + 40 * p);
     for (let i = 0; i < 10 + 20 * p; i++) {
@@ -8513,7 +8529,7 @@ const Yapis = {
   // ---- çizim: Drive.draw derinlik sırasında çağırır
   drawBall(t) {
     this.drawEnd(t);
-    if (this.mode === 'wait') this.drawWait(t); else if (this.mode === 'roll') this.drawRoll(t); else if (!this.burst) this.drawLast(t);
+    if (this.mode === 'wait') this.drawWait(t); else if (!this.burst) this.drawRoll(t);
   },
   drawWait(t) {
     const x = Drive.sx(this), h = Math.abs(Math.sin(t * 6)) * 26 + Math.sin(this.hop * Math.PI) * 60;
@@ -8522,12 +8538,14 @@ const Yapis = {
     drawYapis(x, this.by - YAP.r0 - h, YAP.r0, t, { cols: this.cols(), look: -1, sq: h < 5 ? 0.3 : -0.1 });
   },
   drawRoll(t) {
-    const x = this.bx(), y = this.cy(), e = this.flat;
+    const end = this.mode === 'end', x = end ? this.fx : this.bx(), y = this.cy(), e = this.flat;
     ell(x, this.by + 2, this.r * Math.max(0.4, 0.95 - this.z / 500), this.r * 0.16, 0, 'rgba(0,0,0,0.25)');
-    if (this.off > 8) this.drawGum(x, y);
+    if (this.off > 8 && !end) this.drawGum(x, y);
     ctx.save();
     if (e > 0.02) { ctx.translate(x, this.by); ctx.scale(1 + 0.25 * e, 1 - 0.64 * e); ctx.translate(-x, -this.by); }
-    this.drawLoad(x, y, t); drawYapis(x, y, this.r, t, this.style()); ctx.restore();
+    this.drawLoad(x, y, t);
+    drawYapis(x, y, this.r, t, Object.assign(this.style(), end ? { sq: this.sq + Math.sin(this.T * 40) * 0.12 } : {})); // sonda titrer: şimdi patlayacak
+    ctx.restore();
     for (const o of Drive.objs) if (o.leapT !== undefined && !o.stuck) { // topa atlayanlar
       const u = clamp(o.leapT / 0.5, 0, 1);
       ctx.save(); ctx.translate(lerp(o.x0, x, u), lerp(LANES[o.lane], y - this.r, u) - Math.sin(u * Math.PI) * 150); ctx.rotate(u * TAU); ctx.scale(1.2, 1.2);
@@ -8537,10 +8555,6 @@ const Yapis = {
   style() {
     const face = this.burpT > 0 ? 'burp' : this.faceT > 0 ? this.face : '';
     return { cols: this.cols(), a: this.a, sq: this.sq, face, hat: this.hat, drop: this.drop, edge: a => this.edge(a) };
-  },
-  drawLast(t) {
-    ell(this.fx, this.by + 2, this.r, this.r * 0.16, 0, 'rgba(0,0,0,0.25)'); this.drawLoad(this.fx, this.by - this.r, t);
-    drawYapis(this.fx, this.by - this.r, this.r, t, Object.assign(this.style(), { sq: Math.sin(this.T * 40) * 0.12 })); // titrer: şimdi patlayacak
   },
   // tekmelenen topla araba arasında uzayan sakız
   drawGum(x, y) {
@@ -8616,7 +8630,7 @@ Yapis.stop();
 const Drive = {
   enter() {
     Object.assign(this, { t: 0, dist: 0, speed: 0, lane: 1, ly: LANES[1], z: 0, vz: 0, rot: 0, flipV: 0, wobT: 0,
-      boostT: 0, stars: 0, finished: false, inviteSkip: false, whee: 0, wheeOn: false, wheeTap: false, keyA: 1, barP: 0, paradeSaid: false, pedalT: 0, finT: 0, onRamp: null, starPulse: 0, startT: 4.0, beeps: 0, pirtT: 3, shake: 0 });
+      boostT: 0, stars: 0, finished: false, inviteSkip: false, whee: 0, wheeOn: false, wheeTap: false, keyA: 1, barP: 0, paradeSaid: false, pedalT: 0, finT: 0, onRamp: null, starPulse: 0, startT: 4.0, beeps: 0, pirtT: 3, shake: 0, gasHintT: 0 });
     // doğum günü: sırası gelen arkadaş partiyi verir, diğer dördü duraklarda bekler
     const bday = ANIMALS[partyN % ANIMALS.length];
     const guests = ANIMALS.filter(k => k !== bday);
@@ -8791,7 +8805,7 @@ const Drive = {
         if (!o.called && dx < callDx && this.startT <= -0.6 && !Story.quiet) {
           // araba gelene kadar bekleyebilir: sırada, daha geç söylenebilecek cümlelerin (ör. önceki arkadaşın "Ben …!") önüne geçer
           o.called = true; animalSound(o.who);
-          this.voice.say(FRIENDS[o.who].sayCall, 2, { ttl: (dx - 60) / Math.max(this.speed, 260), ok: () => o.state === 'wait' });
+          this.voice.say(FRIENDS[o.who].sayCall, 2.5, { ttl: (dx - 60) / Math.max(this.speed, 260), ok: () => o.state === 'wait' });
         }
         if (laneHit && dx < 140 && dx > -40) this.pickup(o, 'lane');
         else if (dx < 60) this.pickup(o, 'boing');
@@ -8953,6 +8967,11 @@ const Drive = {
       o.hop = Math.abs(Math.sin(o.st * 9)) * 30 * Math.max(0, 1 - o.st / 1.5);
     }
   },
+  // öndeki arkadaş birazdan seslenecek mi, ya da çağrısı sırada mı
+  get calling() {
+    const o = this.objs.find(q => q.type === 'stop' && q.state === 'wait'), dx = o ? o.x - this.dist - CARX : 0;
+    return dx > 60 && dx < this.callDx() + 400 && (!o.called || this.voice.has(FRIENDS[o.who].sayCall));
+  },
   // arkadaş, araba ona ~2.4 sn kala (normal hızda ekranın sağ kenarına girince) seslenir; → basılıyken daha uzaktan
   callDx() { return Math.max(1000, this.speed * 2.4); },
   doHonk() {
@@ -9054,7 +9073,7 @@ const Drive = {
     if (silent) return;
     // tanışma: ilk boşlukta söylenir (olaylar önüne geçmez); en çok kısa bir süre ve binen hâlâ en son binen olduğu sürece
     // bekler, yoksa sonrakinin inişine "Ben …!" denir
-    if (!wasOff) { for (const it of this.voice.q) it.pri = Math.min(it.pri, 2); this.lastHi = r; this.voice.say(FRIENDS[r.kind].sayHi, 3, { ttl: 3.5, ok: () => this.lastHi === r }); }
+    if (!wasOff) { for (const it of this.voice.q) if (it.pri === 3) it.pri = 2; this.lastHi = r; this.voice.say(FRIENDS[r.kind].sayHi, 3, { ttl: 3.5, ok: () => this.lastHi === r }); }
     this.cheerAll(10);
   },
   // herkes kulede oturuyorsa (muzdan düşüp arkadan koşan varken değil) bir kere "Herkes bindi!"; sıraya koyduysa true
@@ -9066,8 +9085,9 @@ const Drive = {
   },
   // kulede kimin özel anı varsa (bir kere) onun cümlesi ve anlatıcı seçenekleri; "bir kere" ancak söylenince harcanır,
   // sırada beklerken düşerse bir dahaki olayda yine denenir
+  // yoldaki arkadaş seslenecekken kimse şaka yapmaz: okuyamayan çocuk nereye dokunacağını o çağrıdan öğrenir
   funLine(ev) {
-    const r = this.tower.find(q => FRIENDS[q.kind].fun === ev && !this.funUsed[q.kind]);
+    const r = !this.calling && this.tower.find(q => FRIENDS[q.kind].fun === ev && !this.funUsed[q.kind]);
     if (!r) return null;
     const k = r.kind;
     return { line: FRIENDS[k].sayFun, ttl: 3, ok: () => !this.funUsed[k], f: () => { this.funUsed[k] = true; } };
