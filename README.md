@@ -16,7 +16,7 @@ ya da `index.html` dosyasını tarayıcıda açın. Kurulum yok, internet gerekm
 - 😜 12 yüz · 🎩 16 şapka (korsan, cadı, saksı çiçek, lastik ördek, tek boynuz, palyaço peruğu…)
 - 🌈 12 egzoz (gökkuşağı, baloncuk, pırt bulutu, notalar, ateş, kar…) · 📯 13 korna (möö, pırt, miyav, hav hav, tren, aslan…)
 
-🎲 her şeyi rastgele değiştirir. Garajdaki her şeye dokunulabilir: boya kutusu arabayı o renge boyar, lastik yığını tekerleği değiştirir, alet panosu rastgele bir şey değiştirir, penceredeki güneş döner. Sağdaki **çıkartma panosundaki** bir çıkartmaya dokununca çıkartma uçup arabaya yapışır (en çok 3). Yerdeki **yıldız kavanozu** bir sonraki çıkartmaya ne kadar kaldığını gösterir. Klavyede bir harfe basmak da rastgele bir şey değiştirir, 1–8 tuşları sıradakine geçer. 🏁 (veya Enter) yarışa başlatır.
+🎲 her şeyi rastgele değiştirir. Garajdaki her şeye dokunulabilir: boya kutusu arabayı o renge boyar, lastik yığını tekerleği değiştirir, alet panosu rastgele bir şey değiştirir, penceredeki güneş döner. Sağdaki **çıkartma panosundaki** bir çıkartmaya dokununca çıkartma uçup arabaya yapışır (en çok 3). Yerdeki **yıldız kavanozu** bir sonraki çıkartmaya ne kadar kaldığını gösterir. Klavyede bir harfe basmak da rastgele bir şey değiştirir, 1–8 tuşları sıradakine geçer, 9 çizim kâğıdını açar. 🏁 (veya Enter) yarışa başlatır.
 
 **🖌️ Tekerlek atölyesi:** tekerlekler listesindeki fırçalı son seçenek (**Kendi tekerleğim**) atölyeyi açar. İki sekmesi var:
 
@@ -24,6 +24,15 @@ ya da `index.html` dosyasını tarayıcıda açın. Kurulum yok, internet gerekm
 - **🎨 Boya** — İlk açılışta renkli çiçek seçili. Ortaya bir kere dokun, altı renkli benek açılsın! Parmağını gezdirince altı fırça birlikte çizer. Bir çıkartma seçip dokunursan tekerleğe altı tane yapışır. Tek tek çizmek veya yapıştırmak için çiçeğin altındaki 🖌️ fırçaya dokun. 12 düz renk, renk değiştiren gökkuşağı, 3 kalınlık ve 8 çıkartma var. 🧽 yalnızca dokunduğun yeri siler, 🗑️ bütün boyayı ve çıkartmaları temizler.
 
 İki sekmede de küçük arabaya veya 📯 kornaya dokun (ya da boşluk tuşuna bas). Araba zıplar, büyük tekerlek döner. Dönerken bile tutup değiştirebilirsin. 👆 el nasıl başlayacağını gösterir. ↩️ son hareketi geri alır. ✅ ile tekerleğini arabana takıp garaja dönersin. Şekil, boya ve çıkartmalar tarayıcıda saklanır.
+
+**🖍️ Çizgiş: çiz, canlansın!** Garajın sol altındaki sehpada boş bir kâğıt durur, içinden iki göz bakar. (Hiç çizmemiş çocuğa kalem önce kendisi gösterir: bir patates çizer, patates canlanır, selam verir, arabanın altına yerleşir.) Kâğıda dokun ve gözlerin çevresine ne istersen çiz. Parmağını kaldırınca çizdiğin şey canlanır: kolları, bacakları, ağzı çıkar, öter. Yanlış çizim yoktur; bir karalama, bir harf, tek bir nokta bile yaşar.
+
+- 7 kalem. Ayrı duran parçalar birbirine iple bağlanır, kapalı yerler kendiliğinden boyanır, çocuğun çizdiği bacaklara ayakkabı giydirilir. Sesi çizginin inişinden çıkışından, yürüyüşü ve yoldaki numarası şeklinden gelir.
+- Kâğıdın **kıvrık köşesi** yeni bir sayfa ve yeni gözler açar. Hiçbir şey silinmez: eski Çizgiş koşup garaja gider. Yeni sayfa daha boşken köşeye (ya da kaçana) bir daha dokununca geri gelir.
+- Avucunu kâğıda dayayabilirsin, iz bırakmaz; iki çocuk aynı anda çizebilir. Klavyede harfler kâğıdın bir yerine çizer, oklar kalemi yürütür, 1–7 rengi, Geri tuşu sayfayı, Enter ✅'yi seçer.
+- ✅ ile Çizgiş kâğıttan garaja atlar. Baretli olan **binicidir**, yarışa o çıkar; başka birine dokununca sıra onundur. Biniciye üst üste iki kez dokununca kâğıda geri atlar, unuttuğun şapkayı çizersin. Son 40 Çizgiş tarayıcıda saklanır.
+- **Yolda** arabanın arkasında bir kaleme binip ipe tutunarak uçar; rampada ya da dokununca numarasını yapar: geniş olan kâğıt uçak gibi süzülür, uzun olan bacaklarını yola uzatıp sırık gibi yürür, minik olan üç kez seker, ötekiler çift takla atıp GÜM diye iner. Kornaya karşılık öter, çamurlanır, yıkanır, muzdan düşen arkadaşı tutar. Eski Çizgişler yol kenarında zıplayıp seni alkışlar.
+- **Partide** gizli gizli bir şey çizer, sonra başının üstüne kaldırır: "Seni çizdim!"
 
 **2. Yol — Yarış!** Önce bir davetiye gelir: bugün beş arkadaştan birinin doğum günü! (🐮 Benek, 🦆 Paytak, 🐔 Gıdık, 🐷 Pembiş, 🐑 Pamuk sırayla parti verir; sıra oyunu kapatıp açınca da devam eder.) Davetiyeye dokunmak ya da bir tuşa basmak onu geçer. Sonra ışık yanar ve araba kendi gider.
 - ⬆️ ⬇️ şerit değiştir (soldaki mavi oklar, ya da arabanın üstüne/altına dokun; tavandaki ya da düşüp koşan arkadaşa dokununca o kıkırdar)
@@ -49,7 +58,22 @@ Binen arkadaşlar arabanın tavanında **üst üste bir kule** olur (sol üsttek
 - **Uyuyan Dev:** Tepelerin ardında bir dev horlar. Araba esneyen ağzından içeri girer. Karanlıkta parlayan gözler kimin? Korna çal ya da farınla bul! Sonra herkes devin küçük dilindeki aynalı topun altında dans eder, müzik durunca heykel olur. Dev gıdıklanır: "HAAA… HAPŞUUU!" Araba uçarak çıkar, hem de bambaşka bir araba olarak.
 - Bazı yarışlarda ikisi birleşir: Fındık pastayla devin ağzına kaçar.
 
+**🫧 Yapış: neye değerse ona yapışır!** Maceradan sonra yolda gülen küçük bir top zıplayıp durur. Araba yaklaşınca önüne atlar: YAPIŞ! Artık bitişe kadar burnunun ucunda yuvarlanır; şapkalar, süsler, tekerlekler, hayvanlar, balonlar, ne bulursa üstüne yapışır, top büyüdükçe büyür. Hiçbir şey yapmayan çocuğun topu da dolar; yoldaki şeylere dokunan ya da onların şeridine geçen çocuğunki doyunca geğirir, KOCAMAN olur, arabayı bile geçer.
+- **Her şeyin bir huyu var.** Şapka başına geçer. Biber yedirirsen ağzından alev çıkar, limon yüzünü buruşturur, çilek gözlerini kalp yapar. Kare tekerlek onu küp yapar, TAK TAK diye köşe köşe gider; çiçek tekerlek yapraklı, ötekiler zıp zıp.
+- 🚀 **TOS!** Top sakızını uzata uzata ileri fırlar, uzaktakileri toplayıp geri gelir. 📯 (ya da topun yüzüne dokunmak) üstündekileri sırayla öttürür: möö, dınn, vak; yoldaki hayvanlar da koşup topa kendileri atlar. Çabuk çabuk dokunan çocuk onları tek tek çalar.
+- **Araba da yapışır!** İkinci yarışta, sonra da bazı yarışlarda araba, kule ve Çizgiş topla birlikte koca bir tur atar; altta yamyassı olup üstte geri açılırlar.
+- Önünde bekleyen bir arkadaş varsa yamyassı olur ki arkadaş görünsün. Manzaraya göre başka renktir: sakız, karamel, ay ışığı, kartopu. Dördüncü yarıştan başlayarak yolda bir de parlak **konuk** bekler (devin karanlığındaki gözlerin sahiplerinden biri, oyuncak dinozor ya da tren); kaçırılsa da arkadan koşup atlar, partiye gelir.
+- **Bitişte** top kendi başına yuvarlanır: sakız gibi patlayıp herkesi boyar, labutları devirir ya da ağları havalandırır. Üstündeki her şey yola saçılır, şapkalar arkadaşların başına konar; saçılanlara dokununca zıplar, öterler. Yapış yine minicik kalır, zıplaya zıplaya partiye gelir, pastanın önüne oturur; dokununca yuttuklarından birini çıkarıp geri yutar.
+
 **3. Doğum günü partisi** — Araba bahçedeki partiye gelir, arkadaşlar kuleden takla atarak iner (dokunmak ya da bir tuş inişi hızlandırır). 👇 pastayı gösterir: pastaya dokun (ya da bir tuşa bas), mumlar sönsün, "İyi ki doğdun" şarkısı çalsın (şarkı sırasında kimse konuşmaz, herkes dans eder ve pasta dilimi alır). Sonra bir arkadaş bu yolculukta en çok neye güldüğünü anlatır ("Muzdan düştüm, çok güldüm!"); üstünde 💬 olanlara dokununca onlar da anlatır. Fındık geldiyse bazı partilerde saklambaç oynar: sallanan kuyruğa dokun! Anlatırken başının üstünde anısının resmi çıkar. Gökyüzüne yükselen balonları patlatmak yıldız kazandırır; pastaya yeniden dokununca mumlar yanar, bir daha dokununca bir dilim bir arkadaşa uçar. Ev sahibinin kendine özgü bir şakası var (Benek pastanın üstünden atlar, Paytak su sıçratır, Gıdık yumurtlar ve civciv çıkar, Pembiş çamura göbekler, Pamuk pamuk şekere döner); bir kez kendiliğinden olur, ev sahibine dokununca yine olur. Sonra yıldızlar tek tek **kavanoza** dökülür; kavanoz (30 yıldız) dolunca yeni bir **çıkartma** çıkar ve 🔧 düğmesine yapışır (garajdaki panoda durur, oyun kapanınca da kaybolmaz). En sonda 🏁 (tekrar yarış) ve kendi arabanın resmi olan garaj düğmesi çıkar; bunlar parti, şarkı ve çıkartma bitmeden görünmez. Enter da ancak o zaman yeni yarışı başlatır.
+
+**🎺 Çılgın Orkestra: kime dokunursan şarkıyı o söyler!** Anısını anlatan arkadaşın başının üstündeki resim büyür, çalgı olur ve eline düşer: muzdan trompet, çamurdan davul, balondan gitar… Herkes anlatınca bando tamamdır, bayrak ipinde bir şarkı belirir. Çocuk neye dokunursa şarkının sıradaki notasını onun sesi söyler: inek möö, araba kornasıyla düüt, ev sahibi, Çizgiş, Yapış, balon, pasta, gökyüzü… Çalgıya dokununca onu tutan söyler. **Yanlış nota yoktur**, acele de yoktur: çalmaya başlamış çocuk durup düşünürse bando sekiz saniye kadar bekler, sonra şarkıyı o sürdürür; çocuk istediği an yine katılır. Söyleyenin yüzü madalya olup ipe asılır, şarkı oradan görülür.
+
+- Son notada final kopar: pasta masadan atlayıp dans eder, herkes balon gibi şişip "pırrrt!" diye uçuşur, ev sahibinin evi roket gibi kalkar ya da tepelerin ardından dev uyanır. O sırada bando çocuğun şarkısını baştan çalar; uçuşanlara dokununca daha da coşarlar. Sonra herkes selam verir, ipte yeni bir şarkı başlar (karlı yolda kızak şarkısı).
+- Aynı arkadaşa üst üste üç kez dokunursan nefesi yetmez: "VAAAAAAK!" diye upuzun bir nota söyler, devrilir, kalkar.
+- Bazı partilerde Fındık çalgılardan birini kapıp arabanın tepesinde ya da masanın altında çalar. Dokun: "Yakalandım!" Çalgıyı geri verir, bandoya o da katılır.
+- Şarkıdan önceki dokunuşlar da ses çıkarır ve ipteki ampulleri söyleyenin rengine boyar. Hiç dokunmayan çocuğa bando şarkıyı kendisi çalar. Klavyede boşluk arabadır; herkes anısını anlattıktan sonra her harf hep aynı arkadaştır.
+- Şarkı çalarken yanlışlıkla Çizgiş'in kâğıdına değen parmak onu yalnızca sallar; hemen bir daha dokununca yeni sayfa açılır. 🏁 ilk selama kadar küçük ve sakin durur ama hep çalışır.
 
 Oyun konuşur! Tarayıcıda Türkçe metin okuma sesi varsa oyun önce onu kullanır. Türkçe ses yoksa veya konuşma başlatılamazsa `voice/` klasöründeki hazır kayıtları çalar. Bu kayıtlar fal.ai üzerinden ElevenLabs v4 ile üretildi. Her arkadaşın kendi ses tonu var (Benek kalın, Gıdık ince…); biri konuşurken müzik kısılır. 🔊 ile ses kapatılabilir (yanlışlıkla olmasın diye iki dokunuş ister).
 
@@ -58,6 +82,9 @@ Oyun konuşur! Tarayıcıda Türkçe metin okuma sesi varsa oyun önce onu kulla
 python3 -m http.server 8000             # depo kökünde
 node tools/test-cake.js                 # yol, pasta, hırsız, dev ve parti (Playwright gerekir)
 node tools/test-cake.js magara parti    # yalnızca bu gruplar
+node tools/test-cizgis.js               # Çizgiş: kâğıt, avuç, klavye, garaj, yol, parti
+node tools/test-orkestra.js             # Çılgın Orkestra: seslerin perdesi ve gürlüğü, dokunuşlar, akış, finaller, ödünç çalgı
+node tools/test-yapis.js                # Yapış: topun yolu, büyümesi, tekmesi, korosu, arabanın dönüşü, bitişi, partisi
 ```
 
 ### Yeni bir cümle eklenince
