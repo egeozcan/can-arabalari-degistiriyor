@@ -16,7 +16,7 @@ ya da `index.html` dosyasını tarayıcıda açın. Kurulum yok, internet gerekm
 - 😜 12 yüz · 🎩 16 şapka (korsan, cadı, saksı çiçek, lastik ördek, tek boynuz, palyaço peruğu…)
 - 🌈 12 egzoz (gökkuşağı, baloncuk, pırt bulutu, notalar, ateş, kar…) · 📯 13 korna (möö, pırt, miyav, hav hav, tren, aslan…)
 
-🎲 her şeyi rastgele değiştirir. Garajdaki her şeye dokunulabilir: boya kutusu arabayı o renge boyar, lastik yığını tekerleği değiştirir, alet panosu rastgele bir şey değiştirir, penceredeki güneş döner. Sağdaki **çıkartma panosundaki** bir çıkartmaya dokununca çıkartma uçup arabaya yapışır (en çok 3). Yerdeki **yıldız kavanozu** bir sonraki çıkartmaya ne kadar kaldığını gösterir. Klavyede bir harfe basmak da rastgele bir şey değiştirir, 1–8 tuşları sıradakine geçer. 🏁 (veya Enter) yarışa başlatır.
+🎲 her şeyi rastgele değiştirir. Garajdaki her şeye dokunulabilir: boya kutusu arabayı o renge boyar, lastik yığını tekerleği değiştirir, alet panosu rastgele bir şey değiştirir, penceredeki güneş döner. Sağdaki **çıkartma panosundaki** bir çıkartmaya dokununca çıkartma uçup arabaya yapışır (en çok 3). Yerdeki **yıldız kavanozu** bir sonraki çıkartmaya ne kadar kaldığını gösterir. Klavyede bir harfe basmak da rastgele bir şey değiştirir, 1–8 tuşları sıradakine geçer, 9 çizim kâğıdını açar. 🏁 (veya Enter) yarışa başlatır.
 
 **🖌️ Tekerlek atölyesi:** tekerlekler listesindeki fırçalı son seçenek (**Kendi tekerleğim**) atölyeyi açar. İki sekmesi var:
 
@@ -24,6 +24,15 @@ ya da `index.html` dosyasını tarayıcıda açın. Kurulum yok, internet gerekm
 - **🎨 Boya** — İlk açılışta renkli çiçek seçili. Ortaya bir kere dokun, altı renkli benek açılsın! Parmağını gezdirince altı fırça birlikte çizer. Bir çıkartma seçip dokunursan tekerleğe altı tane yapışır. Tek tek çizmek veya yapıştırmak için çiçeğin altındaki 🖌️ fırçaya dokun. 12 düz renk, renk değiştiren gökkuşağı, 3 kalınlık ve 8 çıkartma var. 🧽 yalnızca dokunduğun yeri siler, 🗑️ bütün boyayı ve çıkartmaları temizler.
 
 İki sekmede de küçük arabaya veya 📯 kornaya dokun (ya da boşluk tuşuna bas). Araba zıplar, büyük tekerlek döner. Dönerken bile tutup değiştirebilirsin. 👆 el nasıl başlayacağını gösterir. ↩️ son hareketi geri alır. ✅ ile tekerleğini arabana takıp garaja dönersin. Şekil, boya ve çıkartmalar tarayıcıda saklanır.
+
+**🖍️ Çizgiş: çiz, canlansın!** Garajın sol altındaki sehpada boş bir kâğıt durur, içinden iki göz bakar. (Hiç çizmemiş çocuğa kalem önce kendisi gösterir: bir patates çizer, patates canlanır, selam verir, arabanın altına yerleşir.) Kâğıda dokun ve gözlerin çevresine ne istersen çiz. Parmağını kaldırınca çizdiğin şey canlanır: kolları, bacakları, ağzı çıkar, öter. Yanlış çizim yoktur; bir karalama, bir harf, tek bir nokta bile yaşar.
+
+- 7 kalem. Ayrı duran parçalar birbirine iple bağlanır, kapalı yerler kendiliğinden boyanır, çocuğun çizdiği bacaklara ayakkabı giydirilir. Sesi çizginin inişinden çıkışından, yürüyüşü ve yoldaki numarası şeklinden gelir.
+- Kâğıdın **kıvrık köşesi** yeni bir sayfa ve yeni gözler açar. Hiçbir şey silinmez: eski Çizgiş koşup garaja gider. Yeni sayfa daha boşken köşeye (ya da kaçana) bir daha dokununca geri gelir.
+- Avucunu kâğıda dayayabilirsin, iz bırakmaz; iki çocuk aynı anda çizebilir. Klavyede harfler kâğıdın bir yerine çizer, oklar kalemi yürütür, 1–7 rengi, Geri tuşu sayfayı, Enter ✅'yi seçer.
+- ✅ ile Çizgiş kâğıttan garaja atlar. Baretli olan **binicidir**, yarışa o çıkar; başka birine dokununca sıra onundur. Biniciye üst üste iki kez dokununca kâğıda geri atlar, unuttuğun şapkayı çizersin. Son 40 Çizgiş tarayıcıda saklanır.
+- **Yolda** arabanın arkasında bir kaleme binip ipe tutunarak uçar; rampada ya da dokununca numarasını yapar: geniş olan kâğıt uçak gibi süzülür, uzun olan bacaklarını yola uzatıp sırık gibi yürür, minik olan üç kez seker, ötekiler çift takla atıp GÜM diye iner. Kornaya karşılık öter, çamurlanır, yıkanır, muzdan düşen arkadaşı tutar. Eski Çizgişler yol kenarında zıplayıp seni alkışlar.
+- **Partide** gizli gizli bir şey çizer, sonra başının üstüne kaldırır: "Seni çizdim!"
 
 **2. Yol — Yarış!** Önce bir davetiye gelir: bugün beş arkadaştan birinin doğum günü! (🐮 Benek, 🦆 Paytak, 🐔 Gıdık, 🐷 Pembiş, 🐑 Pamuk sırayla parti verir; sıra oyunu kapatıp açınca da devam eder.) Davetiyeye dokunmak ya da bir tuşa basmak onu geçer. Sonra ışık yanar ve araba kendi gider.
 - ⬆️ ⬇️ şerit değiştir (soldaki mavi oklar, ya da arabanın üstüne/altına dokun; tavandaki ya da düşüp koşan arkadaşa dokununca o kıkırdar)
@@ -58,6 +67,7 @@ Oyun konuşur! Tarayıcıda Türkçe metin okuma sesi varsa oyun önce onu kulla
 python3 -m http.server 8000             # depo kökünde
 node tools/test-cake.js                 # yol, pasta, hırsız, dev ve parti (Playwright gerekir)
 node tools/test-cake.js magara parti    # yalnızca bu gruplar
+node tools/test-cizgis.js               # Çizgiş: kâğıt, avuç, klavye, garaj, yol, parti
 ```
 
 ### Yeni bir cümle eklenince
