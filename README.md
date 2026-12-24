@@ -38,7 +38,7 @@ ya da `index.html` dosyasını tarayıcıda açın. Kurulum yok, internet gerekm
 - ⬆️ ⬇️ şerit değiştir (soldaki mavi oklar, ya da arabanın üstüne/altına dokun; tavandaki ya da düşüp koşan arkadaşa dokununca o kıkırdar)
 - **Boşluk** / sağ üstteki 📯 korna çalar — yoldaki hayvanlar kenara çekilip el sallar ve yıldız verir
 - ➡️ basılı tut ya da sağ alttaki 🚀'ya bas: daha hızlı (tek dokunuş kısa bir hız patlaması verir) · ⬅️ basılı tut: daha yavaş
-- Gökyüzüne dokununca yol kenarındaki yel değirmeni, gölet, dondurmacı, salıncak tepki verir. Yolda bir sürpriz gösteri olur: yıldız yağdıran sıcak hava balonu ya da yolu kesen hayvan geçidi (bazı yarışlarda onun yerine arabanın kendisi gösteri yapar: aşağıda, **Yapış**). Bitişe yaklaşınca doğum günü olan arkadaşın balonlu evi görünür.
+- Gökyüzüne dokununca yol kenarındaki yel değirmeni, gölet, dondurmacı, salıncak tepki verir. Her yarışta bir sürpriz gösteri olur: yıldız yağdıran sıcak hava balonu ya da yolu kesen hayvan geçidi. Bitişe yaklaşınca doğum günü olan arkadaşın balonlu evi görünür.
 - Yolda: ⭐ yıldızlar, 🎁 sihirli kutular (arabayı değiştirir!), boya birikintileri (renk değişir), çamur, muz kabuğu, rampalar (takla!), balonlar, turbo, 🌈 sihirli kapı (her şey değişir!), araba yıkama, 🎂 pasta tepsileri, inek/ördek/tavuk/domuz/koyun…
 - Her yarış farklı bir manzarada: gündüz, gün batımı, gece, karlı yol.
 - Kaybetmek yok — her çarpışma komik bir şeye dönüşür.
