@@ -412,7 +412,7 @@ const GROUPS = {
         out.fans.push([Doodle.fans.length, xs.every((x, j) => xs.every((y, m) => j === m || Math.abs(x - y) > 2000)), xs.every(x => l.stops.every(q => Math.abs(q - x) >= 480) && (x < Story.epX - 500 || x > Story.epX + 1700)), !Doodle.fans.some(q => q.d === Doodle.me)]);
       }
       function LAYOUT(n) { return __game.LAYOUTS[n]; }
-      T.clean(); T.put('kedi', 'harf'); T.race(2, { layout: 1 }, () => Doodle.fans[0].sx < 700); const f = Doodle.fans[0], add = Drive.addStar; let stars = 0; Drive.addStar = (x, y) => { if (y === 340) stars++; }; Drive.doHonk(); const paid = stars; T.run(1, 6); Drive.click({ x: f.sx, y: 366 }); out.cheer = [paid, stars, f.hv]; Drive.addStar = add;
+      T.clean(); T.put('kedi', 'harf'); T.race(2, { layout: 1 }, () => Doodle.fans[0].sx < 700); const f = Doodle.fans[0], add = Drive.addStar; let stars = 0; Drive.addStar = (x, y) => { if (y === 340) stars++; }; Drive.doHonk(); const paid = stars; T.until(() => f.sx < 450); T.step(true); Drive.click({ x: f.sx, y: 366 }); out.cheer = [paid, stars, f.hv]; Drive.addStar = add;
       // hata: Çizgiş ölür, tutulan sahne ve yarış sürer
       const u = Doodle.update, err = console.error; console.error = () => {}; T.race(4, { ep: 'A' }, () => Story.hold); Doodle.update = () => { throw new Error('deneme'); }; T.step(true); Doodle.update = u; console.error = err;
       out.dead = [Doodle.dead, Doodle.on, Story.hold, Raccoon.dead]; T.until(() => __game.scene !== Drive, 200); out.party = __game.scene === __game.End; return out;
@@ -424,8 +424,8 @@ const GROUPS = {
         while (Doodle.act && Drive.t - f0 < 4) { T.step(true); top = Math.max(top, Doodle.z + Doodle.hover); low = Math.min(low, Doodle.z + Doodle.hover); grow = Math.max(grow, Doodle.grow); stilt = Math.max(stilt, Doodle.stilt); left = Math.min(left, Doodle.x - __game.czBody(Doodle.me).w * Doodle.k * (1 + Doodle.grow * 0.5) / 2); }
         const len = Drive.t - f0; T.run(1); out[d] = { g, len, top, low, grow, stilt, left, rot: Doodle.rot, home: Math.abs(Doodle.x - Doodle.home), hover: Doodle.hover, lane: Drive.lane === l, honk: __game.car.honkT === h, n };
       }
-      // rampa kendiliğinden yaptırır; muz döndürür, çamur ve boya bulaşır, yıkama siler, kapı göz değiştirir
-      T.clean(); T.put('kedi'); T.race(2, { layout: 1 }, () => Drive.dist > 600); const o = out.ev = []; Drive.react('ramp'); T.step(); o.push(!!Doodle.act); T.run(2); Drive.react('mud'); Drive.react('paint', '#f00'); o.push(Doodle.spots.length); Drive.react('wash'); o.push(Doodle.spots.length); Drive.react('gate'); o.push(Doodle.eyes !== null && Doodle.eyes !== Doodle.me.e); Drive.react('banana'); T.run(0.3); o.push(Doodle.spin > 0); T.run(2); o.push(Math.abs(Doodle.rot) < 0.05);
+      // rampa kendiliğinden yaptırır; muz döndürür, çamur ve boya bulaşır, yıkama siler, kapı göz değiştirir (yol boş: araya başka bir şey girmesin)
+      T.clean(); T.put('kedi'); T.race(2, { layout: 1 }, () => Drive.dist > 600); Drive.objs.length = 0; const o = out.ev = []; Drive.react('ramp'); T.step(); o.push(!!Doodle.act); T.run(2); Drive.react('mud'); Drive.react('paint', '#f00'); o.push(Doodle.spots.length); Drive.react('wash'); o.push(Doodle.spots.length); Drive.react('gate'); o.push(Doodle.eyes !== null && Doodle.eyes !== Doodle.me.e); Drive.react('banana'); T.run(0.3); o.push(Doodle.spin > 0); T.run(2); o.push(Math.abs(Doodle.rot) < 0.05);
       return out;
     }), p4.evaluate(() => { // geri sayımda arkadan gelir, dokununca numarasını yapar; şerit değiştirmek dokunuşta önce gelir
       const G = __game, { Doodle, Drive } = G, out = { lost: [], ride: [], top: [] }, on = () => ({ x: Doodle.x, y: Doodle.y - Doodle.z - Doodle.hover - (G.czBody(Doodle.me).h + G.czBody(Doodle.me).leg) * Doodle.k / 2 });
