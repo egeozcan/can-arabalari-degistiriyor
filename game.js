@@ -413,12 +413,8 @@ const Snd = {
   // "İyi ki doğdun" melodisi; süreyi (sn) nota tablosundan hesaplayıp döndürür (ses kapalıyken de doğru)
   birthday(dest) {
     const B = 0.24; // vuruş
-    const N = [[-5, 0.75], [-5, 0.25], [-3, 1], [-5, 1], [0, 1], [-1, 2],
-      [-5, 0.75], [-5, 0.25], [-3, 1], [-5, 1], [2, 1], [0, 2],
-      [-5, 0.75], [-5, 0.25], [7, 1], [4, 1], [0, 1], [-1, 1], [-3, 2],
-      [5, 0.75], [5, 0.25], [4, 1], [0, 1], [2, 1], [0, 3]];
     let at = 0;
-    for (const [n, d] of N) {
+    for (const [n, d] of BDAY) {
       const f = 523.25 * 2 ** (n / 12);
       this.tone(f, d * B * 0.95, { type: 'triangle', vol: 0.1, delay: at, hold: true, dest, vib: d >= 2 ? [5.5, 6] : undefined });
       this.tone(f * 2, Math.min(0.5, d * B * 1.4), { type: 'sine', vol: 0.045, delay: at, dest }); // çan (zil) katmanı
@@ -433,13 +429,20 @@ const Snd = {
     });
     return at + 0.25;
   },
+  // melodinin t. saniyesinde çalan nota (çocuk şarkıya aynı perdeden katılsın)
+  birthdayAt(t) { let at = 0; for (const [n, d] of BDAY) if ((at += d * 0.24) > t) return n; return 0; },
 };
+// "İyi ki doğdun": [do'ya göre yarım ses, vuruş]
+const BDAY = [[-5, 0.75], [-5, 0.25], [-3, 1], [-5, 1], [0, 1], [-1, 2],
+  [-5, 0.75], [-5, 0.25], [-3, 1], [-5, 1], [2, 1], [0, 2],
+  [-5, 0.75], [-5, 0.25], [7, 1], [4, 1], [0, 1], [-1, 1], [-3, 2],
+  [5, 0.75], [5, 0.25], [4, 1], [0, 1], [2, 1], [0, 3]];
 
 const HORN_TXT = ['DÜT DÜT!', 'VAK VAK!', 'MÖÖÖ!', 'PIRT!', 'BOİİNG!', 'DİYU DİYU!', 'CİK CİK!', 'MİYAV!', 'HAV HAV!', 'TUUUT!', 'GRAAAV!', 'DİNG DONG!', 'DÜRÜDÜ!'];
 
 // ---- müzik: her parça A + B bölümü (64 adım = 8 ölçü), bas, yumuşak davul, zil katmanı; yarışta manzaraya göre değişir
 // mel: C5'e göre yarım ses (null = sus) · roots: her ölçünün akor kökü · drums: 'k' kick, 'h' hi-hat, 's' trampet (adım deseni, 8'lik)
-// bell: melodiyi bir oktav üstte çan sesiyle katla · jingle: kızak zilleri (karlı yol)
+// bell: melodiyi bir oktav üstte çan sesiyle katla · jingle: kızak zilleri (karlı yol) · live: her adımda Orkestra'ya da sorulur
 const MEL_DRIVE = [0, 4, 7, 12, 7, 4, 0, 4, 5, 9, 12, 9, 5, 9, 12, null,
   7, 11, 14, 11, 7, null, 2, null, 4, 7, 12, 7, 4, null, 0, null,
   12, null, 11, 12, 14, 12, 11, 9, 7, null, 9, 11, 12, null, 7, null,
@@ -463,6 +466,8 @@ const TRACKS = {
       9, null, 5, 9, 12, null, 9, null, 7, 11, 14, null, 12, null, null, null,
       12, null, 9, null, 7, 9, 12, null, 14, null, 12, null, 9, null, 7, null,
       5, null, 9, 12, 11, null, 7, null, 12, null, null, null, null, null, null, null] },
+  // partide bando: yalnız davul ve bas; ezgiyi çocuk söyler, çalgıları ve akoru Orkestra verir (live)
+  bando: { bpm: 128, live: true, roots: [0, 5, 7, 0], drums: 'k.h.k.h.', mel: Array(16).fill(null) },
   // hırsız: parmak ucunda, la minör
   sinsi: { bpm: 92, wave: 'triangle', vol: 0.07, bell: 0.015, roots: [9, 5, 2, 4, 9, 5, 4, 9], drums: 'k..h..h.',
     mel: [9, null, null, 8, 9, null, 4, null, 5, null, null, 4, 5, null, 0, null,
@@ -496,7 +501,7 @@ const Music = {
       }
       if (i % 4 === 0) {
         const bar = Math.floor(i / 8) % tr.roots.length;
-        const r = tr.roots[bar] + (i % 8 === 4 ? 7 : 0);
+        const r = (tr.live ? Orkestra.root : tr.roots[bar]) + (i % 8 === 4 ? 7 : 0);
         Snd.tone(130.81 * 2 ** (r / 12), sp * 3, { type: 'triangle', vol: 0.09, delay: d, dest });
       }
       const dr = tr.drums ? tr.drums[i % tr.drums.length] : '.';
@@ -504,6 +509,7 @@ const Music = {
       else if (dr === 'h') Snd.noise(0.04, { freq: 7000, ftype: 'highpass', vol: 0.035, delay: d, dest });
       else if (dr === 's') Snd.noise(0.09, { freq: 1800, ftype: 'bandpass', q: 0.8, vol: 0.06, delay: d, dest });
       if (tr.jingle) Snd.noise(0.07, { freq: 9000, ftype: 'bandpass', q: 4, vol: i % 2 ? 0.03 : 0.05, delay: d, dest });
+      if (tr.live) Story.call(Orkestra, 'step', this.step, d, dest);
       this.next += sp; this.step++;
     }
   },
@@ -2324,7 +2330,8 @@ function drawSwing(x, y, t, th, pk = 0) {
   ctx.lineWidth = 10; ctx.strokeStyle = '#ff6fb5'; ctx.beginPath(); ctx.moveTo(x + 80, y - 80); ctx.quadraticCurveTo(x + 120, y - 60, x + 150, y - 4); ctx.stroke();
 }
 // partiyi veren arkadaşın evi: balonlar, bayrak ve pencerede o (yarışın sonunda görünür, partide arkada durur)
-function drawHostHouse(x, y, t, host) {
+// calm: çatıdaki balonlar soluk ve kıpırtısız (partide önlerinden geçen notalar seçilsin)
+function drawHostHouse(x, y, t, host, calm) {
   const F = FRIENDS[host];
   ctx.lineWidth = 5; ctx.strokeStyle = OUT;
   box(x - 80, y - 120, 160, 120, 6, fade(y - 120, y, '#ffc98e', '#fff9e4', '#fff0be'), OUT, 5);
@@ -2338,11 +2345,14 @@ function drawHostHouse(x, y, t, host) {
   box(-69, -40, 70, 8, 4, F.party, OUT);
   ctx.restore();
   drawFriendHead(host, x - 34, y - 70, 30, t, 'wave', GLASS);
+  const sway = calm ? 0 : 1;
+  ctx.save(); if (calm) ctx.globalAlpha *= 0.45;
   for (let i = 0; i < 3; i++) { // çatıdaki balonlar
-    const bx = x - 50 + i * 50 + Math.sin(t * 2 + i) * 6, by = y - 250 - (i % 2) * 24 + Math.sin(t * 3 + i) * 5;
+    const bx = x - 50 + i * 50 + Math.sin(t * 2 + i) * 6 * sway, by = y - 250 - (i % 2) * 24 + Math.sin(t * 3 + i) * 5 * sway;
     ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + (i - 1) * 20, y - 180 + Math.abs(i - 1) * 10); ctx.lineTo(bx, by + 34); ctx.stroke();
     drawBalloon(bx, by, [F.party, '#ffd23f', '#4cc95a'][i]);
   }
+  ctx.restore();
 }
 // ekrandaki simge yerler (dokununca tepki verirler) ve son dokunuş zamanları
 const LM = { seen: [], poke: {} };
@@ -2657,7 +2667,8 @@ function drawBalloon(x, y, col, lw = 4) {
 }
 /* Arkadaşı çiz. ctx ayaklarda, ölçeklenmiş (ve gerekiyorsa aynalanmış) olmalı.
    mood: idle | yay | wave | wind | scared | giggle · state: idle | dizzy | run
-   o: { hat (look.hat yerine), hatScale, hatLift, hatRot, cake, perch (kendi şapkasının üstüne konan ikinci şapka; hatScale/Lift/Rot ona uygulanır) } */
+   o: { hat (look.hat yerine), hatScale, hatLift, hatRot, cake, perch (kendi şapkasının üstüne konan ikinci şapka; hatScale/Lift/Rot ona uygulanır)
+     arms: [ön, arka] kolların açısı (çalgı tutarken; null: olduğu gibi) } */
 function drawFriend(kind, t, look, mood, state, lw = 4, detail = false, o = {}) {
   const F = FRIENDS[kind];
   ctx.save();
@@ -2671,6 +2682,7 @@ function drawFriend(kind, t, look, mood, state, lw = 4, detail = false, o = {}) 
   else if (mood === 'wind') { back = 0.3; front = 0.1; }
   else if (mood === 'wave') front = -Math.PI / 2 + 0.05 + Math.sin(t * 12) * 0.45;
   if (look.balloon && back === null) back = -Math.PI / 2 + 0.7;
+  if (o.arms) { front = o.arms[0]; if (o.arms[1] !== null) back = o.arms[1]; }
   if (o.cake && front === null) front = Math.PI + 0.45;
   // o.balloon: 'only' → yalnızca elindeki balon, 'skip' → balonsuz (partide balonlar herkesin arkasında kalsın diye)
   if (o.balloon === 'only') {
@@ -4106,7 +4118,7 @@ ctx.save = () => { ctxDepth++; CanvasRenderingContext2D.prototype.save.call(ctx)
 ctx.restore = () => { if (ctxDepth > ctxFloor) { ctxDepth--; CanvasRenderingContext2D.prototype.restore.call(ctx); } };
 
 /* Yarışın yönetmeni. Yolu tutar (hold): dist durur, scroll = dist + held akmaya devam eder; manzara, yol ve tekerlekler scroll'u,
-   yoldaki şeyler ve çarpışma dist'i izler. Cake, Raccoon, Cave ve Doodle yalnızca buradan (safe ile) çağrılır.
+   yoldaki şeyler ve çarpışma dist'i izler. Cake, Raccoon, Cave, Doodle ve Orkestra yalnızca buradan (safe ile) çağrılır.
    Modül kancaları (hepsi isteğe bağlı, yalnızca `on` iken çağrılır):
      start(ctx0) update(dt) stop() · drawBehind(t) drawNear(t) (çitin arkası, ağaçların önü) drawRoom(t) drawBack(t) drawFront(t) drawHud(t) drawBar(t, p)
        drawRide(t) (arabanın hemen arkası, aynı derinlikte)
@@ -4116,7 +4128,7 @@ ctx.restore = () => { if (ctxDepth > ctxFloor) { ctxDepth--; CanvasRenderingCont
      partyStart() partyUpdate(dt) partyDraw(layer, t) partyClick(p) partyHonk() · partyBusy() true: 🏁'nın daveti beklesin · partyEnd() partiden çıkılıyor */
 const Story = {
   race: 0, ep: '', layout: 1, cake: null, cakeAt: 'hud', hold: false, held: 0, still: 0, scrollV: ADV_T.holdV, targets: [], jobs: [], rows: {}, slow: null, capV: 0,
-  mods() { return [Cake, Raccoon, Cave, Doodle]; },
+  mods() { return [Cake, Raccoon, Cave, Doodle, Orkestra]; },
 
   /* fn'i korumalı çalıştırır: çizim durumu (saydamlık, kırpma, save/restore) dışarı sızmaz; hata olursa fallback döner ve sahne hemen biter */
   safe(fn, fallback, mod) {
@@ -4133,7 +4145,7 @@ const Story = {
   fail(e, mod) {
     console.error('macera:', e);
     if (mod) this.kill(mod);
-    if (mod === Doodle) return; // maceranın dışında: hırsız, dev, pasta ve tutulan yol sürer
+    if (mod === Doodle || mod === Orkestra) return; // maceranın dışında: hırsız, dev, pasta ve tutulan yol sürer
     if (this.hold) { this.kill(Raccoon); this.kill(Cave); this.release(); }
     if (mod === Cake) End.cam = null; // tadımın ortasında partinin kamerası yakında kalmasın
     if (this.race && this.cakeAt !== 'hud' && (Cake.dead || mod !== Cake)) this.cakeAt = 'hud';
@@ -5667,8 +5679,13 @@ const Raccoon = {
     const thief = Story.ep === 'A' || Story.ep === 'C', seek = Story.race > 0 && Story.un.hide && Story.race % 2 === 1 && (thief || Macera.times('findik') > 0);
     if (thief && Story.race) Macera.tick('findik');
     this.items = []; this.phase = '';
-    this.pty = !Story.race || (!thief && !seek) ? null : { st: thief ? 'in' : 'off', t: 0, t0: 0, x: -345, y: 470, hop: 0, hv: 0, sq: 0, slice: -9, fxT: 0, seek, spots: shuffle(Object.keys(HIDES)), at: -1, finds: 0, shown: 0, quiet: 0, grow: 0, free: !seek, over: false, turn: 1, rustT: 0 };
+    this.pty = !Story.race || (!thief && !seek) ? null : this.newGuest(thief ? 'in' : 'off', seek);
   },
+  newGuest: (st, seek) => ({ st, t: 0, t0: 0, x: -345, y: 470, hop: 0, hv: 0, sq: 0, slice: -9, fxT: 0, seek, spots: shuffle(Object.keys(HIDES)),
+    at: -1, finds: 0, shown: 0, quiet: 0, grow: 0, free: !seek, over: false, turn: 1, rustT: 0 }),
+  // Orkestra: çalgı kapmaya gider (masadan kalkar; partide yoksa çıkagelir), sonra gelip masaya oturur
+  leave() { if (!this.pty) this.pty = this.newGuest('off', false); this.pty.st = 'off'; },
+  sit() { Object.assign(this.pty, { st: 'table', x: RAC_X, y: RAC_Y, hop: 0, sq: 0.6 }); },
   // saklambaç sürerken 🏁'nın sözlü daveti ve yanıp sönmesi bekler (iki bulma ya da 6 sn)
   partyBusy() { const q = this.pty; return !!q && !q.free; },
   partyEnd() { const q = this.pty; if (q && !q.over) { q.over = true; End.stars += q.finds; } },
@@ -5730,7 +5747,9 @@ const Raccoon = {
     if (q.st === 'hide' && q.said) { const h = HIDES[q.spots[q.at]]; if (Math.hypot(p.x - h.x, p.y - h.y) < 68) { this.found(); return true; } }
     if (q.st === 'up') { const h = HIDES[q.spots[q.at]]; if (Math.hypot(p.x - h.x, p.y - h.y) < 70) { Snd.squeak(); return true; } }
     if ((q.st === 'table' || q.st === 'in') && Math.hypot(p.x - q.x, p.y - (q.y - 50)) < 62) {
-      this.jump(520); Snd.chitter(); sparkle(q.x, q.y - 60, 0.5, 5); End.idleT = 0; if (q.slice >= 0.5) q.fxT = 1.4; return true;
+      this.jump(520); sparkle(q.x, q.y - 60, 0.5, 5); End.idleT = 0; if (q.slice >= 0.5) q.fxT = 1.4;
+      if (!Story.call(Orkestra, 'touch', 'findik')) Snd.chitter();
+      return true;
     }
     return false;
   },
@@ -5776,7 +5795,8 @@ const Raccoon = {
   // masanın yanında: şarkıda zıplar, dilimini yer, pastanın tadı ona da vurur
   drawGuest(t) {
     const q = this.pty, ph = End.phase, c = Story.cake, cream = c && c.cream ? CREAMS[c.cream][0] : '#fff6e0', eat = q.slice >= 0.5, fx = q.fxT > 0 && c ? c.tops[0] : '';
-    const o = { arms: ph === 'cheer' || ph === 'song' || q.hop > 8 ? 'cheer' : eat && ph !== 'tat' ? 'slice' : 'side', mouth: ph === 'blow' ? 'o' : 'happy', squash: q.sq, cream: eat ? cream : null, hat: 2 };
+    const o = { arms: ph === 'cheer' || ph === 'song' || q.hop > 8 || Orkestra.loaned ? 'cheer' : eat && ph !== 'tat' ? 'slice' : 'side',
+      mouth: ph === 'blow' ? 'o' : 'happy', squash: q.sq, cream: eat ? cream : null, hat: 2 };
     let s = 0.8 * (ph === 'tat' && fx ? 1.12 : 1), x = q.x, y = q.y - q.hop;
     if (q.st === 'go') { o.arms = 'nose'; o.eyes = 'wide'; }
     if (fx === 'cilek') { o.eyes = 'heart'; x += Math.sin(t * 6) * 6; }
@@ -5785,7 +5805,8 @@ const Raccoon = {
     else if (fx === 'sakiz') { s *= 1.22; y -= 26 + Math.sin(t * 4) * 8; o.legs = 'hang'; o.eyes = 'wide'; o.mouth = 'o'; }
     else if (fx === 'corap') { o.arms = 'nose'; o.eyes = 'shut'; o.mouth = 'sad'; o.rot = 0.16; }
     else if (fx === 'limon') { o.squash = 0.9 + Math.sin(t * 50) * 0.12; o.eyes = 'shut'; o.mouth = 'sad'; }
-    ell(q.x, q.y + 2, 44, 8, 0, 'rgba(0,0,0,0.2)'); drawRaccoon(x, y, s, t, o);
+    ell(q.x, q.y + 2, 44, 8, 0, 'rgba(0,0,0,0.2)');
+    ctx.save(); Orkestra.stand('findik', x, y); drawRaccoon(x, y, s, t, o); ctx.restore();
     if (fx === 'biber') { ctx.save(); ctx.translate(x - 16 * s, y - 50 * s); ctx.scale(1 + Math.sin(t * 40) * 0.12, 1); ink('M0 0 C-30 -26 -60 -12 -92 -20 C-70 -4 -86 8 -64 10 C-40 22 -18 14 0 0Z', '#ff6a1f', OUT, 4); ink('M-6 0 C-26 -12 -40 -6 -58 -8 C-44 2 -26 8 -6 0Z', '#ffe14d', null); ctx.restore(); }
     else if (fx === 'corap') { ctx.lineCap = 'round'; for (let i = 0; i < 3; i++) { ctx.lineWidth = 5; ctx.strokeStyle = '#7dbb4a'; ctx.beginPath(); for (let k = 0; k < 7; k++) ctx.lineTo(x - 34 + i * 30 + Math.sin(t * 7 + k * 1.1 + i) * 6, y - 108 - k * 6); ctx.stroke(); } }
     else if (fx === 'limon' || fx === 'cilek') for (let i = 0; i < 3; i++) { const u = (t * 0.8 + i / 3) % 1; if (fx === 'cilek') { ctx.globalAlpha = 1 - u; heartPath(x - 30 + i * 30, y - 100 - u * 60, 9); ctx.fillStyle = '#ff4d79'; ctx.fill(); ctx.globalAlpha = 1; } else { ctx.save(); ctx.translate(x - 6, y - 76); ctx.rotate(-0.9 + i * 0.9); ink('M0 -58 L7 -72 L-5 -78 L3 -94', null, '#ffe14d', 6); ctx.restore(); } }
@@ -6956,6 +6977,14 @@ function czMouth(b, t, o) {
   }
   ctx.restore();
 }
+// madalyadaki yüzü: r yarıçaplı dairede, çiziminin gözlerinin çevresi
+function czFace(r, t) {
+  const b = czBody(Doodle.me);
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.clip();
+  ctx.scale(r / 38, r / 38); ctx.translate(-b.eye.x, -b.eye.y - 8);
+  ctx.drawImage(b.cv[0], -b.w / 2, -b.h, b.w, b.h);
+  ctx.translate(b.eye.x, b.eye.y); czMouth(b, t, { sing: true }); czEyes(Doodle.me.e, b.er, t);
+}
 // boya kalemi: (x, y) kutusunun üstü, ucu yukarıda
 function drawCrayon(x, y, s, col, rot = 0) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s); ctx.lineJoin = 'round';
@@ -7171,8 +7200,10 @@ const Doodle = {
   partyStart() {
     const pic = ['araba', Story.ep === 'A' ? 'findik' : 'dev', 'pasta'][(Math.max(1, Macera.n) - 1) % 3];
     // slice: pastayı yutuşu, w: 0..1 çizmesi, show: resmi göstereli kaç sn oldu, flip: 0..1 kâğıdın arkasını çevirmesi (-1: daha değil)
-    this.p = { pic, x: -200, hop: 0, hv: 0, sq: 0, beat: -1, singT: 0, slice: -1, w: 0, show: -1, flip: 0, wob: 0, hintT: 0, sang: false };
+    this.p = { pic, x: -200, hop: 0, hv: 0, sq: 0, beat: -1, singT: 0, slice: -1, w: 0, show: -1, flip: 0, wob: 0, hintT: 0, sang: false, knock: -1 };
   },
+  // resmini gösteriyor (ötekiler beklesin); due: daha göstermediyse de
+  posing(due) { return this.p.show < 2.6 && (due || this.p.show >= 0); },
   partyUpdate(dt) {
     const p = this.p, ph = End.phase, beat = Math.floor(End.pt / 0.72);
     p.x = ph === 'arrive' ? End.carX - 160 : lerp(p.x, 84, Math.min(1, dt * 4));
@@ -7185,11 +7216,15 @@ const Doodle = {
     if (p.slice >= 0 && p.slice < 2) this.eatSlice(p, dt);
     p.sq *= Math.pow(p.slice >= 0 && p.slice < 1.3 ? 0.6 : 0.01, dt);
     if (ph === 'thanks' || ph === 'free') p.w = Math.min(1, p.w + dt / 3);
-    if (p.show < 0) { if (p.w >= 1 && ph === 'free' && End.gagN && End.gagT > 2.2 && !End.reveal) this.showPic(p); return; }
+    if (p.show < 0) { // ev sahibinin şakasından sonra; kimse anısını anlatmıyor, çalgısını göstermiyorken
+      if (p.w >= 1 && ph === 'free' && End.gagN && End.gagT > 2.2 && !End.reveal && !Story.call(Orkestra, 'telling')) this.showPic(p);
+      return;
+    }
     const was = p.show;
     p.show += dt;
     if (was < 2.6 && p.show >= 2.6) for (const g of End.guests) g.turn = 1;
-    if (p.show > 6 && End.again.visible && !End.reveal && !Story.party('partyBusy')) {
+    // ilk şarkı ve finali bitene kadar arkasını çevirmez: çocuk çalarken aklı kâğıda gitmesin
+    if (p.show > 6 && End.again.visible && !End.reveal && !Story.call(Raccoon, 'partyBusy') && !(Orkestra.song && !Orkestra.finN)) {
       if (!p.flip) Snd.whoosh();
       p.flip = Math.min(1, p.flip + dt * 2.5); p.hintT += dt;
     }
@@ -7215,15 +7250,22 @@ const Doodle = {
     const s = this.p.show, k = 0.84 + 0.5 * clamp(Math.min(s * 5, (2.4 - s) * 3), 0, 1);
     return { x: 84 * k + 6, y: 530 - (k - 0.84) * 280, k };
   },
+  // kâğıdın kapladığı yer: [x0, y0, x1, y1]
+  sheetBox() { const c = this.picAt(), w = 84 * c.k, h = 62 * c.k; return this.p.show < 0 ? null : [c.x - w, c.y - h, c.x + w, c.y + h]; },
   partyClick(q) {
     const p = this.p, c = this.picAt();
     if (End.balloons.some(b => Math.hypot(q.x - b.x, q.y - b.y) < 50)) return false;
     if (p.show >= 0 && Math.abs(q.x - c.x) < 92 * c.k && Math.abs(q.y - c.y) < 74 * c.k) {
-      Snd.pop(); if (p.flip >= 1) go(Paper); else p.wob = 1;
+      // şarkı çalan çocuğun kâğıda değen parmağı da nota söyletir, kâğıt sallanır; hemen bir daha kâğıda dokununca açılır
+      const again = p.knock === Orkestra.sndT;
+      Snd.pop();
+      if (p.flip >= 1 && !Orkestra.fin && (again || !Orkestra.playing)) { go(Paper); return true; }
+      p.wob = 1; Story.call(Orkestra, 'touch', 'cizgis'); p.knock = Orkestra.sndT;
       return true;
     }
     if (Math.hypot(q.x - p.x, q.y - 652) > 56) return false;
-    p.hv = 620; p.singT = 0.6; End.idleT = 0; czSing(czBody(this.me));
+    if (!Story.call(Orkestra, 'touch', 'cizgis')) czSing(czBody(this.me));
+    p.hv = 620; p.singT = 0.6; End.idleT = 0;
     return true;
   },
   partyDraw(layer, t) {
@@ -7237,6 +7279,7 @@ const Doodle = {
       ink('M-20 -12 L20 -3 L-20 15Z', '#ffe8a3', OUT, 3); ctx.restore();
     }
     const peek = Math.floor(t * 0.9) % 2, drawing = p.w > 0 && p.w < 1; // çizerken bir arabaya bakar bir kâğıda
+    ctx.save(); Orkestra.stand('cizgis', p.x, 702);
     drawCizgis(this.me, p.x, 702, Math.min(0.8, 86 / b.w, 104 / (b.h + b.leg)), t, { hop: p.hop, sq: p.sq, sing: p.singT > 0, up: p.show >= 0 || p.hop > 5,
       hat: p.show >= 0 ? 0 : 2, run: End.phase === 'arrive' ? 1 : 0, ph: t * 14,
       look: !drawing ? { x: 0.6, y: -0.6 } : peek ? { x: 1, y: -0.4 } : { x: 0.2, y: 0.9 } });
@@ -7245,6 +7288,7 @@ const Doodle = {
       ctx.save(); ctx.translate(p.x + 52, 690); ctx.rotate(0.06 + Math.sin(t * 20) * 0.02); box(-42, -30, 84, 54, 5, '#efe6d0', OUT, 4); ctx.restore();
       if (drawing) drawCrayon(p.x + 52 + Math.sin(t * 17) * 16, 652 + Math.cos(t * 23) * 6, 0.5, b.col, Math.PI + 0.4);
     }
+    ctx.restore();
   },
   // başının üstündeki kâğıt: önünde resim, arkasında yeni bir çift göz (dokununca kâğıda gidilir)
   drawPic(x, y, k, t) {
@@ -8875,9 +8919,868 @@ function blowCandles(first) {
   }
 }
 
+// ---------------- Çılgın Orkestra: anılar çalgı olur, kime dokunursan şarkının sıradaki notasını o söyler
+/* Partinin müzik oyunu. Anısını anlatan arkadaşın başının üstündeki resim çalgıya dönüşür (INST), bando büyür; herkes anlatınca ipte bir
+   şarkı belirir (TUNES). Neye dokunulursa sıradaki notayı onun sesi söyler (SINGERS), yüzü madalya olup ipe asılır: yanlış nota yoktur.
+   Son notada final (FINALE), selam, sonra yeni şarkı. Hiç dokunmayan çocuğa parti aynısını kendi kendine gösterir.
+   Story'nin bir modülüdür: hata olursa yalnız orkestra susar. */
+
+// ---- şarkılar: iki dize; nota [do'ya göre yarım ses, vuruş, eşliğin kökü]. Hepsi kamu malı ezgiler, bir dizede en çok yedi nota
+const TUNES = {
+  dogum: [
+    [[-5, 0.75, 0], [-5, 0.25, 0], [-3, 1, 0], [-5, 1, 0], [0, 1, 0], [-1, 2, 7]],
+    [[-5, 0.75, 7], [-5, 0.25, 7], [-3, 1, 7], [-5, 1, 7], [2, 1, 7], [0, 2, 0]]],
+  dahadun: [
+    [[0, 1, 0], [0, 1, 0], [7, 1, 0], [7, 1, 0], [9, 1, 5], [9, 1, 5], [7, 2, 0]],
+    [[5, 1, 5], [5, 1, 5], [4, 1, 0], [4, 1, 0], [2, 1, 7], [2, 1, 7], [0, 2, 0]]],
+  tembel: [
+    [[0, 1, 0], [2, 1, 7], [4, 1, 0], [0, 1, 0], [4, 1, 0], [5, 1, 5], [7, 2, 0]],
+    [[7, 0.5, 0], [9, 0.5, 5], [7, 0.5, 0], [5, 0.5, 5], [4, 1, 0], [0, 2, 0]]],
+  ciftlik: [
+    [[0, 1, 0], [0, 1, 0], [0, 1, 0], [-5, 1, 0], [-3, 1, 5], [-3, 1, 5], [-5, 2, 0]],
+    [[4, 1, 0], [4, 1, 0], [2, 1, 7], [2, 1, 7], [0, 3, 0]]],
+  kizak: [ // yalnız karlı yolun partisinde
+    [[4, 1, 0], [4, 1, 0], [4, 2, 0], [4, 1, 0], [4, 1, 0], [4, 2, 0]],
+    [[4, 1, 0], [7, 1, 0], [0, 1.5, 0], [2, 0.5, 7], [4, 3, 0]]],
+};
+const tuneHz = (n, oct = 0) => 523.25 * 2 ** (n / 12 + oct);
+
+// ---- söyleyenler
+// (yarım ses, süre, çıkış) → nota. voxNote: hayvan gırtlağı (fo: ağız ve burun, Snd.animal'daki gibi) · beepNote: düz ton
+const voxNote = (oct, fo, o = {}) => (n, d, dest) => {
+  const f = tuneHz(n, oct);
+  Snd.animal(Object.assign({ dur: d, vol: 0.3, att: 0.015, rel: d * 0.4, f: [[0, f * 0.92], [0.12, f], [0.85, f], [1, f * 0.94]], fo,
+    fm: [[0, 0.7], [0.25, 1.1], [1, 0.85]], dest }, o));
+};
+const beepNote = (oct, type, vol, o) => (n, d, dest) => Snd.tone(tuneHz(n, oct), d, Object.assign({ type, vol, hold: true, dest }, o));
+const bellNote = (n, d, dest) => {
+  Snd.tone(tuneHz(n, 1), d * 1.6, { vol: 0.2, dest });
+  Snd.tone(tuneHz(n, 2), d, { vol: 0.06, dest });
+};
+const chirpNote = (n, d, dest) => {
+  for (let k = 0; k < 3; k++) Snd.tone(tuneHz(n, 1), d / 4, { type: 'triangle', vol: 0.16, delay: k * d / 3, dest });
+};
+// Çizgiş: çizgisinin kıvrımıyla girer, kendi sesine en yakın oktavda, titrek; yalnızca perdesi şarkınındır
+const scribbleNote = (n, d, dest) => {
+  const s = czBody(Doodle.me).tune, oct = s.reduce((a, f) => a + f, 0) / s.length < 330 ? -1 : 0, f = tuneHz(n, oct), vol = oct ? 0.34 : 0.24;
+  Snd.tone(f * clamp(s[0] / s[2], 0.7, 1.4), 0.08, { type: 'triangle', vol, slide: f, dest });
+  Snd.tone(f, d, { type: 'triangle', vol, vib: [24, f * 0.025], filter: 2400, hold: true, delay: 0.07, dest });
+};
+/* Yeni bir söyleyen (partiye gelen bir oyuncak, bir misafir) buraya bir satırdır; dokununca notayı Story.call(Orkestra, 'touch', 'anahtarı')
+   söyletir, kendini çizerken Orkestra.stand('anahtarı', x, ayağının y'si) derse tempoya ve finallere katılır.
+   sing(yarım ses, süre, çıkış) · lv ölçülmüş ses düzeyi (tools/test-orkestra.js, "ses" grubu olması gerekeni yazar)
+   word ağzından çıkan yazı · face madalyadaki yüzü: emoji ya da çizen fonksiyon (r, t) · col rengi (#rrggbb)
+   sahnede duranlar için: no finaldeki sırası (6'dan başlar) · hop(hız) zıplatır
+     at() → [x, ayağının y'si, gövdesinin yarısı, dokunma yarıçapı], o an sahnede değilse null */
+const SINGERS = {
+  inek: { lv: 0.86, sing: voxNote(-1, [[420, 2.5, 1], [860, 3, 0.6], [1900, 5, 0.2]]) },
+  domuz: { lv: 0.87, sing: voxNote(-1, [[560, 2.5, 1], [1150, 3, 0.7]], { rasp: 700 }) },
+  koyun: { lv: 1.3, sing: voxNote(-1, [[650, 2.5, 1], [1450, 4, 0.7]], { trem: [8, 0.7] }) },
+  ordek: { lv: 0.74, sing: voxNote(0, [[1050, 2.5, 1], [1900, 4, 0.8]], { rasp: 1800 }) },
+  tavuk: { lv: 0.77, sing: voxNote(0, [[950, 2.5, 1], [1800, 4, 0.7]], { fm: [[0, 0.7], [0.5, 1.3], [1, 1]] }) },
+  can: { lv: 1.51, word: 'DİNG!', face: '🔔', col: '#ffd43b', sing: bellNote }, // pasta, balon, gökyüzü: kendi sesi olmayan her şey
+  findik: { no: 6, lv: 4.19, word: 'CİK!', face: '🦝', col: '#9fb0dd', sing: chirpNote,
+    at: () => (Raccoon.pty && Raccoon.pty.st === 'table' ? [RAC_X, RAC_Y - Raccoon.pty.hop, 50, 62] : null), hop: v => Raccoon.jump(v) },
+  cizgis: { no: 7, lv: 0.74, word: 'VIYK!', face: czFace, get col() { return czBody(Doodle.me).col; }, sing: scribbleNote,
+    at: () => (Doodle.dead ? null : [Doodle.p.x, 702 - Doodle.p.hop, 50, 56]), hop: v => Object.assign(Doodle.p, { hv: v, singT: 0.6 }) },
+};
+for (const k in FRIENDS) Object.assign(SINGERS[k], { word: ANIMAL_TXT[k], face: FRIENDS[k].emo, col: FRIENDS[k].party });
+// araba kendi kornasıyla söyler: 13 korna, HORN_TXT sırasıyla
+const HORN_SINGERS = [
+  { face: '🚗', lv: 0.93, sing: beepNote(0, 'square', 0.13, { filter: 2500 }) },
+  { face: '🦆', lv: 0.74, sing: SINGERS.ordek.sing },
+  { face: '🐄', lv: 0.86, sing: SINGERS.inek.sing },
+  { face: '💨', lv: 0.73, sing(n, d, dest) { // pırt
+    Snd.tone(tuneHz(n, -1), d, { type: 'sawtooth', vol: 0.34, filter: 1100, vib: [30, 11], hold: true, dest });
+    Snd.noise(d * 0.9, { freq: 350, vol: 0.2, dest });
+  } },
+  { face: '🦘', lv: 2.09, sing(n, d, dest) { // boing: hızla notaya çıkar, orada yaylanır
+    const f = tuneHz(n, -1);
+    Snd.tone(f * 0.5, 0.09, { type: 'triangle', vol: 0.34, slide: f, dest });
+    Snd.tone(f, d, { type: 'triangle', vol: 0.34, vib: [13, f * 0.03], delay: 0.07, dest });
+  } },
+  { face: '🚨', lv: 0.77, sing: beepNote(0, 'triangle', 0.24, { vib: [7, 12] }) },
+  { face: '🐦', lv: 3.17, sing(n, d, dest) {
+    const f = tuneHz(n, 2);
+    for (let k = 0; k < 2; k++) Snd.tone(f, d / 2.4, { vol: 0.16, slide: f * 1.12, delay: k * d / 2, dest });
+  } },
+  { face: '🐱', lv: 0.88, sing: voxNote(0, [[1100, 2.5, 1], [2200, 4, 0.6]], { fm: [[0, 0.6], [0.4, 1.3], [1, 0.8]] }) },
+  { face: '🐶', lv: 1.39, sing(n, d, dest) {
+    voxNote(-1, [[700, 2.5, 1], [1300, 4, 0.5]])(n, Math.min(d, 0.2), dest);
+    Snd.noise(0.07, { freq: 900, ftype: 'bandpass', vol: 0.18, dest });
+  } },
+  { face: '🚂', lv: 0.9, sing(n, d, dest) {
+    for (const [k, vol] of [[0, 0.2], [12, 0.12], [4, 0.05], [7, 0.05]]) Snd.tone(tuneHz(n + k, -1), d, { type: 'triangle', vol, hold: true, dest });
+  } },
+  { face: '🦁', lv: 0.83, sing(n, d, dest) {
+    Snd.tone(tuneHz(n, -1), d, { type: 'sawtooth', vol: 0.3, filter: 1200, vib: [22, 9], hold: true, dest });
+    Snd.noise(d, { freq: 400, vol: 0.22, dest });
+  } },
+  { face: '🔔', lv: 1.48, sing: bellNote },
+  { face: '🎵', lv: 3.72, sing(n, d, dest) {
+    [0, 7, 12].forEach((k, i) => Snd.tone(tuneHz(n + k), d / 2.5, { type: 'square', vol: 0.09, filter: 3000, delay: i * d / 4, dest }));
+  } },
+];
+HORN_SINGERS.forEach((q, i) => Object.assign(q, { no: 4, col: '#ffffff', word: HORN_TXT[i].split(' ')[0].replace('!', '') + '!' }));
+const singer = who => (who === 'araba' ? HORN_SINGERS[car.horn] : SINGERS[who]) || SINGERS.can;
+// "MÖÖ!" → uzun nota "MÖÖÖÖ!", kısa nota "MÖ!": ses kapalıyken de ne kadar sürdüğü görülür
+const longWord = (w, n) => w.replace(/(.)\1+/g, '$1').replace(/[AEIİOÖUÜ](?!.*[AEIİOÖUÜ])/, v => v.repeat(n));
+
+// ---- çalgılar, anıya göre. pose: nasıl tutulur (ufle | vur | salla | tel | zil) · lv: ölçülmüş düzey (hepsi söyleyenlerin altında)
+// play(kök, kaçıncı vuruşu, çıkış, gecikme)
+const chordNote = (r, k) => r + [0, 7, 12, 16][k % 4] - (r > 5 ? 12 : 0);
+const INST = {
+  fell: { pose: 'ufle', lv: 1.05, play(r, k, dest, delay) { // muz trompet
+    Snd.tone(tuneHz(chordNote(r, k), -1), 0.2, { type: 'sawtooth', vol: 0.12, filter: 1400, vib: [6, 5], hold: true, delay, dest });
+  } },
+  mud: { pose: 'vur', lv: 1.64, play(r, k, dest, delay) { // çamur davulu
+    Snd.noise(0.16, { freq: 1500, slide: 380, vol: 0.3, delay, dest });
+    Snd.tone(420, 0.14, { type: 'triangle', vol: 0.24, slide: 190, delay, dest });
+  } },
+  ramp: { pose: 'vur', lv: 2.89, play(r, k, dest, delay) { // yay gibi zıplayan davul
+    Snd.tone(tuneHz(r, -2), 0.22, { vol: 0.34, slide: tuneHz(r, -1), delay, dest });
+  } },
+  wash: { pose: 'ufle', lv: 2.69, play(r, k, dest, delay) { // köpük düdüğü
+    Snd.tone(tuneHz(chordNote(r, k)), 0.09, { vol: 0.15, slide: tuneHz(chordNote(r, k), 1), delay, dest });
+  } },
+  hat: { pose: 'salla', lv: 2.84, play(r, k, dest, delay) {
+    Snd.noise(0.05, { freq: 6000, ftype: 'highpass', vol: 0.16, delay, dest });
+    Snd.tone(tuneHz(chordNote(r, k), 1), 0.12, { type: 'triangle', vol: 0.06, delay, dest });
+  } },
+  balloon: { pose: 'tel', lv: 2.43, play(r, k, dest, delay) { // balon lastiği
+    const f = tuneHz(chordNote(r, k), -1);
+    Snd.tone(f, 0.16, { type: 'triangle', vol: 0.16, slide: f * 1.5, vib: [30, 20], delay, dest });
+  } },
+  paint: { pose: 'zil', lv: 1.32, play(r, k, dest, delay) { Snd.tone(tuneHz(chordNote(r, k)), 0.3, { vol: 0.17, delay, dest }); } },
+  thx: { pose: 'tel', lv: 2.79, play(r, k, dest, delay) { // kalpli gitar
+    const f = r - (r > 5 ? 12 : 0);
+    [0, 4, 7].forEach((q, i) => Snd.tone(tuneHz(f + q), 0.22, { type: 'triangle', vol: 0.06, delay: delay + i * 0.012, dest }));
+  } },
+  dev: { pose: 'ufle', lv: 0.58, play(r, k, dest, delay) { // horultu tubası
+    Snd.tone(tuneHz(r, -2), 0.3, { type: 'sawtooth', vol: 0.3, filter: 600, vib: [20, 5], hold: true, delay, dest });
+  } },
+  magara: { pose: 'zil', lv: 1.7, play(r, k, dest, delay) { Snd.tone(tuneHz(chordNote(r, k), 1), 0.4, { vol: 0.1, delay, dest }); } },
+  rakun: { pose: 'salla', lv: 1.5, play(r, k, dest, delay) { // kıkırdayan marakas
+    Snd.animal({ delay, dur: 0.07, vol: 0.2, att: 0.005, rel: 0.03, f: [[0, 900], [1, 700]], fo: [[1500, 5, 1], [2800, 7, 0.6]], dest });
+  } },
+  misir: { pose: 'salla', lv: 3.19, play(r, k, dest, delay) { Snd.noise(0.05, { freq: 5200, ftype: 'bandpass', vol: 0.3, delay, dest }); } },
+};
+Object.assign(INST, {
+  devgul: INST.dev,
+  corap: INST.dev,
+  biber: INST.fell,
+  cilek: INST.paint,
+  limon: Object.assign({}, INST.balloon, { pose: 'ufle' }),
+  sakiz: Object.assign({}, INST.wash, { pose: 'vur' }),
+});
+const SLOT = ['x...x...x...x.x.', '..x...x...x...xx', 'x.xxx.xxx.xxx.x.', '....x.......x.x.']; // kaçıncı katılan hangi boşlukta çalar
+
+const BANDO_SP = 60 / 128 / 2; // bir sekizlik (sn), TRACKS.bando ile aynı
+const PIC_T = 2.2; // anının resmi baş üstünde bu kadar durur (sn), sonra çalgı olur
+const BIG_T = 1.35; // yeni çalgı baş üstünde bu kadar kocaman durur (sn)
+const ez = (t, a, b) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }; // t, a'dan b'ye giderken 0'dan 1'e yumuşakça
+
+const Orkestra = {
+  on: false, dead: false,
+  partyStart() {
+    Object.assign(this, {
+      band: false, mates: [], pos: 0, sync: null, root: 0, first: false, // bando: çalanlar, kaçıncı sekizlik, akorun kökü, ilk orkestralı parti mi
+      tune: '', T: [], cut: 0, i: 0, lo: 0, hi: 1, cast: [], hop: [], song: false, hum: null, // ipteki şarkı: i sıradaki nota, cast kimlerin söylediği
+      sndT: -9, lastT: -9, n: 0, jam: 0, quiet: 0, wait: 2.5, auto: false, autoT: 0, // son ses ve son nota, kaç nota, kaç sn'dir dokunulmadı
+      who: '', run: 0, flop: null, flopAt: -9, flops: 0, // aynı kişi üst üste kaç kez; devrilen
+      done: 0, fin: null, finN: 0, back: -1, kick: 0, kicked: -1, bow1: 0, asked: false,
+      loan: null, loaned: false, words: [], bulbs: [], lit: 0,
+    });
+  },
+  partyEnd() { this.band = this.song = false; },
+  // hata olunca çağrılır: bando susar, parti eskisi gibi sürer
+  stop() {
+    if (this.loan) { Raccoon.sit(); for (const g of End.guests) g.turn = 1; }
+    Object.assign(this, { band: false, song: false, mates: [], fin: null, flop: null, loan: null, words: [], bulbs: [] });
+    for (const g of End.guests || []) g.inst = null;
+    if (scene === End && Music.cur === 'bando') Music.play('party');
+  },
+
+  // ---- sahnede ne oluyor
+  get swing() { return this.pos * Math.PI / 2; }, // vuruşun açısı: her vuruşta bir kez iner
+  get boost() { return Math.sin(this.kick * Math.PI); }, // finalde dokununca bir an daha yükseğe
+  // kavanoz beklesin: balonun, saklambacın yıldızları ve çıkartmaları şarkının ortasına girmesin
+  get busy() { return this.band && !!(this.loan || (this.song && this.i > 0)); },
+  // çocuk şu sıra çalıyor: Çizgiş'in kâğıdı tek dokunuşla açılmasın
+  get playing() { return this.busy && (!this.song || this.done > 0 || !!this.fin || (this.i > 1 && End.t - this.sndT < 3)); },
+  // 🏁 ilk selama kadar sakin bekler, sözlü davet ve kapanış cümlesi de
+  partyBusy() { return this.band && !this.finN; },
+  // sahne boş: 🏁 çıktı; çıkartma gösterisi, saklambaç ve Çizgiş'in resmi bitti
+  get free() {
+    return End.phase === 'free' && End.again.visible && !End.reveal && !Story.call(Raccoon, 'partyBusy') && !Story.call(Doodle, 'posing', true);
+  },
+  // biri anlatıyor ya da yeni çalgısını gösteriyor
+  telling() { return End.guests.some(g => g.picT > 0 || (g.instT !== undefined && !g.inst) || (g.inst && g.inst.big > 0)); },
+  guest(who) { return End.guests.find(g => g.kind === who && g.state === 'land'); },
+  // finaldeki sırası: misafirler 0-3, araba 4, ev sahibi 5, ötekiler SINGERS'ta
+  noOf(who) { const g = this.guest(who); return g ? g.no : who === End.host ? 5 : singer(who).no; },
+  // söyleyenin durduğu yer: [x, ayağı, gövdesinin yarısı, dokunma yarıçapı]; sahnede değilse null
+  spot(who) {
+    const g = this.guest(who), q = SINGERS[who];
+    if (g) return [g.x, g.y - g.hop, End.guestTop(g) * 0.5, 84];
+    if (who === End.host) return [HOST.x, HOST.y - End.hostJy, 60, 84];
+    if (who === 'araba') return [End.carX, PARTY_CAR.y, 45, 105];
+    return q && q.at ? q.at() : null;
+  },
+  // ağzı: yazı ve madalya oradan çıkar
+  mouth(who) {
+    const s = this.spot(who);
+    if (!s) return { x: CAKE.x, y: 260 };
+    const q = this.pose(who, s[0]) || { dx: 0, dy: 0 };
+    const top = who === 'araba' ? carTop(car, 0, PARTY_CAR.y, PARTY_CAR.s) : { x: 30, y: s[1] - Math.max(80, s[2] * 2) };
+    return { x: s[0] + q.dx + (who === End.host ? -60 : top.x), y: top.y + q.dy };
+  },
+
+  // ---- bando
+  tunes() { return Drive.theme === 'kar' ? ['kizak'] : ['dogum', 'dahadun', 'tembel', 'ciftlik']; },
+  // ilk orkestralı partide ilk şarkı tek dizedir (6 nota): ilk final çabuk gelsin
+  nextTune() {
+    const list = this.tunes(), t = this.tune = Macera.dealt('sarki').length ? Macera.peek('sarki', list) : list[0], [a, b] = TUNES[t];
+    const one = this.first && !this.finN;
+    this.T = one ? (t === 'dogum' ? b : a) : a.concat(b);
+    Object.assign(this, { cut: one ? 99 : a.length, i: 0, cast: [], hop: [], run: 0 });
+    this.lo = Math.min(...this.T.map(q => q[0])); this.hi = Math.max(...this.T.map(q => q[0]));
+  },
+  // anlattığı anı, baş üstündeki resimden çıkar, kocaman çalgı olur, eline düşer
+  drop(g) { if (g.instT === undefined) g.instT = 0; },
+  join(g) {
+    const m = MEMORY.find(q => q.say === g.line), k = m && INST[m.k] ? m.k : 'thx';
+    g.inst = { k, slot: this.mates.length % 4, hit: 1, n: 0, big: BIG_T, out: null };
+    g.cake = false; this.mates.push(g);
+    if (!this.band) {
+      this.band = true; this.pos = 0; this.first = Macera.tick('orkestra') === 1;
+      this.asked = !!(Raccoon.pty && Raccoon.pty.seek); // saklambaçta 🏁 daveti zaten söylenir
+      Music.play('bando');
+    }
+    poof(g.x, g.y - 210, 0.5); Snd.tada(); End.hop(g);
+  },
+  // Music.update her adımda sorar: i. sekizlikte kim çalıyor (d: ne kadar sonra)
+  step(i, d, dest) {
+    if (End.t - this.lastT >= 2.2 || !this.song) this.root = [0, 5, 7, 0][Math.floor(i / 8) % 4]; // çocuk çalarken eşlik onun notasını izler
+    this.sync = { i, at: End.t + d };
+    for (const g of this.mates) {
+      const q = g.inst;
+      if (SLOT[q.slot][i % 16] !== 'x') continue;
+      if (!q.out) { q.out = Snd.ac.createGain(); q.out.gain.value = INST[q.k].lv; q.out.connect(dest); }
+      INST[q.k].play(this.root, Math.floor(i / 2) + q.slot, q.out, d);
+    }
+  },
+
+  // ---- çocuğun sesi
+  /* Hiç kısılmayan ayrı kanaldan (biri konuşurken yalnız %80). Üstüne melodiyi hep duyuran ince bir çan biner; pes notalar küçük hoparlörde
+     kaybolmasın diye biraz daha gürdür. snap: ses sıradaki on altılığa oturur (en çok 0,12 sn sonra), zıplama ve yazı hemen */
+  solo(who, n, d, vol = 1, snap = false) {
+    const ac = Snd.ac, q = singer(who), late = this.pos * 2 % 1; if (!ac) return;
+    const out = End.sfxBus(), g = ac.createGain();
+    g.gain.value = q.lv * vol * 1.035 ** (4 - n) * (Voice.left() > 0 ? 0.8 : 1);
+    let to = out;
+    if (snap && late > 0.3) { to = ac.createDelay(0.5); to.delayTime.value = (1 - late) * BANDO_SP / 2; to.connect(out); }
+    g.connect(to); q.sing(n, d, g);
+    if (who === 'can') return;
+    const bell = ac.createGain(); bell.gain.value = 0.045 * vol; bell.connect(to); SINGERS.can.sing(n, Math.min(d, 0.5), bell);
+  },
+  // gözle de okunur: tiz notada daha yükseğe zıplar, ağzından sesinin yazısı çıkar (uzun nota uzun yazı)
+  act(who, m, n, beats, jump = true) {
+    if (jump) this.leap(who, 330 + (n + 5) * 20);
+    const str = longWord(singer(who).word, 1 + Math.round(beats)), size = 40 + Math.min(beats, 2) * 9;
+    this.words = this.words.filter(q => q.who !== who).slice(-4);
+    this.words.push({ who, str, size, x: m.x + (who === 'araba' ? -120 : this.guest(who) ? 48 : 0), y: m.y - 26 - n * 6, t: 0, w: 0,
+      life: clamp(beats * 0.25, 0.8, 1.7), up: beats > 4 ? 0 : 48, col: pick(['#ffd93b', '#ff9ccf', '#6fe3ff', '#9dff6f']), rot: rand(-0.12, 0.12) });
+  },
+  leap(who, v) {
+    const g = this.guest(who), q = SINGERS[who];
+    if (g) { g.hv = v; g.sing = 1; if (g.inst) g.inst.hit = 1; }
+    else if (who === End.host) End.hostJv = v;
+    else if (who === 'araba') { car.squash = -0.35; car.hatV += 260; car.honkT = 0.3; }
+    else if (q && q.hop) q.hop(v);
+  },
+  // çocuğun dokunuşu: who söyler. (x, y) verilmezse kendi ağzından. true: bir ses çıktı
+  touch(who, x, y) {
+    const ph = End.phase, g = this.guest(who), m = x === undefined ? this.mouth(who) : { x, y };
+    if (ph !== 'song' && ph !== 'cheer' && ph !== 'thanks' && ph !== 'free') return false;
+    if (End.t - this.sndT < 0.05) return true; // aynı dokunuş: tek ses
+    Object.assign(this, { sndT: End.t, quiet: 0, wait: 3.5, auto: false });
+    if (ph === 'free') End.idleT = 0;
+    if (ph === 'song') { // doğum günü şarkısına aynı perdeden katılır
+      const n = Snd.birthdayAt(End.pt);
+      this.solo(who, n, 0.26); this.act(who, m, n, 0.5); this.light(who, m);
+      return true;
+    }
+    if (this.loan && this.loan.st === 'cal' && ++this.loan.taps >= 3) this.tumble();
+    if (!g || g.heard) this.open(); // çocuk beklemek istemiyor: şarkı hemen başlar, kalan anılar sonra da anlatılır
+    this.hum = null;
+    this.sing(who, m);
+    return true;
+  },
+  // sıradaki nota; şarkı yoksa (anılar, kavanoz, final) o anki akordan bir ses. İki parmak birden: ikincisi aynı akordan eşlik eder
+  sing(who, m) {
+    const play = this.song && !this.fin && this.done <= 0, twin = play && this.i > 0 && End.t - this.lastT < 0.16;
+    if (play && !twin) this.next(who, m); else this.chord(who, m, twin);
+  },
+  chord(who, m, twin) {
+    if (!this.band && Music.cur === 'party') this.root = TRACKS.party.roots[Math.floor(Music.step % 64 / 8)];
+    const r = this.fin && this.back >= 0 ? this.T[this.back][2] : twin ? this.T[this.i - 1][2] : this.root;
+    const n = (r > 5 ? r - 12 : r) + [0, 4, 7, 12, 7, 4][this.jam++ % 6];
+    if (this.fin) {
+      this.kick = 1; this.kicked = this.noOf(who);
+      if (this.fin.k === 'sis') Snd.fart(0, 0.4); else if (this.fin.k === 'ev') Snd.whoosh();
+    } else if (!twin) {
+      this.light(who, m);
+      if (this.triple(who, n, m)) return;
+    }
+    this.solo(who, n, 0.32, twin || this.fin ? 0.55 : 1, true); this.act(who, m, n, 1);
+  },
+  // şarkıya girmeyen ses de iz bırakır: ipteki ampullerden birini söyleyenin rengine boyar
+  light(who, m) {
+    const k = this.lit++ % 12, x = bulbX(k), y = ropeY(x, End.t) + 6, col = singer(who).col, T = 0.45;
+    addP({ kind: 'note', x: m.x, y: m.y, vx: (x - m.x) / T, vy: (y - m.y) / T, size: 34, life: T, col, onDone: () => { this.bulbs[k] = col; } });
+  },
+  next(who, m) {
+    const [n, beats, root] = this.T[this.i], end = this.i === this.T.length - 1;
+    this.lastT = End.t; this.root = root; this.n++;
+    this.cast[this.i] = { who, x: m.x, y: m.y, u: 0 };
+    // ilk şarkıda kimse devrilmediyse son notayı söyleyen devrilir
+    if (!this.triple(who, n, m, end && !this.finN && !this.flops)) {
+      this.solo(who, n, clamp(0.2 + beats * 0.13, 0.22, 0.6), 1, true); this.act(who, m, n, beats);
+    }
+    this.i++;
+    if (end) this.win();
+    else if (this.i === this.cut) { // dize sonu: herkes selam verir, şak şak
+      this.bow1 = 1; confetti(14); End.hostJv = 420;
+      for (const delay of [0.5, 0.72]) Snd.noise(0.05, { freq: 1800, ftype: 'bandpass', vol: 0.5, delay, dest: End.sfxBus() });
+    }
+  },
+  // şarkı tamam: ödül hemen, final az sonra
+  win() {
+    this.done = 0.8; Macera.mark('sarki', this.tune, this.tunes());
+    comic('ŞAHANE!', 640, 355, '#ffd93b', 76); confetti(40); Snd.tada();
+    for (const g of End.guests) { g.hv = 620; g.sing = 1; }
+    End.hostJv = 560; car.hatV += 500;
+  },
+  // aynı kişi üst üste üçüncü kez (en çok 8 sn'de bir): nefesi yetmez, upuzun bir nota söyleyip devrilir. force: şimdi olsun
+  triple(who, n, m, force) {
+    this.run = who === this.who ? this.run + 1 : 1; this.who = who;
+    const body = this.noOf(who) === undefined ? End.host : who; // çanın yerine şef devrilir
+    if (!force && (this.run < 3 || body !== who || End.t - this.flopAt < 8)) return false;
+    Object.assign(this, { flopAt: End.t, run: 0, flop: { who: body, no: this.noOf(body), t: 0 } }); this.flops++;
+    this.solo(who, n, 1.15, 1, true); this.act(who, m, n, 7, false);
+    return true;
+  },
+
+  // ---- parti: anılar → kavanoz → (ödünç çalgı) → şarkı → final → selam → yeni şarkı
+  // şarkı ancak sahne boşken, herkes anlatınca ya da çocuk isteyince başlar
+  open() {
+    if (!this.band || this.song || this.loan || !this.free || this.telling()) return;
+    if (!this.tune) this.nextTune();
+    if (this.canLoan()) this.borrow(); else this.start();
+  },
+  start() {
+    Object.assign(this, { loan: null, song: true, quiet: 0, wait: 3.5 });
+    if (this.finN || !this.first) this.hum = { k: 0, t: 0.5 }; // bando ilk dizeyi mırıldanır; dokununca susar
+  },
+  partyUpdate(dt) {
+    for (const g of End.guests) if (g.instT !== undefined && !g.inst && (g.instT += dt) > PIC_T && !Story.call(Doodle, 'posing')) this.join(g);
+    this.kick = Math.max(0, this.kick - dt * 2); this.bow1 = Math.max(0, this.bow1 - dt / 1.1);
+    for (const q of this.words) { if (!q.w) this.place(q); q.t += dt; q.y -= dt * q.up / q.life; }
+    this.words = this.words.filter(q => q.t < q.life);
+    if (this.flop && (this.flop.t += dt) >= 1.9) { this.leap(this.flop.who, 420); Snd.boing(); this.flop = null; }
+    if (!this.band) return;
+    this.updateBeat(dt);
+    if (End.guests.every(g => g.inst)) this.open();
+    if (this.loan) this.lend(dt);
+    if (this.hum && !End.voice.busy()) this.humming(dt);
+    if (this.done > 0 && (this.done -= dt) <= 0) {
+      // devrilen kalksın, anlatan bitirsin; o arada madalyalar sırayla zıplar
+      if (this.free && !this.flop && !this.telling()) this.finale();
+      else { this.done = 0.2; this.hop[Math.floor(this.pos) % this.T.length] = 1; }
+    }
+    if (this.fin) this.playFinale(dt);
+    if (this.free && !this.fin && !this.loan && !this.hum && this.done <= 0 && !End.voice.busy() && !End.voice.pending()) this.show(dt);
+  },
+  updateBeat(dt) {
+    const was = Math.floor(this.pos), S = this.sync;
+    this.pos += dt / BANDO_SP;
+    if (S && Math.abs(End.t - S.at) < 0.5) this.pos += (S.i + (End.t - S.at) / BANDO_SP - this.pos) * Math.min(1, dt * 6); // duyulan müziğe yanaş
+    const s = Math.floor(this.pos);
+    for (const g of this.mates) {
+      const q = g.inst;
+      if (s !== was && SLOT[q.slot][(s % 16 + 16) % 16] === 'x') { q.hit = 1; q.n++; }
+      q.hit = Math.max(0, q.hit - dt * 6);
+      if (q.big > 0 && (q.big -= dt) <= 0) { Snd.pop(); g.hv = 300; }
+    }
+    if (s !== was && s % 2 === 0) car.squash = Math.max(car.squash, 0.16);
+    this.T.forEach((_, k) => {
+      const c = this.cast[k];
+      this.hop[k] = Math.max(0, (this.hop[k] || 0) - dt * 3);
+      if (c && c.u < 1 && (c.u = Math.min(1, c.u + dt / 0.5)) === 1) { this.hop[k] = 1; const f = this.at(k); sparkle(f.x, f.y, 0.4, 5); }
+    });
+  },
+  humming(dt) {
+    const h = this.hum; h.t -= dt; if (h.t > 0) return;
+    const [n, beats, root] = this.T[h.k];
+    this.solo('can', n, 0.4, 0.7); this.root = root; this.lastT = End.t; this.hop[h.k] = 1;
+    h.t = beats * 0.3; if (++h.k >= Math.min(this.cut, this.T.length)) this.hum = null;
+  },
+  // çocuk dokunmuyorsa parti kendi kendine kurulur: kalan anılar, sonra araba ve bando şarkıyı çalar, sonra final (partide bir kez)
+  show(dt) {
+    this.quiet += dt;
+    if (this.auto) {
+      if ((this.autoT -= dt) > 0) return;
+      this.autoT = this.T[this.i][1] * 0.36;
+      const who = this.i % 4 === 3 ? pick(this.mates).kind : 'araba';
+      this.sing(who, this.mouth(who));
+      return;
+    }
+    const g = End.guests.find(q => !q.heard);
+    if (g && this.quiet >= this.wait) { this.quiet = 0; this.wait = 0.8; End.talk(g); return; }
+    if (this.finN) {
+      if (!this.asked && End.closed && this.quiet > 6) { this.asked = true; End.voice.say('Bayrağa bas, yine yarışalım!', 1, { ttl: 6 }); }
+    } else if (this.song && this.quiet >= this.wait) { this.auto = true; this.autoT = 0; }
+  },
+  finale() {
+    const list = Object.keys(FINALE).filter(k => k !== 'dev' || Macera.times('dev'));
+    const k = Macera.dealt('final').length ? Macera.peek('final', list) : 'pasta';
+    Macera.mark('final', k, list);
+    Object.assign(this, { fin: { t: 0, k }, back: -1, kick: 0 }); Snd.fanfare(End.sfxBus());
+  },
+  // final boyunca bando çocuğun şarkısını baştan çalar: her notayı çocuğun seçtiği söyler
+  playFinale(dt) {
+    const F = FINALE[this.fin.k], t0 = this.fin.t, t = this.fin.t += dt, T = this.T;
+    for (const [at, f] of F.at) if (t0 < at && t >= at) f();
+    const spb = Math.min(0.3, (F.len - 0.3) / T.reduce((a, q) => a + q[1], 0)); let at = 0.05;
+    T.forEach(([n, beats, root], k) => {
+      if (k > this.back && t >= at) {
+        const who = (this.cast[k] || { who: 'can' }).who;
+        this.back = k; this.root = root; this.lastT = End.t; this.hop[k] = 1;
+        this.solo(who, n, clamp(beats * spb, 0.18, 0.5));
+        if (this.spot(who)) this.act(who, this.mouth(who), n, beats);
+      }
+      at += beats * spb;
+    });
+    if (t >= F.len) this.bow();
+  },
+  // selam: herkes aynı anda son akoru söyler (ilkinde birer yıldız da atar); ipte yeni şarkı başlar
+  bow() {
+    this.fin = null; this.finN++; this.auto = false; this.bow1 = 1; End.idleT = 0;
+    Snd.tada(); confetti(50); comic('BRAVO!', 640, 355, '#9dff6f', 76);
+    End.guests.forEach((g, i) => {
+      g.sing = 1; this.solo(g.kind, [0, 4, 7, 12][i % 4], 0.7, 0.6);
+      const onDone = () => { End.stars++; End.starPulse = 1; Snd.ding(); };
+      if (this.finN === 1) addP({ kind: 'flystar', sx: g.x, sy: g.y - 80, tx: 60, ty: 52, t: 0, dur: 0.6 + i * 0.12, life: 2, onDone });
+    });
+    this.nextTune(); this.start(); this.hum.t = 2.4;
+    // BRAVO'dan sonra: 💬'sı kalan biri anlatıp bandoya katılır; kimse kalmadıysa her ikinci selamda biri adını söyler
+    const g = End.guests.find(q => q.wants && !q.heard) || End.guests.find(q => !q.heard), h = End.guests[this.finN / 2 % End.guests.length];
+    if (g) End.later.push({ t: 1.1, f: () => End.talk(g) });
+    else if (h) End.voice.say(FRIENDS[h.kind].sayHi, 1, { ttl: 2 });
+  },
+
+  // ---- ödünç çalgı: çift numaralı yarışların partisinde, şarkıdan önce Fındık bir çalgıyı kapıp saklanır ve orada çalar.
+  // Dokununca, üç dokunuş sonra (yerinden düşer) ya da 5 sn sonra kendiliğinden geri verir, bandoya katılır
+  canLoan() {
+    const q = Raccoon.pty;
+    return !this.loaned && !this.first && !Raccoon.dead && Story.race > 0 && Story.race % 2 === 0 && Macera.times('findik') > 0 && !(q && q.seek);
+  },
+  borrow() {
+    const g = pick(this.mates), roof = (Raccoon.pty && Raccoon.pty.st === 'table') || Math.random() < 0.5;
+    Raccoon.leave(); this.loaned = g.lent = true;
+    this.loan = { g, st: 'kap', t: 0, taps: 0, x: g.x + 34, y: g.y - 70,
+      to: roof ? [End.carX, carTop(car, End.carX, PARTY_CAR.y, PARTY_CAR.s).y + 14] : [CAKE.x, 580] };
+    Snd.chitter(); poof(g.x + 34, g.y - 100, 0.8);
+  },
+  tumble() { this.loan.st = 'dus'; this.loan.t = 0; Snd.wiu(); End.voice.say('Eyvah!', 1, { ttl: 1, who: 'findik' }); },
+  // o an durduğu yerden masaya sıçrar
+  give(say) {
+    const L = this.loan; Object.assign(L, { st: 'geri', t: 0, fx: L.x, fy: L.y });
+    if (say) End.voice.say(say, 1, { ttl: 1.5, who: 'findik' });
+  },
+  lend(dt) {
+    const L = this.loan, side = L.st === 'cal' && L.x < 450 ? -1 : 1, was = L.t; L.t += dt;
+    for (const g of End.guests) g.turn = lerp(g.turn || 1, side, Math.min(1, dt * 9)); // arkadaşlar ona bakar
+    if (L.st === 'kap') { // çalgıyla saklanacağı yere sıçrar
+      const u = ez(L.t, 0.55, BIG_T); L.x = lerp(L.g.x + 34, L.to[0], u); L.y = lerp(L.g.y - 70, L.to[1], u) - Math.sin(u * Math.PI) * 150;
+      if (u >= 1) { L.st = 'cal'; L.t = 0; Snd.thud(); }
+    } else if (L.st === 'cal') {
+      const col = pick(['#ff6fb5', '#3d8bff', '#9b5de5']);
+      if (Math.floor(L.t * 2.13) !== Math.floor(was * 2.13)) addP({ kind: 'note', x: L.x, y: L.y - 90, vx: rand(-60, 60), vy: -90, size: 34, life: 1, col });
+      if (L.t > 5 && !End.voice.busy()) this.give('Hi hi!');
+    } else if (L.st === 'dus') { // sallanır, takla atıp yere düşer
+      const u = clamp((L.t - 0.35) / 0.5, 0, 1); L.x = L.to[0] + u * 90; L.y = lerp(L.to[1], 655, u * u) - Math.sin(u * Math.PI) * 40;
+      if (was < 0.85 && L.t >= 0.85) { Snd.thud(); Snd.boing(); poof(L.x, L.y - 10, 0.9); }
+      if (L.t > 1.35) this.give();
+    } else {
+      const u = ez(L.t, 0, 0.9); L.x = lerp(L.fx, RAC_X, u); L.y = lerp(L.fy, RAC_Y, u) - Math.sin(u * Math.PI) * 90;
+      if (L.t < 0.9 || !this.free) return;
+      L.g.lent = false; for (const g of End.guests) g.turn = 1;
+      this.leap(L.g.kind, 560); Snd.tada(); poof(L.x, L.y - 40, 0.6); Raccoon.sit(); this.start();
+    }
+  },
+
+  // ---- dokunma: End'den önce bakılır. Çalgıyı kapan Fındık; finalde yerinden oynayanlar, çizildikleri yerde
+  grab(p) {
+    const L = this.loan;
+    if (L && L.st === 'cal' && Math.hypot(p.x - L.x, p.y - L.y + 45) < 85) {
+      this.give('Yakalandım!'); Snd.squeak(); sparkle(L.x, L.y - 50, 1, 14); this.quiet = 0; End.idleT = 0;
+      return true;
+    }
+    if (!this.fin) return false;
+    let best = null, near = 1;
+    for (const q of this.figures()) { const d = Math.hypot(p.x - q.x, p.y - q.y) / q.r; if (d < near) { near = d; best = q; } }
+    if (!best) return false;
+    const g = this.guest(best.who); if (g) g.wants = true; // anısını finalden sonra anlatır
+    return this.touch(best.who, best.x, best.y - 40);
+  },
+  figures() {
+    const list = [];
+    for (const who of [...Object.keys(SINGERS), 'araba']) {
+      const s = this.spot(who); if (!s) continue;
+      const [x, y, h, r] = s, q = this.pose(who, x) || { dx: 0, dy: 0, rot: 0, s: 1 }, k = (h - 40) * q.s; // stand() ile aynı hesap
+      list.push({ who, x: x + q.dx + Math.sin(q.rot) * k, y: y + q.dy - 40 - Math.cos(q.rot) * k, r: r * q.s });
+    }
+    const c = this.dancer, h = this.house;
+    if (c) list.push({ who: 'can', x: c.x, y: c.y - 90, r: 110 });
+    if (h) list.push({ who: 'can', x: 815 + h.dx, y: 330 + h.dy, r: 110 });
+    return list;
+  },
+
+  // ---- duruşlar
+  // söyleyenin finaldeki, devrilirkenki, tempo tutarkenki hâli: { dx, dy, rot, s } (ekran pikseli, ayağına göre) ya da null; x: durduğu yer
+  pose(who, x) {
+    const no = this.noOf(who), F = this.fin && FINALE[this.fin.k], f = this.flop;
+    if (F && F.pose) return F.pose(this.fin.t, no, x);
+    if (f && f.no === no) { // şişer, titrer, devrilir, kalkar
+      const e = ez(f.t, 0.95, 1.2) * (1 - ez(f.t, 1.65, 1.85)), up = ez(f.t, 0, 0.9) * (1 - ez(f.t, 0.9, 1.1)), isCar = no === 4;
+      return { dx: Math.sin(f.t * 50) * 3 * up + e * 14, dy: e * (isCar ? -14 : 12),
+        rot: e * (isCar ? -0.3 : 1.45) + (f.t > 1.2 && f.t < 1.65 ? Math.sin(f.t * 30) * 0.12 : 0), s: 1 + up * 0.28 };
+    }
+    return no > 5 && this.band ? { dx: 0, dy: -Math.abs(Math.sin(this.swing)) * 10, rot: 0, s: 1 } : null;
+  },
+  // duruşu ctx'e uygular; (x, y): ayağının ctx'teki yeri
+  stand(who, x = 0, y = 0) {
+    const s = this.spot(who), q = s && Story.call(this, 'pose', who, s[0]); if (!q) return;
+    ctx.translate(x + q.dx, y + q.dy - 40); ctx.rotate(q.rot); ctx.scale(q.s, q.s); ctx.translate(-x, 40 - y);
+  },
+  // çalan arkadaşın dansı: [dikey kayma, dönme]
+  dance(g) {
+    if (!this.band) return [0, 0];
+    const on = g.inst ? 1 : 0.35, bw = Math.sin(this.bow1 * Math.PI);
+    return [-Math.abs(Math.sin(this.swing)) * 16 * on * (1 - bw), Math.sin(this.swing + (g.inst ? g.inst.slot : 0)) * 0.09 * on * (1 - bw) - bw * 0.55];
+  },
+  // çalgıyı tutan kolların açıları (drawFriend: ön, arka)
+  arms(g) {
+    const q = g.inst; if (!q) return null;
+    const h = q.hit, w = q.n % 2, PI = Math.PI;
+    if (q.big > 0.25) return [-PI / 2 - 0.25, -PI / 2 + 0.25];
+    if (g.lent) return [PI / 2 + 0.5, PI / 2 - 0.4];
+    switch (INST[q.k].pose) {
+      case 'ufle': return [PI + 0.35, null];
+      case 'vur': return [PI + 0.35 - (w ? h * 0.9 : -0.2), PI + 0.2 + (w ? -0.2 : h * 0.9)];
+      case 'salla': return [-PI / 2 - 0.45 + Math.sin(h * 9) * 0.3, -PI / 2 + 0.5 - h * 0.3];
+      case 'tel': return [PI / 2 + 0.7 - h * 0.6, null];
+      default: return [PI - 0.1 + h * 0.7, null];
+    }
+  },
+
+  // ---- finalin sahnesi
+  get stage() { return this.fin ? FINALE[this.fin.k] : {}; },
+  get dancer() { const F = this.stage; return F.cake ? F.cake(this.fin.t) : null; }, // masadan inen pasta: { x, y, rot, s, face }
+  get house() { const F = this.stage; return F.house ? F.house(this.fin.t) : null; }, // uçan ev: { dx, dy, fire }
+  // drawWorld'e: tepelerin ardında uyanan dev ve önünden çekilen ağaçlar
+  far(t) {
+    const F = this.stage; if (!F.far) return null;
+    const T = this.fin.t, x = GARDEN * 0.55, k = Math.min(ez(T, 0, 0.4), 1 - ez(T, 4.4, 4.8)) * 0.999;
+    return { behind: () => Story.call(this, 'drawFar', t), gap: { from: x - 60, to: x + 330, k } };
+  },
+  drawFar(t) { this.stage.far(this.fin.t, t); },
+
+  // ---- çizim
+  partyDraw(layer, t) {
+    if (layer === 'back') this.drawDancer(t);
+    else if (layer === 'front') { this.drawSong(t); if (this.loan) this.drawLoan(t); }
+    else if (layer === 'jar') { this.drawFlying(); this.drawHint(t); }
+    else if (layer === 'hud') this.drawWords();
+  },
+  drawDancer(t) {
+    const q = this.dancer; if (!q) return;
+    const k = 2.1 * Math.min(1, q.face * 2 + 0.01);
+    ell(q.x, 560, 110, 14, 0, 'rgba(0,0,0,0.2)');
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.scale(q.s, q.s);
+    drawTieredCake(FRIENDS[End.host].party, false, t, false, Story.cake && Story.cake.cream ? Story.cake : null);
+    ctx.translate(0, 14); ctx.scale(k, k); drawCakeFace(t, Math.sin(t * 4), 0, 0, 0.6 + Math.abs(Math.sin(t * 8)) * 0.4);
+    ctx.restore();
+  },
+  // şarkının k. notasının yeri: ilk dize düğmelerin solunda, ikincisi sağında, ipten sarkar; tiz nota daha yukarıda (ezgi göze de görünür)
+  at(k) {
+    const right = k >= this.cut, j = right ? k - this.cut : k, m = right ? this.T.length - this.cut : Math.min(this.cut, this.T.length);
+    const a = right ? 818 : 142, b = right ? 1104 : 448, x = (a + b) / 2 + (j - (m - 1) / 2) * Math.min(58, (b - a) / (m - 1)), top = ropeY(x, End.t);
+    return { x, top, y: top + 26 + (this.hi - this.T[k][0]) / (this.hi - this.lo || 1) * 24 };
+  },
+  // her nota, onu söyleyenin yüzü olan bir madalya; sıradaki yer sarı halkayla atar
+  drawSong(t) {
+    if (!this.song) return;
+    const b = Math.abs(Math.sin(this.swing));
+    this.T.forEach((_, k) => {
+      const c = this.cast[k], { x, y, top } = this.at(k), h = this.hop[k] || 0;
+      ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, y - 8); ctx.stroke();
+      if (c && c.u >= 1) this.medal(x, y - Math.sin(h * Math.PI) * 14, 28 * (1 + h * 0.3), c.who, t);
+      else if (k === this.i && !this.fin && !this.hum) {
+        const r = 24 + b * 6;
+        ctx.lineWidth = 13; circ(x, y, r, '#fffbe0', true); ctx.lineWidth = 7; ctx.strokeStyle = '#ffd21f'; circ(x, y, r, null, true);
+        text('♪', x, y + 1, 28, '#ff6fb5', { stroke: OUT, lw: 4, font: 'sans-serif' });
+      } else { ctx.lineWidth = 4; circ(x, y, 12 + h * 10, '#fff', true); circ(x, y, 6 + h * 8, '#ffd21f'); }
+    });
+  },
+  medal(x, y, r, who, t, rot = 0) {
+    const q = singer(who);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.lineWidth = 4; ctx.strokeStyle = OUT;
+    circ(0, 0, r, '#fff', true); circ(0, 0, r - 5, shade(q.col, 0.45));
+    if (typeof q.face === 'function') q.face(r - 5, t); else emoji(q.face, 0, 1, r * 1.25);
+    ctx.restore();
+  },
+  // ağızdan ipe uçan madalyalar
+  drawFlying() {
+    this.cast.forEach((c, k) => {
+      if (c.u >= 1) return;
+      const f = this.at(k), u = c.u;
+      this.medal(lerp(c.x, f.x, u), lerp(c.y, f.y, u) - Math.sin(u * Math.PI) * 60, lerp(38, 28, u), c.who, End.t, Math.sin(u * 9) * 0.3);
+    });
+  },
+  // vuruşla atan ipucu: ilk üç notaya kadar arabanın üstünde 📯; hep araba çalıyorsa bir arkadaşın yüzü
+  hintAt() {
+    const g = End.guests[1] || End.guests[0];
+    if (!this.song || this.fin || this.done > 0) return null;
+    if (this.n < 3) return { x: End.carX + 118, y: 438, who: 'araba' };
+    return this.n < 9 && !this.finN && this.cast.every(c => c.who === 'araba') ? { x: g.x + 20, y: 470, who: g.kind } : null;
+  },
+  drawHint(t) {
+    const q = this.hintAt(); if (!q) return;
+    const x = q.x, y = q.y - Math.abs(Math.sin(this.swing)) * 12;
+    this.bubble(x, y, 40, -25);
+    if (q.who === 'araba') { drawSymbol('📯', x, y, 30, t); return; }
+    emoji(singer(q.who).face, x - 6, y + 2, 44); text('♪', x + 22, y - 14, 34, '#ff6fb5', { stroke: OUT, lw: 5, font: 'sans-serif' });
+  },
+  // konuşma balonu; dx: kuyruğunun yana kayması
+  bubble(x, y, r, dx) {
+    ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.fillStyle = '#fff'; ctx.beginPath();
+    ctx.moveTo(x + dx * 0.6 - 12, y + r * 0.7); ctx.lineTo(x + dx * 1.6 - 4, y + r * 1.45); ctx.lineTo(x + dx * 0.6 + 14, y + r * 0.8); ctx.closePath();
+    ctx.fill(); ctx.stroke(); circ(x, y, r, '#fff', true); ctx.fillRect(x + dx * 0.6 - 9, y + r * 0.55, 20, r * 0.25);
+  },
+
+  // ---- yazılar: birbirini, 💬'ları, anı resimlerini, düğmeleri ve dans eden pastanın yüzünü örtmez; yeri doluysa en yakın boş yere kayar
+  place(q) {
+    ctx.font = `800 ${q.size}px ${FONT}`;
+    q.w = ctx.measureText(q.str).width * 0.56 + 6; // yarı genişliği, büyüyerek çıkışı dahil
+    const h = q.size * 0.56, full = this.blocks(q), X = clamp(q.x, q.w + 12, W - q.w - 12), Y = q.y;
+    // o yer ne kadar dolu (yazı ömrü boyunca up kadar yükselir) · asıl yerinden ne kadar uzak
+    const cost = (x, y) => full.reduce((a, [x0, y0, x1, y1]) => a + Math.max(0, Math.min(x + q.w, x1) - Math.max(x - q.w, x0))
+      * Math.max(0, Math.min(y + h, y1) - Math.max(y - q.up - h, y0)), 0) * 9 + Math.hypot(x - X, y - Y);
+    let best = Infinity;
+    for (let i = -6; i <= 6; i++) for (const y of [Y, Y - 45, Y - 90, Y - 135, Y - 180, Y - 225, Y + 45, 690]) { // 690: ayakların önü, son çare
+      const x = clamp(X + i * 50, q.w + 12, W - q.w - 12), c = y < 60 || y > 692 ? Infinity : cost(x, y) + (y === 690 ? 120 : 0);
+      if (c < best) { best = c; q.x = x; q.y = y; }
+    }
+  },
+  // yazının örtmemesi gereken yerler: [x0, y0, x1, y1]
+  blocks(me) {
+    const at = (x, y, rx, ry = rx) => [x - rx, y - ry, x + rx, y + ry];
+    const c = this.dancer, L = this.loan, hint = this.hintAt(), sheet = Story.call(Doodle, 'sheetBox');
+    const list = this.words.filter(q => q !== me && q.w).map(q => at(q.x, q.y, q.w, q.size * 0.56)), own = this.spot(me.who), F = this.flop;
+    list.push([0, 100, 126, 275]); // kavanoz
+    if (own) list.push(at(own[0], own[1] - own[2], F && F.who === me.who ? 100 : 40, own[2]));
+    for (const g of End.guests) {
+      if (!g.heard || g.picT > 0) list.push(at(g.x + 12, g.y - End.guestTop(g) - 80, 54, 68));
+      if (g.inst && g.inst.big > 0) list.push(at(g.x, g.y - End.guestTop(g) - 74, 88, 80));
+      if (g.lent && L && L.st === 'cal') list.push(at(g.x + 10, g.y - End.guestTop(g) - 76, 46, 60));
+    }
+    for (const b of End.buttons()) if (b.visible) list.push(at(b.x, b.y, b.r));
+    for (const q of P) if (q.kind === 'burst') list.push(at(q.x, q.y, q.size));
+    if (this.song) list.push([112, 60, 478, 176], [788, 60, 1134, 176]); // ipteki şarkı
+    if (this.song && !this.fin && this.i > this.T.length - 3) list.push([540, 265, 740, 450]); // ŞAHANE! oraya çıkacak
+    if (c) list.push(at(c.x, c.y - 90, 100, 100), [530, 340, 740, 530]); // dans eden pasta ve ineceği yer
+    if (L && L.st !== 'geri') list.push(at(L.x, L.y - 50, 60));
+    if (hint) list.push(at(hint.x, hint.y, 46, 60));
+    if (sheet) list.push(sheet);
+    return list;
+  },
+  drawWords() {
+    for (const q of this.words) if (q.w) {
+      const k = q.t < 0.12 ? easeOut(q.t / 0.12) * 1.1 : Math.max(1, 1.1 - (q.t - 0.12));
+      ctx.save(); ctx.globalAlpha = clamp((q.life - q.t) / 0.2, 0, 1); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.scale(k, k);
+      text(q.str, 0, 0, q.size, q.col, { stroke: OUT, lw: q.size * 0.22 }); ctx.restore();
+    }
+  },
+
+  // ---- çalgıların resmi
+  // yeni çalgının üstündeki ışık 0..1: o sürerken öteki 💬'lar çekilir
+  get spotlight() { return this.fin ? 1 : Math.max(0, ...this.mates.map(g => ez(g.inst.big, 0, 0.25))); },
+  // arkadaşın kendi biriminde: önce başının üstünde kocaman, sonra elinde
+  drawInst(g, t) {
+    const q = g.inst; if (!q || g.lent) return;
+    const F = FRIENDS[g.kind], [mx, my] = F.mouth, [ax, ay] = F.arm, h = q.hit, K = 1.5, sw = Math.sin(h * 9), a = -Math.PI / 2 - 0.45 + sw * 0.3;
+    const [x, y, r] = {
+      ufle: [mx - 6 - 34 * K, my, 0.18 - h * 0.22],
+      vur: [-84, -28 * K, 0],
+      salla: [ax + Math.cos(a) * F.armLen, ay + Math.sin(a) * F.armLen - 36 * K, -0.3 + sw * 0.4],
+      tel: [ax - 14 - 40 * K, ay + 20, 0.35],
+      zil: [-98, -44 * K, 0],
+    }[INST[q.k].pose];
+    const u = 1 - ez(q.big, 0, 0.25), pop = q.big > 0 ? Math.min(1, (BIG_T - q.big) / 0.15) : 1, s = lerp(2.5 * pop, K * (1 + h * 0.12), u);
+    const X = lerp(-6, x, u), Y = lerp(F.top - 120, y, u);
+    if (u < 1) glow(X, Y, 130 * pop, '#fff3a0');
+    ctx.save(); ctx.translate(X, Y); ctx.rotate(lerp(Math.sin(t * 9) * 0.12, r, u)); ctx.scale(s, s); this.drawTool(g, t); ctx.restore();
+  },
+  // çalgının kendisi, ortası (0, 0)'da; üstünde anının resmi
+  drawTool(g, t) {
+    const q = g.inst, h = q.hit, paint = FRIENDS[g.kind].party, icon = r => this.drawIcon(g.ico, r, t);
+    ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = OUT; ctx.lineWidth = 5;
+    switch (INST[q.k].pose) {
+      case 'ufle': // anının ucunda pirinç boru; çalarken ses çizgileri
+        ctx.translate(34, 0); ink('M-34 -9 L-62 -30 Q-72 0 -62 30 L-34 9Z', fade(-28, 28, '#fff2a0', '#ffc531', '#f08a24'), OUT, 5);
+        ell(-63, 0, 8, 29, 0, '#b4621d', true);
+        if (h > 0.1) for (const a of [-0.4, 0, 0.4]) {
+          ctx.save(); ctx.globalAlpha *= h; ctx.translate(-78, 0); ctx.rotate(a); ink('M0 0 H-18', null, OUT, 6); ctx.restore();
+        }
+        ctx.translate(-22, 0); icon(27); break;
+      case 'vur': // davul
+        ctx.translate(0, 26); ctx.scale(1 + h * 0.1, 1 - h * 0.16);
+        ink('M-38 -48 L-30 0 Q0 9 30 0 L38 -48Z', fade(-48, 0, paint, shade(paint, -0.25)), OUT, 5); ell(0, -48, 38, 11, 0, '#fff6e0', true);
+        ctx.translate(0, -21); icon(19); break;
+      case 'salla': // marakas
+        ink('M0 42 V6', null, OUT, 13); ink('M0 42 V6', null, '#c47f3a', 6); ctx.translate(0, -16); icon(30); break;
+      case 'tel': // gitar
+        ctx.translate(50, 0); ink('M-20 -6 H-92 V6 H-20Z', '#a0612b', OUT, 5); box(-108, -11, 20, 22, 5, '#ff6b81', OUT, 5);
+        ink('M-34 0 C-34 -26 -8 -26 0 -18 C14 -34 44 -26 42 0 C44 26 14 34 0 18 C-8 26 -34 26 -34 0Z', fade(-26, 26, '#ffd98a', '#e08a3c'), OUT, 5);
+        ctx.save(); ctx.translate(8, 0); icon(17); ctx.restore(); ink('M-90 -2 L-10 -2 M-90 3 L-10 3', null, '#ffffffcc', 2); break;
+      case 'zil': // üç çan
+        ctx.translate(0, 44); ink('M-40 0 V-66 H40 V0', null, OUT, 12); ink('M-40 0 V-66 H40 V0', null, '#c47f3a', 5);
+        ['#ff6fb5', '#ffd23f', '#58d7ff'].forEach((col, k) => {
+          ctx.save(); ctx.translate(-24 + k * 24, -64); if (q.n % 3 === k) ctx.rotate(Math.sin(h * 8) * 0.35);
+          ink('M-10 34 Q-9 6 0 6 Q9 6 10 34Z', col, OUT, 4); circ(0, 37, 4, OUT); ctx.restore();
+        });
+        ctx.translate(0, -88); icon(20); break;
+    }
+    ctx.restore();
+  },
+  drawIcon(ico, r, t) {
+    ctx.save();
+    if (ico === 'mud') { circ(-2, 2, r * 0.7, '#7a4a1e', true); circ(r * 0.3, -r * 0.3, r * 0.2, '#9a6a3a'); }
+    else if (TOPS[ico]) drawTopping(ico, 0, 0, r * 0.9, t);
+    else if (typeof ico === 'function') { circ(0, 0, r, '#fff', true); ctx.clip(); ctx.scale(r / 43, r / 43); ico(t); }
+    else emoji(ico, 0, 0, r * 2);
+    ctx.restore();
+  },
+  // çalgıyı kaçırırken, saklandığı yerde, düşerken, geri verirken
+  drawLoan(t) {
+    const L = this.loan, g = L.g, play = L.st === 'cal', b = play ? Math.abs(Math.sin(this.swing)) : 0, fall = L.st === 'dus' ? L.t : 0;
+    const rot = fall ? Math.sin(Math.min(fall, 0.35) * 40) * 0.15 + clamp((fall - 0.35) / 0.5, 0, 1) * TAU : 0;
+    if (play) glow(L.x, L.y - 45, 95 + b * 14, '#fff3a0');
+    drawRaccoon(L.x, L.y - b * 8, 0.86, t, { arms: 'cheer', mouth: fall ? 'o' : 'happy', eyes: fall ? 'wide' : 'normal', rot,
+      legs: play || fall > 0.85 ? 'stand' : 'hang', squash: fall > 0.85 ? Math.max(0, 1 - (fall - 0.85) * 4) : 0 });
+    // çalgı: önce sahibinin elinden Fındık'a, sonunda döne döne geri
+    const home = [g.x + 45, g.y - 60], his = [L.x - 46, L.y - 42 - b * 8], back = L.st === 'geri' ? ez(L.t, 0.1, 0.8) : 0;
+    const u = L.st === 'kap' ? 1 - ez(L.t, 0.2, 0.5) : back;
+    ctx.save(); ctx.translate(lerp(his[0], home[0], u), lerp(his[1], home[1], u) - Math.sin(back * Math.PI) * 60);
+    ctx.rotate(back * TAU + rot); ctx.scale(-0.95, 0.95); this.drawTool(g, t); ctx.restore();
+    if (!play) return;
+    // çalgısız kalan: başının üstünde aradığı çalgı
+    const x = g.x + 10, y = g.y - End.guestTop(g) - 76 - b * 6;
+    this.bubble(x, y, 40, -4);
+    ctx.save(); ctx.globalAlpha = 0.45; ctx.translate(x, y); ctx.scale(-0.62, 0.62); this.drawTool(g, t); ctx.restore();
+    text('?', x + 12, y + 2, 46, '#ff4747', { stroke: '#fff', lw: 7 });
+  },
+};
+
+/* ---- finaller. len: süre (sn) · at: [an, iş] · çizime sorulanlar (hepsi isteğe bağlı): cake(T) masadan inen pasta · house(T) uçan ev
+   far(T, t) tepelerin ardına çizer · pose(T, no, x) sahnedekilerin duruşu. Dokunmak hiçbirini durdurmaz, güçlendirir (kick, boost) */
+const FINALE = {
+  // pasta masadan atlar, yüzü çıkar, misafirlerin arkasında dans eder
+  pasta: {
+    len: 4.4,
+    at: [
+      [0.05, () => Snd.boing()],
+      [0.6, () => { Snd.thud(); End.guests.forEach(g => End.hop(g)); }],
+      [2.2, () => Snd.yum()],
+      [3.7, () => Snd.whee()],
+      [4.3, () => { Snd.thud(); poof(CAKE.x, 460, 0.8); }],
+    ],
+    cake(T) {
+      const e = ez(T, 0, 0.6) * (1 - ez(T, 3.7, 4.3)), air = Math.sin(clamp(T / 0.6, 0, 1) * Math.PI) + Math.sin(clamp((T - 3.7) / 0.6, 0, 1) * Math.PI);
+      const b = Orkestra.swing, up = Orkestra.boost, on = e >= 1 ? 1 : 0;
+      return { x: lerp(CAKE.x, 630, e), y: lerp(468, 556, e) - air * 150 - (Math.abs(Math.sin(b)) * 40 + up * 45) * on,
+        rot: Math.sin(b) * (0.16 + up * 0.2) * on, s: 1 + e * 0.1, face: e };
+    },
+  },
+  // üç solukta balon gibi şişerler, süzülürler, sonra "pırrrt" diye havada zikzak çizip yerlerine konarlar. Dokunulan hava kaçırıp döner
+  sis: {
+    len: 4.4,
+    at: [
+      [0, () => Snd.whee()],
+      [0.45, () => Snd.whee()],
+      [0.9, () => Snd.whee()],
+      [2.5, () => { Snd.fart(); Snd.fart(0.35, 0.9); Snd.raspberry(); comic('PIIIRT!', 640, 365, '#9dff6f', 84); }],
+      [4.2, () => Snd.thud()],
+    ],
+    pose(T, no, x) {
+      if (no === 5 || no === undefined) return null; // ev sahibi yönetir
+      const up = ez(T, 0.9, 2.2), z = clamp((T - 2.5) / 1.7, 0, 1), air = up * (1 - z), wild = Math.sin(z * Math.PI);
+      const pk = Orkestra.kicked === no ? Orkestra.kick : 0;
+      const puff = Math.min(1, (Math.min(3, Math.floor(T / 0.45)) + ez(T % 0.45, 0, 0.2)) / 3), big = 1 + 0.55 * puff * (1 - ez(T, 2.5, 3.6));
+      const dx = Math.sin(z * TAU * 2 + no * 1.7) * 190 * wild, spin = z > 0 && z < 1 ? z * TAU * (no % 2 ? 3 : -3) : Math.sin(T * 3 + no) * 0.14 * up;
+      return {
+        dx: x < 200 ? Math.abs(dx) : dx, // sahneden çıkmasın
+        dy: -air * (90 + no % 3 * 34) - Math.abs(Math.sin(z * TAU * 1.5 + no)) * 170 * wild + Math.sin(T * 4 + no) * 6 * air - Math.sin(pk * Math.PI) * 60,
+        rot: pk * TAU + spin, s: big * (1 - pk * 0.25),
+      };
+    },
+  },
+  // ev sahibinin evi roket gibi kalkar, balonlarıyla geri iner
+  ev: {
+    len: 4.6,
+    at: [
+      [0, () => Snd.noise(1.2, { freq: 260, vol: 0.4, attack: 0.5 })],
+      [0.9, () => { Snd.whoosh(); Snd.whee(); comic('VUUUŞ!', 915, 270, '#ff9f1c', 76); }],
+      [2.2, () => Snd.wiu()],
+      [4.1, () => { Snd.thud(); Snd.ding(); poof(815, 415, 1.2); End.guests.forEach(g => End.hop(g)); }],
+    ],
+    house(T) {
+      const up = T < 0.9 ? 0 : T < 2 ? ((T - 0.9) / 1.1) ** 2 * 720 : 720 * (1 - ez(T, 2.2, 4.1));
+      return { dx: T < 0.9 ? Math.sin(T * 60) * 5 * T : T > 2 ? Math.sin(T * 3) * 26 * (1 - ez(T, 3.4, 4.1)) : 0,
+        dy: -up - Orkestra.boost * 46 * (up ? 1 : 0.4), fire: (T > 0.5 && T < 2) || Orkestra.kick > 0 };
+    },
+  },
+  // gürültüye dev uyanır, tepenin ardından bakar, kahkahasıyla herkes zıplar (devle tanıştıktan sonra)
+  dev: {
+    len: 4.8,
+    at: [
+      [0, () => Snd.noise(0.8, { freq: 220, vol: 0.4, attack: 0.2 })],
+      [1.3, () => End.voice.say('Ha ha ha!', 0, { ttl: 0.6, who: 'dev' })],
+      ...[1.4, 1.9, 2.4, 2.9].map(at => [at, () => Snd.thud()]),
+    ],
+    far(T, t) {
+      const k = ez(T, 0, 0.6) * (1 - ez(T, 4.2, 4.8)), face = T < 1.2 ? 'wow' : T < 3.4 ? 'laugh' : 'smile';
+      const shake = face === 'laugh' ? Math.abs(Math.sin(T * TAU)) * 10 : 0;
+      drawFarGiant(150, 425 + (1 - k) * 320 - shake, 0.6, t, face, { wave: clamp((T - 3.4) / 0.25, 0, 1), look: 0.8, mouth: 0.9 });
+    },
+    pose(T, no) {
+      if (no === undefined) return null;
+      const u = T > 1.4 && T < 3.4 ? Math.abs(Math.sin((T - 1.4) * TAU)) : 0;
+      return { dx: 0, dy: -u * (60 + (no + 2) % 3 * 26 + Orkestra.boost * 60), rot: u * (no % 2 ? 0.12 : -0.12), s: 1 };
+    },
+  },
+};
+Orkestra.partyStart();
+
 // ---------------- Bitiş: doğum günü partisi
 const PARTY_SPOTS = [450, 570, 690, 810], PARTY_Y = 650, PARTY_SC = 0.62;
 const PARTY_CAR = { x: 250, y: 610, s: 0.8 }, CAKE = { x: 1000, y: 400 }, HOST = { x: 1170, y: 640, s: 0.7 }, JAR = { x: 64, y: 232 };
+// süs ipinin x'teki yüksekliği (iki yay) ve ondaki 12 ampulün yeri
+const ropeY = (x, t) => { const seg = x > 640 ? 1 : 0; return 62 + Math.sin((x - seg * 640) / 640 * Math.PI) * 39 + Math.sin(t * 2 + seg) * 3; };
+const bulbX = k => Math.floor(k / 6) * 640 + 55 + k % 6 * 100;
 const End = {
   enter() {
     Object.assign(this, { t: 0, pt: 0, phase: 'arrive', later: [], shown: 0, starPulse: 0, stars: Drive.stars || 0,
@@ -8887,7 +9790,7 @@ const End = {
     this.cam = null; // { x, y, k }: sahnenin (x, y) noktası ortada, k kat büyük; göstergeler dışında kalır
     this.host = (Drive.party && Drive.party.bday) || ANIMALS[partyN % ANIMALS.length];
     const src = Drive.tower && Drive.tower.length ? Drive.tower : ANIMALS.filter(k => k !== this.host).map(k => newRider(k));
-    this.guests = src.map((r, i) => ({ kind: r.kind, look: JSON.parse(JSON.stringify(r.look)), mem: Object.assign({}, r.mem),
+    this.guests = src.map((r, i) => ({ no: i, kind: r.kind, look: JSON.parse(JSON.stringify(r.look)), mem: Object.assign({}, r.mem),
       state: 'ride', x: 0, y: 0, x0: 0, y0: 0, vx: 0, vy: 0, st: 0, T: 0.6, home: { x: PARTY_SPOTS[i % 4], y: PARTY_Y },
       ly: 0, jy: 0, hop: 0, hv: 0, stepT: 0, heard: false, line: '', pri: 99, cake: false, sliceT: -99, mood: 'idle' }));
     // anılar: her misafir, öncekilerin almadığı en önemli anısını anlatır; yoksa teşekkür eder
@@ -8940,7 +9843,7 @@ const End = {
       }
       return;
     }
-    this.pourT -= dt; if (this.pourT > 0) return;
+    this.pourT -= dt; if (this.pourT > 0 || Orkestra.busy) return;
     this.pourT = this.stars - this.poured > 20 ? 0.04 : 0.06; this.poured++;
     addP({ kind: 'flystar', sx: 60, sy: 52, tx: JAR.x, ty: JAR.y - 80, t: 0, dur: 0.45, life: 2, onDone: () => this.bankOne() });
   },
@@ -9036,13 +9939,22 @@ const End = {
     this.hop(g);
     if (this.phase !== 'thanks' && this.phase !== 'free') { animalSound(g.kind); return; }
     g.stepT = 2.2; Snd.hop(); this.idleT = 0;
-    if (!g.heard) { if (!this.voice.has(g.line)) this.voice.say(g.line, 2, { ttl: 20, who: g.kind, f: () => this.heard(g) }); }
+    // finalin ortasında anlatmaz: anısının resmi dans edenlerin önüne düşmesin (selamdan sonra anlatır)
+    if (!g.heard) { if (!this.voice.has(g.line)) this.voice.say(g.line, 2, { ttl: 20, who: g.kind, ok: () => !Orkestra.fin, f: () => this.heard(g) }); }
     else if (this.voice.busy()) animalSound(g.kind);
     else this.voice.say(FRIENDS[g.kind].sayHi, 2);
   },
+  // arkadaşa dokunuldu ya da tuşa basıldı: bir nota söyler. Anısı bekleyen ayrıca anlatır, anlatmış olan bir kez adını söyler
+  pokeGuest(g) {
+    const sang = Story.call(Orkestra, 'touch', g.kind);
+    if (sang && (Orkestra.fin || this.phase === 'song' || this.phase === 'cheer')) return;
+    if (!sang || !g.heard) this.talk(g);
+    else if (!g.hi && this.phase === 'free' && !this.voice.busy()) { g.hi = true; this.voice.say(FRIENDS[g.kind].sayHi, 2); }
+  },
   // anısını anlatmaya başladı
   heard(g) {
-    g.heard = true; g.stepT = 2.2; g.picT = 3.2; // anlatırken başının üstünde anısının resmi
+    g.heard = true; g.stepT = 2.2; g.picT = PIC_T; // anlatırken başının üstünde anısının resmi; sonra çalgı olur
+    Story.call(Orkestra, 'drop', g);
     this.hop(g); this.idleT = 0;
     if (g.ico === '🍌') g.hv = 760; // muzdan düşen daha yüksek zıplar
     if (this.guests.every(q => q.heard) && !this.closed && !this.closeQueued) {
@@ -9091,20 +10003,22 @@ const End = {
     const g = pick(this.guests.filter(q => q.state === 'land'));
     if (g) { g.sliceT = 0; g.cake = false; setTimeout(() => { if (scene === this) { Snd.tone(300, 0.08, { type: 'square', vol: 0.06, filter: 900 }); Snd.tone(260, 0.1, { type: 'square', vol: 0.06, filter: 900, delay: 0.14 }); this.hop(g); } }, 520); }
   },
-  hostTalk() {
+  // sang: ev sahibi az önce notasını söyledi (sesini bir daha çıkarmaz)
+  hostTalk(sang) {
     if ((this.phase === 'thanks' || this.phase === 'free') && (!this.gagN || Math.random() < 0.6)) { this.gag(); return; }
     if (this.hostJy < 4) this.hostJv = 560;
     if ((this.phase === 'thanks' || this.phase === 'free') && !this.voice.busy() && !this.voice.q.length) { Snd.hop(); this.voice.say(FRIENDS[this.host].sayHi, 2); this.idleT = 0; }
-    else animalSound(this.host);
+    else if (!sang) animalSound(this.host);
   },
   popBalloon(b) {
     this.balloons.splice(this.balloons.indexOf(b), 1);
     Snd.pop(); sparkle(b.x, b.y, 0.8, 8); confetti(10, b.x - 30, b.x + 30, b.y);
     addP({ kind: 'flystar', sx: b.x, sy: b.y, tx: 60, ty: 52, t: 0, dur: 0.75, life: 2, onDone: () => { this.stars++; this.starPulse = 1; } });
-    // şarkıyı ve arkadaşların anlattıklarını bölmesin
-    if (this.phase === 'free') this.voice.say(pick(['Pat!', 'Bir balon daha!'])); // laf: kimseyi kesmez, konuşan bitince sığarsa söylenir
+    // şarkıyı ve arkadaşların anlattıklarını bölmesin; bando çalarken balon da bir notadır
+    if (this.phase === 'free' && !Orkestra.band) this.voice.say(pick(['Pat!', 'Bir balon daha!'])); // laf: kimseyi kesmez, konuşan bitince sığarsa söylenir
   },
-  honkCar() { honk(car, this.carX, PARTY_CAR.y, PARTY_CAR.s); Story.party('partyHonk'); },
+  // araba şarkının sıradaki notasını kornasıyla söyler
+  honkCar() { if (!Story.call(Orkestra, 'touch', 'araba')) honk(car, this.carX, PARTY_CAR.y, PARTY_CAR.s); Story.party('partyHonk'); },
   update(dt) {
     this.t += dt; this.pt += dt;
     updateCarAnim(car, dt);
@@ -9146,7 +10060,7 @@ const End = {
     else if (ph === 'thanks') { if ((pt >= 2.3 && !this.voice.busy()) || pt >= 8) this.setPhase('free'); } // ilk anı bitsin (Enter kesmesin)
     else if (ph === 'free') {
       this.idleT += dt;
-      const busy = this.again.calm = this.garage.calm = !!Story.party('partyBusy'); // saklambaç sürerken bekler
+      const busy = this.again.calm = this.garage.calm = !!Story.party('partyBusy'); // saklambaç ve ilk şarkı sürerken bekler
       if (this.closeQueued && !this.closeSaid && this.again.visible && !this.closed && !busy) {
         this.closeSaid = true;
         this.later.push({ t: 1, f: () => this.voice.say('Harika bir parti oldu! Bir daha oynayalım mı?', 2, { ttl: 30, ok: () => !this.closed, f: () => this.close(true) }) });
@@ -9155,6 +10069,7 @@ const End = {
     }
     // misafirler
     for (const g of this.guests) {
+      g.sing = Math.max(0, (g.sing || 0) - dt * 2); // nota söylerken ağzı açık
       g.st += dt; g.stepT = Math.max(0, g.stepT - dt); g.picT = Math.max(0, (g.picT || 0) - dt);
       if (g.state === 'fly') {
         g.x = g.x0 + g.vx * g.st; g.y = g.y0 + g.vy * g.st + 0.5 * 1800 * g.st * g.st;
@@ -9179,7 +10094,9 @@ const End = {
         // ortadaki 🔧/🔁 düğmelerinin ve misafirlerin (450/810'dakilerin dokunma alanı ve 💬'si dahil) önünden geçmesin:
         // sağdan ya da soldan yükselir; sağda ev sahibine ve köşedeki ⛶/🔊 düğmelerine değmeden (sallanma ±27 px)
         let x = rand(80, 415); if (x > 325) x += 615;
-        this.balloons.push({ x, y: H + 60, vy: rand(60, 90), ph: rand(0, TAU), col: pick(['#ff4747', '#ff6fb5', '#3d8bff', '#ffd23f', '#4cc95a', '#9b5de5', '#ff9f1c']) });
+        // ilk üç nota çıkana kadar arabanın (150-360) ve üstündeki 📯'nın önünden de geçmesin
+        const col = pick(['#ff4747', '#ff6fb5', '#3d8bff', '#ffd23f', '#4cc95a', '#9b5de5', '#ff9f1c']);
+        if (Orkestra.n + Orkestra.jam > 2 || x < 120 || x > 370) this.balloons.push({ x, y: H + 60, vy: rand(60, 90), ph: rand(0, TAU), col });
       }
     }
     for (const b of this.balloons.slice()) {
@@ -9216,12 +10133,11 @@ const End = {
   drawBunting(t) {
     const col = FRIENDS[this.host].party, cols = [col, '#ffd23f', '#ffffff', '#4cc95a'];
     for (let seg = 0; seg < 2; seg++) {
-      const x0 = seg * 640, x1 = x0 + 640, y0 = 62, sag = 39;
-      const yAt = x => { const u = (x - x0) / 640; return y0 + Math.sin(u * Math.PI) * sag + Math.sin(t * 2 + seg) * 3; };
+      const x0 = seg * 640, x1 = x0 + 640;
       ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.beginPath();
-      for (let x = x0; x <= x1; x += 20) ctx.lineTo(x, yAt(x)); ctx.stroke();
+      for (let x = x0; x <= x1; x += 20) ctx.lineTo(x, ropeY(x, t)); ctx.stroke();
       for (let i = 0; i < 12; i++) {
-        const x = x0 + 30 + i * 50, y = yAt(x), sw = Math.sin(t * 3 + i) * 0.08;
+        const x = x0 + 30 + i * 50, y = ropeY(x, t), sw = Math.sin(t * 3 + i) * 0.08;
         ctx.save(); ctx.translate(x, y); ctx.rotate(sw);
         ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(18, 0); ctx.lineTo(0, 34); ctx.closePath();
         const flag = cols[(i + seg) % 4];
@@ -9229,10 +10145,10 @@ const End = {
         ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
         ink('M-11 5 H11', null, '#ffffff83', 3);
         ctx.restore();
-        if (i % 2 === 0) {
-          const bx = x + 25, by = yAt(bx) + 6;
-          glow(bx, by, 22 + Math.sin(t * 4 + i) * 5, '#fffca1de');
-          circ(bx, by, 6, '#fffadd', true);
+        if (i % 2 === 0) { // ampul; şarkıdan önce söyleyenler kendi rengine boyar
+          const k = seg * 6 + i / 2, bx = bulbX(k), by = ropeY(bx, t) + 6, lit = Orkestra.bulbs[k];
+          glow(bx, by, (lit ? 36 : 22) + Math.sin(t * 4 + i) * 5, (lit || '#fffca1') + 'de');
+          circ(bx, by, lit ? 9 : 6, lit || '#fffadd', true);
         }
       }
     }
@@ -9251,7 +10167,7 @@ const End = {
     // pasta (şarkı öncesi nabız gibi atar)
     const pulse = this.phase === 'cake' ? 1 + Math.sin(t * 6) * 0.04 : 1;
     ctx.save(); ctx.translate(CAKE.x, 468); ctx.scale(pulse, pulse);
-    drawTieredCake(col, this.candles, t, false, Story.cake && Story.cake.cream ? Story.cake : null);
+    if (!Orkestra.dancer) drawTieredCake(col, this.candles, t, false, Story.cake && Story.cake.cream ? Story.cake : null);
     ctx.restore();
   },
   drawHost(t) {
@@ -9261,7 +10177,8 @@ const End = {
       const u = this.gagT < 0.9 ? this.gagT / 0.9 : (1.8 - this.gagT) / 0.9;
       ox = -u * 330; oy = -Math.sin(u * Math.PI) * 430; rot = (this.gagT < 0.9 ? -1 : 1) * Math.sin(u * Math.PI) * 0.3;
     }
-    ctx.save(); ctx.translate(HOST.x + ox, HOST.y + oy - this.hostJy - (this.phase === 'song' ? Math.abs(Math.sin(this.pt * Math.PI / 0.24)) * 14 : 0)); ctx.rotate(rot); ctx.scale(s, s);
+    ctx.save(); ctx.translate(HOST.x + ox, HOST.y + oy - this.hostJy - (this.phase === 'song' ? Math.abs(Math.sin(this.pt * Math.PI / 0.24)) * 14 : 0));
+    Orkestra.stand(this.host); ctx.rotate(rot); ctx.scale(s, s);
     ell(0, 0, 80, 14, 0, 'rgba(0,0,0,0.2)');
     // balon demeti (biri elinde)
     for (let i = 0; i < 2; i++) {
@@ -9269,7 +10186,8 @@ const End = {
       ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.moveTo(F.arm[0] + 20, F.arm[1] - F.armLen); ctx.lineTo(bx, by + 34); ctx.stroke();
       drawBalloon(bx, by, i ? '#ffd23f' : '#4cc95a');
     }
-    const mood = this.phase === 'arrive' || this.phase === 'out' ? 'wave' : this.phase === 'cheer' ? 'yay' : 'idle';
+    const conduct = Orkestra.band && this.phase === 'free'; // bandonun şefi: kolunu sallar
+    const mood = this.phase === 'arrive' || this.phase === 'out' || conduct ? 'wave' : this.phase === 'cheer' ? 'yay' : 'idle';
     const look = Object.assign(newLook(), { hat: 1, balloon: F.party });
     if (this.hostMud) look.mud = [{ u: -0.4, v: 0, r: 20 }, { u: 0.3, v: 0.3, r: 18 }, { u: 0.5, v: -0.4, r: 14 }];
     if (this.pinkT > 0) look.paint = [{ u: -0.5, v: -0.2, r: 26, col: '#ff9ccf' }, { u: 0.2, v: 0.2, r: 30, col: '#ffc9e3' }, { u: 0.6, v: -0.3, r: 22, col: '#ff9ccf' }];
@@ -9278,6 +10196,16 @@ const End = {
     drawFriend(this.host, t, look, tp && tp.mood || mood, 'idle', 4, true, { cake: this.hostSliceT >= 0.5 && mood === 'idle' });
     if (me && (me.stache || tp)) Story.call(Cake, 'face', F, me);
     ctx.restore();
+  },
+  // ev sahibinin evi; bir finalde roket gibi kalkar
+  drawHouse(t) {
+    const h = Orkestra.house;
+    ctx.save(); if (h) ctx.translate(h.dx, h.dy);
+    if (h && h.fire) for (const d of [-50, 0, 50]) {
+      ctx.save(); ctx.translate(815 + d, 415); ctx.scale(1, 1 + Math.sin(t * 40 + d) * 0.2);
+      ink('M-20 0 Q-26 40 0 80 Q26 40 20 0Z', '#ff7a1f', OUT, 4); ink('M-10 0 Q-13 24 0 46 Q13 24 10 0Z', '#ffe14d', null); ctx.restore();
+    }
+    drawHostHouse(815, 418, t, this.host, Orkestra.song); ctx.restore();
   },
   guestTop(g) { return -FRIENDS[g.kind].top * PARTY_SC; },
   // ev sahibine ya da tuttuğu balonlara dokunuldu mu
@@ -9291,7 +10219,7 @@ const End = {
     const t = this.t, th = THEMES[Drive.theme] || THEMES.gunduz;
     const cam = this.cam;
     if (cam) { ctx.save(); ctx.translate(W / 2 - cam.x * cam.k, H / 2 - cam.y * cam.k); ctx.scale(cam.k, cam.k); }
-    drawWorld(GARDEN, t, Drive.theme, { garden: true, extra: () => drawHostHouse(815, 418, t, this.host) });
+    drawWorld(GARDEN, t, Drive.theme, Object.assign({ garden: true, extra: () => this.drawHouse(t) }, Story.call(Orkestra, 'far', t)));
     this.drawLawn(t, th);
     // bahçede uçuşan kelebekler
     if (Drive.theme !== 'gece' && Drive.theme !== 'kar') for (let i = 0; i < 3; i++) {
@@ -9310,10 +10238,13 @@ const End = {
       const step = clamp(g.stepT / 0.3, 0, 1) * clamp((2.2 - g.stepT) / 0.3 + 1, 0, 1);
       const sc = PARTY_SC * (1 + step * 0.1);
       if (pass === 'skip') ell(g.x, g.y + step * 22 + 2, 50, 10, 0, 'rgba(0,0,0,0.2)');
-      ctx.save(); ctx.translate(g.x + step * 10, g.y + step * 22 - g.hop - beat); ctx.scale(-sc * (g.turn || 1), sc);
+      ctx.save(); ctx.translate(g.x + step * 10, g.y + step * 22 - g.hop - beat); Orkestra.stand(g.kind); ctx.scale(-sc * (g.turn || 1), sc);
       const tp = Story.call(Cake, 'pose', g), mood = tp && tp.mood || g.mood; // tadım: duruşu ve yüzü pastadan
       if (tp) Cake.stand(tp);
-      drawFriend(g.kind, t + g.home.x, g.look, mood, 'idle', 4, true, { cake: g.cake && mood === 'idle', balloon: pass });
+      const [sway, tilt] = Story.call(Orkestra, 'dance', g) || [0, 0]; ctx.translate(0, sway); ctx.rotate(tilt); // bandoda: dansı ve çalgısı
+      drawFriend(g.kind, t + g.home.x, g.look, g.sing > 0 ? 'yay' : mood, 'idle', 4, true,
+        { cake: g.cake && mood === 'idle', balloon: pass, arms: Story.call(Orkestra, 'arms', g) });
+      if (pass === 'skip') Story.call(Orkestra, 'drawInst', g, t);
       if (pass === 'skip' && (g.stache || tp)) Story.call(Cake, 'face', FRIENDS[g.kind], g);
       ctx.restore();
     }
@@ -9334,7 +10265,7 @@ const End = {
     ride.forEach((g, i) => { g.ly = towerH(ride, i); g.jy = car.hatLift * (0.5 + 0.3 * i) * 0.6; g.mood = this.phase === 'arrive' ? 'yay' : 'idle'; });
     ell(this.carX, PARTY_CAR.y + 2, 130, 16, 0, 'rgba(0,0,0,0.25)');
     const cp = Cake.wheels && Story.call(Cake, 'pose', Cake.wheels, true); // araba da pastanın tadını alır
-    ctx.save(); ctx.translate(this.carX, PARTY_CAR.y); if (cp) Cake.stand(cp);
+    ctx.save(); ctx.translate(this.carX, PARTY_CAR.y); if (cp) Cake.stand(cp); Orkestra.stand('araba');
     drawCar(car, 0, 0, PARTY_CAR.s, { t, noHat: ride.length > 0 }); ctx.restore();
     drawTower(car, this.carX, PARTY_CAR.y, PARTY_CAR.s, ride, { t });
     // havada takla atanlar
@@ -9378,7 +10309,7 @@ const End = {
       emoji('👇', 0, 0, 84); ctx.restore();
     }
     for (const g of landed) if (g.picT > 0) {
-      const a = clamp(g.picT / 0.3, 0, 1), k = easeOut(clamp((3.2 - g.picT) / 0.25, 0, 1)) * a;
+      const a = clamp(g.picT / 0.3, 0, 1), k = easeOut(clamp((PIC_T - g.picT) / 0.25, 0, 1)) * a;
       const bx = g.x + 10, by = g.y - this.guestTop(g) - 96 - Math.sin(t * 4) * 5;
       ctx.save(); ctx.translate(bx, by); ctx.scale(k, k);
       ctx.lineWidth = 5; ctx.strokeStyle = OUT;
@@ -9390,8 +10321,9 @@ const End = {
       else { ctx.rotate(Math.sin(t * 6) * 0.12); emoji(g.ico || '💬', 0, 2, 58); }
       ctx.restore();
     }
-    if (this.phase === 'thanks' || this.phase === 'free') for (const g of landed) if (!g.heard) {
-      const k = 1 + Math.sin(t * 5 + g.home.x) * 0.1;
+    const dim = 1 - Orkestra.spotlight; // yeni çalgı ve final sürerken 💬'lar çekilir
+    if (dim > 0 && (this.phase === 'thanks' || this.phase === 'free')) for (const g of landed) if (!g.heard) {
+      const k = (1 + Math.sin(t * 5 + g.home.x) * 0.1) * dim;
       ctx.save(); ctx.translate(g.x + 26, g.y - this.guestTop(g) - 70 - Math.abs(Math.sin(t * 3 + g.home.x)) * 8); ctx.scale(k, k);
       emoji('💬', 0, 0, 52); ctx.restore();
     }
@@ -9419,21 +10351,28 @@ const End = {
   },
   click(p) {
     // çıkartma gösterisi sırasında dokunuşlar çıkartmaya gider (altındaki 🔁'ya değil)
-    if (this.reveal) { if (this.reveal.t < 2.5) { this.reveal.wig = 1; Snd.boing(); if (!this.voice.busy()) this.voice.say(STICKER_NAMES[this.reveal.i] + '!', 2, { ttl: 1 }); } return; }
+    if (this.reveal) {
+      Story.call(Orkestra, 'touch', 'can', 640, 330);
+      if (this.reveal.t < 2.5) { this.reveal.wig = 1; Snd.boing(); if (!this.voice.busy()) this.voice.say(STICKER_NAMES[this.reveal.i] + '!', 2, { ttl: 1 }); }
+      return;
+    }
     if (this.again.hit(p)) { this.again.press = 1; Snd.pop(); go(Drive); return; }
     if (this.garage.hit(p)) { this.garage.press = 1; Snd.pop(); go(Garage); return; }
     if (this.phase === 'arrive' || this.phase === 'out') { this.skip(); return; }
     const c = this.cam; if (c) p = Object.assign({}, p, { x: (p.x - W / 2) / c.k + c.x, y: (p.y - H / 2) / c.k + c.y });
     if (this.phase === 'tat' && Story.party('partyClick', p)) return;
     if (this.phase === 'cake' && (Math.hypot(p.x - CAKE.x, p.y - CAKE.y) < 120 || p.x > 760)) { this.setPhase('blow'); return; }
-    // arkadaşlar (ve 💬) önlerinden geçen balondan önce gelir
-    const g = this.guestAt(p);
-    if (g) { this.talk(g); return; }
-    if (this.hostAt(p)) { this.hostTalk(); return; }
-    if (this.phase !== 'tat' && Story.party('partyClick', p)) return;
+    if (Story.call(Orkestra, 'grab', p)) return; // çalgıyı kapan Fındık, finalde uçuşanlar
+    // arkadaşlar (ve 💬) önlerinden geçen balondan önce gelir. Her dokunuş bir nota: kendi sesi olmayan şeyler çan çalar
+    const g = this.guestAt(p), ding = (x, y) => { if (scene === this) Story.call(Orkestra, 'touch', 'can', x, y); };
+    if (g) { this.pokeGuest(g); return; }
+    if (this.hostAt(p)) { this.hostTalk(Story.call(Orkestra, 'touch', this.host)); return; }
+    if (this.phase !== 'tat' && Story.party('partyClick', p)) { ding(p.x, p.y); return; } // Fındık ve Çizgiş notasını kendi söyledi: çan susar
     // şarkıdan sonra da pasta oyuncak: dokununca mumlar yeniden yanar, bir daha dokununca PUF! ve bir dilim uçar
-    if ((this.phase === 'thanks' || this.phase === 'free') && Math.abs(p.x - CAKE.x) < 120 && p.y > 250 && p.y < 480) { this.cakeTap(); return; }
-    for (const b of this.balloons) if (Math.hypot(p.x - b.x, p.y - b.y) < 50) { this.popBalloon(b); return; }
+    if ((this.phase === 'thanks' || this.phase === 'free') && !Orkestra.dancer && Math.abs(p.x - CAKE.x) < 120 && p.y > 250 && p.y < 480) {
+      this.cakeTap(); ding(CAKE.x, 260); return;
+    }
+    for (const b of this.balloons) if (Math.hypot(p.x - b.x, p.y - b.y) < 50) { this.popBalloon(b); ding(b.x, b.y); return; }
     this.honkCar();
   },
   key(e) {
@@ -9447,14 +10386,16 @@ const End = {
       if (k.length !== 1) return;
       // sıradaki arkadaş, ancak konuşan bitince anlatır; yoksa biri zıplayıp sesini çıkarır
       const g = this.guests.find(q => !q.heard);
-      if (g && !this.voice.busy()) this.talk(g);
-      else if (this.guests.length && this.t - this.keyT > 0.15) { this.keyT = this.t; const h = pick(this.guests); this.hop(h); animalSound(h.kind); }
+      if (g && !this.voice.busy()) this.pokeGuest(g); else this.keySound(k);
       return;
     }
-    if ((k.length === 1 || k === 'Enter') && this.guests.length && this.t - this.keyT > 0.15) {
-      this.keyT = this.t;
-      const g = pick(this.guests); this.hop(g); animalSound(g.kind);
-    }
+    if (k.length === 1 || k === 'Enter') this.keySound(k);
+  },
+  // her tuş hep aynı arkadaş: klavye bir orkestra
+  keySound(k) {
+    const g = this.guests[k.charCodeAt(0) % this.guests.length]; if (!g || this.t - this.keyT <= 0.15) return;
+    this.keyT = this.t; this.hop(g);
+    if (!Story.call(Orkestra, 'touch', g.kind)) animalSound(g.kind);
   },
   buttons() { return [this.again, this.garage]; },
 };
@@ -9579,6 +10520,7 @@ requestAnimationFrame(frame);
 // test / hata ayıklama için
 window.__game = { get scene() { return scene; }, Title, Garage, WheelStudio, Drive, End, car, go, P: () => P, drawCar, newCar, artCv, artClear, FRIENDS,
   Story, Macera, ADV_T, Cake, Raccoon, Cave, Doodle, Paper, CZ_DEMO, czBody, czShape, Voice, Snd, LAYOUTS, LANES, buildCourse, drawTieredCake, drawCakeMini, drawRaccoon, ctxDepth: () => ctxDepth, touch(v) { touchUsed = v; }, updateP, keys,
+  Orkestra, SINGERS, HORN_SINGERS, INST, TUNES, FINALE, tuneHz, MEMORY,
   // n. yarışı başlat; opts'takiler dayatılır: { ep: 'A'|'B'|'C', layout: 1-6, opening: 1-4, twist, match, chase, cave, host, theme, start: geri sayımı atla }
   race(n = 1, opts = {}) {
     Macera.n = n - 1;
