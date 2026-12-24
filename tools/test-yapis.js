@@ -594,6 +594,8 @@ const GROUPS = {
         const g = T.race(5, { turn: true, layout: 1, who: 'child', draw: 12, each() { if (on && Yapis.dead) seen = true; if (!on && at()) { on = true; Yapis[fn] = () => { throw new Error('denetim'); }; } } });
         Yapis[fn] = old; out.boom[name] = [on, seen, Yapis.on, g.party, g.capV, __game.ctxDepth(), Cake.dead || Orkestra.dead];
       }
+      // yarış daha dağıtılırken: sade bir topla yine başlar
+      const deal = Yapis.deal; Yapis.deal = () => { throw new Error('denetim'); }; const plain = T.race(5, { who: 'child' }); Yapis.deal = deal; out.deal = [plain.party, plain.stars > 10, Yapis.dead];
       console.error = log;
       // hata olunca yoldaki şeyler değince patlar; sonraki yarışta top geri gelir
       T.rolling(6, { turn: false }, 0.3); Yapis.stop(); T.run(6, 9); out.pop = Drive.objs.some(o => o.type === 'thing' && o.done && !o.stuck); T.rolling(6, { turn: false }, 1); out.again = Yapis.rolling && !Yapis.dead;
@@ -606,6 +608,7 @@ const GROUPS = {
       return out;
     });
     for (const k in r.boom) check(`${k} hata: top gider, yarış ve parti sürer`, r.boom[k].join() === 'true,true,false,true,0,0,false', r.boom[k]);
+    check('dağıtımda hata: yarış yine başlar ve biter', r.deal.join() === 'true,true,false', r.deal);
     check('topsuz kalan yolda şeyler patlar, sonraki yarışta top gelir', r.pop && r.again, [r.pop, r.again]);
     check('yarıda eve dönünce hız sınırı kalmaz', r.home.join() === 'true,0,false', r.home);
     check('küçültülmüş ayar da çalışır (max 8, devR 130)', r.small.join() === '8,true,true', r.small);
