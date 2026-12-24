@@ -5737,9 +5737,11 @@ const Raccoon = {
       return;
     }
     q.grow = Math.min(1, q.grow + dt * 2.5); q.quiet += dt;
-    if (!q.free && (q.finds >= ADV_T.seekFinds || q.quiet >= ADV_T.seekQuiet)) { q.free = true; End.voice.say('Bayrağa bas, yine yarışalım!', 1, { ttl: 6 }); }
+    if (!q.free && (q.finds >= ADV_T.seekFinds || q.quiet >= ADV_T.seekQuiet)) { // davet, Çizgiş'in o anda kaldırdığı resimden sonra
+      q.free = true; End.later.push({ t: 2.6, f: () => End.voice.say('Bayrağa bas, yine yarışalım!', 1, { ttl: 6 }) });
+    }
     const left = q.spots[q.at] !== 'box' && q.st !== 'go';
-    q.turn += ((left ? -1 : 1) - q.turn) * Math.min(1, dt * 9); for (const g of End.guests) g.turn = q.turn; // arkadaşlar sesin geldiği yana döner
+    q.turn += ((left ? -1 : 1) - q.turn) * Math.min(1, dt * 9); if (!Story.call(Doodle, 'posing')) for (const g of End.guests) g.turn = q.turn; // arkadaşlar sesin geldiği yana döner (Çizgiş resmini göstermiyorsa)
     if (q.st === 'go') { if (q.t > 0.55) { poof(RAC_X, RAC_Y - 50, 1); Snd.poof(); q.st = 'hide'; q.t = 0; q.said = false; } }
     else if (q.st === 'hide') {
       if (q.t > 0.5 && !q.said) { q.said = true; this.rustle(); End.guests.forEach(g => { if (g.hop < 4) g.hv = 300; }); if (!q.at) End.voice.say('Fındık nerede?', 1, { ttl: 3 }); }
@@ -7195,7 +7197,7 @@ const Doodle = {
     if (st > 0.5 && st < 0.62) this.sq = 1.2;
     if (Drive.finished && Drive.finT > 0.75 && !this.bonk) { this.bonk = true; this.sq = 1; Snd.boing(); sparkle(this.x + 24, this.y - 70, 0.6, 7); }
     // rampaya rastlamayan çocuk da bir kez görsün: yol sakinken kendiliğinden, "Rokete bas"tan sonra (ses 🚀 derken 👆 onu göstermesin)
-    if (this.cur && !this.waved && this.t > 40 && (Drive.gasHinted || !Story.epDone) && !(Drive.gasHintT > 0) && !Story.hold && !Story.slow && !Drive.finished) this.trick(true);
+    if (this.cur && !this.waved && this.t > 40 && (Drive.gasHinted || Drive.gasAsked || !Story.epDone) && !(Drive.gasHintT > 0) && !Story.hold && !Story.slow && !Drive.finished) this.trick(true);
     const o = this.doTrick(dt);
     this.sq *= Math.pow(0.004, dt);
     this.z = z + o.z; this.hover = this.low * o.low; this.stilt = o.stilt;
@@ -7282,7 +7284,7 @@ const Doodle = {
   showPic(p) {
     p.show = 0; p.hv = 520; p.singT = 0.6;
     Snd.magic(); Snd.clap(); czSing(czBody(this.me), 0.12);
-    End.voice.say('Seni çizdim!', 2, { ttl: 2, who: 'cizgis' });
+    End.voice.say('Seni çizdim!', 2, { ttl: 4, who: 'cizgis' });
     confetti(20, 20, 260, 420);
     End.hostJv = 560;
     for (const g of End.guests) { End.hop(g); g.turn = -1; }
@@ -8634,7 +8636,7 @@ Yapis.stop();
 const Drive = {
   enter() {
     Object.assign(this, { t: 0, dist: 0, speed: 0, lane: 1, ly: LANES[1], z: 0, vz: 0, rot: 0, flipV: 0, wobT: 0,
-      boostT: 0, stars: 0, finished: false, inviteSkip: false, whee: 0, wheeOn: false, wheeTap: false, keyA: 1, barP: 0, paradeSaid: false, pedalT: 0, finT: 0, onRamp: null, starPulse: 0, startT: 4.0, beeps: 0, pirtT: 3, shake: 0, gasHintT: 0 });
+      boostT: 0, stars: 0, finished: false, inviteSkip: false, whee: 0, wheeOn: false, wheeTap: false, keyA: 1, barP: 0, paradeSaid: false, pedalT: 0, finT: 0, onRamp: null, starPulse: 0, startT: 4.0, beeps: 0, pirtT: 3, shake: 0, gasHintT: 0, gasAsked: false });
     // doğum günü: sırası gelen arkadaş partiyi verir, diğer dördü duraklarda bekler
     const bday = ANIMALS[partyN % ANIMALS.length];
     const guests = ANIMALS.filter(k => k !== bday);
@@ -8675,9 +8677,9 @@ const Drive = {
     const hintOn = this.t < 14 && touchUsed;
     this.upBtn.pulse = this.dnBtn.pulse = hintOn;
     this.hornBtn.pulse = hintOn || !!this.stopWaiting || Yapis.call;
-    // 🚀 bir kez tanıtılır: yanıp söner ve söylenir (çocuk basınca biter)
+    // 🚀 bir kez tanıtılır: yanıp söner ve söylenir (çocuk basınca biter; söylenemeden kalırsa yeniden)
     // maceradan sonra, yolda yine bir şeyler belirince (hızlanmanın işe yaradığı yerde)
-    if (!this.gasHinted && Story.epDone && Story.read(Yapis, 'hint', true) && !Story.noGas && !this.finished && !this.stopWaiting && this.objs.some(o => o.type !== 'stop' && o.x > this.dist + CARX && o.x < this.dist + W)) { this.gasHinted = true; this.gasHintT = 5; this.voice.say('Rokete bas, hızlan!', 1, { ttl: 4 }); }
+    if (!this.gasHinted && !this.gasHintT && !(Doodle.on && Doodle.waveT > 0) && Story.epDone && Story.read(Yapis, 'hint', true) && !Story.noGas && !this.finished && !this.stopWaiting && this.objs.some(o => o.type !== 'stop' && o.x > this.dist + CARX && o.x < this.dist + W)) { this.gasHintT = 5; this.gasAsked = true; this.voice.say('Rokete bas, hızlan!', 1, { ttl: 4, f: () => { this.gasHinted = true; } }); }
     this.gasHintT = Math.max(0, (this.gasHintT || 0) - dt);
     this.gasBtn.pulse = this.gasHintT > 0;
     this.gasBtn.bg = this.pedal || this.pedalT > 0 ? 'rgba(255,146,43,0.95)' : 'rgba(255,107,107,0.85)';
@@ -8799,18 +8801,14 @@ const Drive = {
       if (o.type === 'animal') this.updateAnimal(o, dt, dx);
       if (dx > callDx + 100) break;
       if (o.done) continue;
-      if (o.deco) { if (!o.said && dx < 900) { o.said = true; Snd.magic(); this.voice.say('Yıldız yağmuru!', 1, { ttl: 2 }); } continue; }
-      if (o.parade && !this.paradeSaid && dx < 1000) { this.paradeSaid = true; this.voice.say('Hayvan geçidi! Korna çal!', 1, { ttl: 2 }); }
+      if (o.deco) { if (!o.said && dx < 900) { o.said = true; Snd.magic(); if (!this.rushed(o)) this.voice.say('Yıldız yağmuru!', 1, { ttl: 2 }); } continue; }
+      if (o.parade && !this.paradeSaid && dx < 1000) { this.paradeSaid = true; if (!this.rushed(o)) this.voice.say('Hayvan geçidi! Korna çal!', 1, { ttl: 2 }); }
       if (o.span) { if (dx <= 0) { o.done = true; this.hitSpan(o); } continue; }
       const laneHit = Math.abs(this.ly - LANES[o.lane]) < 46;
       if (o.type === 'stop') {
         if (o.state !== 'wait') continue;
         if ((dx < 800 || o.called) && dx > 0) this.stopWaiting = o; // seslendiyse korna onu alır: düğme de yanıp söner
-        if (!o.called && dx < callDx && this.startT <= -0.6 && !Story.quiet) {
-          // araba gelene kadar bekleyebilir: sırada, daha geç söylenebilecek cümlelerin (ör. önceki arkadaşın "Ben …!") önüne geçer
-          o.called = true; animalSound(o.who);
-          this.voice.say(FRIENDS[o.who].sayCall, 2.5, { ttl: (dx - 60) / Math.max(this.speed, 260), ok: () => o.state === 'wait' });
-        }
+        if (dx < callDx) this.callOut(o);
         if (laneHit && dx < 140 && dx > -40) this.pickup(o, 'lane');
         else if (dx < 60) this.pickup(o, 'boing');
         continue;
@@ -8971,11 +8969,20 @@ const Drive = {
       o.hop = Math.abs(Math.sin(o.st * 9)) * 30 * Math.max(0, 1 - o.st / 1.5);
     }
   },
+  // bekleyen arkadaş bir kez seslenir. Maceranın ardındaki, macera bitince
+  callOut(o) {
+    if (o.called || this.startT > -0.6 || Story.quiet || Story.hold || (!Story.started && o.x > Story.epX)) return;
+    // araba gelene kadar bekleyebilir: sırada, daha geç söylenebilecek cümlelerin (ör. önceki arkadaşın "Ben …!") önüne geçer
+    o.called = true; animalSound(o.who);
+    this.voice.say(FRIENDS[o.who].sayCall, 2.5, { ttl: (o.x - this.dist - CARX - 60) / Math.max(this.speed, 260), ok: () => o.state === 'wait' });
+  },
   // öndeki arkadaş birazdan seslenecek mi, ya da çağrısı sırada mı
   get calling() {
     const o = this.objs.find(q => q.type === 'stop' && q.state === 'wait'), dx = o ? o.x - this.dist - CARX : 0;
     return dx > 60 && dx < this.callDx() + 400 && (!o.called || this.voice.has(FRIENDS[o.who].sayCall));
   },
+  // gösteriden önce binecek ya da daha tanışmamış arkadaş var ve araba hızlı: gösterinin sözü onun "Ben …!"ini, o da sonrakinin çağrısını geciktirir
+  rushed(show) { return this.speed > 480 && (this.riders.some(r => r.state !== 'seat') || this.objs.some(q => q.type === 'stop' && q.state === 'wait' && q.x < show.x)); },
   // arkadaş, araba ona ~2.4 sn kala (normal hızda ekranın sağ kenarına girince) seslenir; → basılıyken daha uzaktan
   callDx() { return Math.max(1000, this.speed * 2.4); },
   doHonk() {
@@ -9070,8 +9077,10 @@ const Drive = {
       // düşüşün sonu: yeni binenin "Ben …!"i onu geçip düşürmesin; sırada bekleyen "Düştüm!" de hemen önünde söylensin
       // yeni binenin "Ben …!"i zaten sıradaysa ikisi de onu bekletmez
       if (!silent && !(this.lastHi && this.voice.has(FRIENDS[this.lastHi.kind].sayHi))) {
-        for (const it of this.voice.q) if (it.line === FRIENDS[r.kind].sayFun) { it.pri = 3; it.until = Math.max(it.until, this.voice.t + 3); }
-        this.voice.say('Geri geldim!', 3, { ttl: 1, who: r.kind });
+        // yoldaki arkadaşın çağrısı sıradaysa ikisi de onun ardından gelir
+        const pri = this.voice.q.some(it => it.pri === 2.5) ? 2 : 3;
+        for (const it of this.voice.q) if (it.line === FRIENDS[r.kind].sayFun) { it.pri = pri; it.until = Math.max(it.until, this.voice.t + 3); }
+        this.voice.say('Geri geldim!', pri, { ttl: pri === 2 ? 3 : 1, who: r.kind });
       }
     }
     if (silent) return;
@@ -9089,10 +9098,11 @@ const Drive = {
   },
   // kulede kimin özel anı varsa (bir kere) onun cümlesi ve anlatıcı seçenekleri; "bir kere" ancak söylenince harcanır,
   // sırada beklerken düşerse bir dahaki olayda yine denenir
-  // yoldaki arkadaş seslenecekken kimse şaka yapmaz: okuyamayan çocuk nereye dokunacağını o çağrıdan öğrenir
+  // yoldaki arkadaş birazdan seslenecekse önce o seslenir, şaka ardından gelir: okuyamayan çocuk nereye dokunacağını o çağrıdan öğrenir
   funLine(ev) {
-    const r = !this.calling && this.tower.find(q => FRIENDS[q.kind].fun === ev && !this.funUsed[q.kind]);
+    const r = this.tower.find(q => FRIENDS[q.kind].fun === ev && !this.funUsed[q.kind]);
     if (!r) return null;
+    if (this.calling) this.callOut(this.objs.find(q => q.type === 'stop' && q.state === 'wait'));
     const k = r.kind;
     return { line: FRIENDS[k].sayFun, ttl: 3, ok: () => !this.funUsed[k], f: () => { this.funUsed[k] = true; } };
   },
