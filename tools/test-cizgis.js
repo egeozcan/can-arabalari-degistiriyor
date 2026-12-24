@@ -110,6 +110,9 @@ const GROUPS = {
       T.paper(); T.ev('down', 8, 1000, 400); T.run(1.5); T.tap(1172, 632, 3); T.run(1.4); out.thumb = G.scene === G.Garage; T.ev('up', 8, 1000, 400);
       // boş kâğıtta ✅: garaj, yeni Çizgiş yok
       const n = Doodle.own; T.paper(); T.ok(); T.step(); out.empty = [G.scene === G.Garage, Doodle.own === n];
+      // bir dakika hiç kalkmadan karalama: kalem hiç durmaz. Dolan kâğıtta Çizgiş zıplayıp ✅'yi gösterir
+      T.paper(); let ink = 0, stop = 0; T.ev('down', 1, 400, 200); for (let i = 0; i < 3600; i++) { T.ev('move', 1, 640 + Math.sin(i * 0.31) * 300, 290 + Math.cos(i * 0.23) * 180); T.step(); const n = Paper.d.s.reduce((a, q) => a + q.length, 0); stop = n > ink ? 0 : stop + 1; ink = n; if (stop > 30) break; } const joined = Paper.d.s.slice(1).every((q, i) => { const p = Paper.d.s[i]; return q[1] === p[p.length - 2] && q[2] === p[p.length - 1]; }); T.ev('up', 1, 640, 290); T.run(0.5); out.endless = [stop < 30, joined, Paper.pop > 0.8, Doodle.me === Paper.d];
+      T.paper(); for (let i = 0; i < 300 && Paper.d.s.length < 281; i++) T.tap(220 + (i * 37) % 700, 60 + (i * 91) % 440, 5); T.run(2); Paper.ok.press = 0; T.tap(640, 300, 5); T.run(0.1); out.fullPage = [Paper.d.s.length, Paper.hop > 0, Paper.ok.press > 0]; const m = Doodle.own; T.ok(); T.run(1.5); Doodle.load(); out.fullPage.push(Doodle.own === m);
       // pencere değişirse çizgi yarım kalmaz
       T.paper(); T.ev('down', 1, 400, 200); for (let i = 0; i < 9; i++) { T.ev('move', 1, 400 + i * 20, 200); T.step(); } dispatchEvent(new Event('blur')); T.run(0.6); out.blur = [Paper.pens.size, Paper.pop > 0.8];
       return out;
@@ -124,6 +127,8 @@ const GROUPS = {
     check('sıradaki gözler hazır', r.next, r.next);
     check('duran başparmak ✅’yi engellemez', r.thumb, r.thumb);
     check('boş kâğıtta ✅ garaja döner, bir şey eklemez', r.empty.every(Boolean), r.empty);
+    check('uzun karalamada kalem hiç durmaz', r.endless.every(Boolean), r.endless);
+    check('dolan kâğıtta Çizgiş ✅’yi gösterir, çizim yaşar', r.fullPage.join() === '281,true,true,true', r.fullPage);
     check('pencere değişince çizgi biter ve canlanır', r.blur.join() === '0,true', r.blur);
   },
 
@@ -179,6 +184,57 @@ const GROUPS = {
     check('iPad’in iptal ettiği avuç silinir', r.cancel === 0, r.cancel);
   },
 
+  // ---- duran, iptal edilen, yarım kalan parmaklar: boş çizim listeye girmez, çizilen kaybolmaz, hiçbir şey kilitlenmez
+  async duran(page, check) {
+    const r = await page.evaluate(() => {
+      const G = __game, { Paper, Doodle, Garage, czBody, czShape } = G, out = {}, saved = () => { const q = JSON.parse(localStorage.getItem('cade-cizgis') || '{}').list; return q ? q.length : 0; };
+      const pen = { pointerType: 'pen' }, stroke = (id, n = 20, o) => { T.ev('down', id, 400, 200, o); for (let i = 1; i <= n; i++) { T.ev('move', id, 400 + i * 12, 200 + 60 * Math.sin(i / 3), o); T.step(); } };
+      // her kareyi çizer: kâğıt bir kez bile hata vermemeli, açık save kalmamalı
+      const frames = n => { let bad = 0; for (let i = 0; i < n && G.scene === Paper; i++) { T.step(); try { G.scene.draw(); } catch (e) { bad++; } } return [bad, G.ctxDepth()]; };
+      // boş kâğıtta canlanan avuç iptal edilir: çizim listeden çıkar, eski binici geri gelir, garaj ve yarış sürer
+      T.clean(); T.paper(); T.ev('down', 9, 600, 300); T.run(1.6, 6); const was = Doodle.own; T.ev('cancel', 9, 600, 300); out.empty = [was, Doodle.own, Doodle.cur, saved(), Paper.pop < 2];
+      T.ok(); T.run(1, 3); out.emptyGarage = [G.scene === Garage, Doodle.dead];
+      T.clean(); T.put('kedi', 'yilan', 'direk'); Doodle.cur = 1; Doodle.save(); const fav = Doodle.me; T.paper(); T.ev('down', 9, 600, 300); T.run(1.6); T.ev('cancel', 9, 600, 300); out.fav = [Doodle.own, Doodle.me === fav, saved()];
+      T.race(2, { layout: 1 }, () => G.Drive.dist > 300); T.step(true); out.favRace = [Doodle.on, Doodle.dead];
+      // çizime eklenen avuç izi iptal edilir: bedenden ve kayıttan da silinir
+      T.clean(); T.draw('kedi'); const w = czBody(Paper.d).w; T.ev('down', 9, 1000, 480); T.run(1.6); const w2 = czBody(Paper.d).w; T.ev('cancel', 9, 1000, 480); out.stain = [w2 !== w, czBody(Paper.d).w === w, JSON.parse(localStorage.getItem('cade-cizgis')).list[0].s.length];
+      // eksik kayıtlar çizimi durdurmaz
+      out.odd = [[], [[4]], [[4], [2, 300, 200, 400, 260]]].map(q => { try { const d = { e: 1, s: q }, b = czBody(d); return isFinite(b.w + b.h + b.eye.x + b.legs[0].x) && isFinite(czShape(d).eye.x); } catch (e) { return String(e); } });
+      Doodle.back = { d: { e: 1, s: [] }, t: 5 }; try { G.go(Paper); T.run(0.2, 2); out.oddPaper = true; } catch (e) { out.oddPaper = String(e); }
+      T.clean(); Doodle.keep({ e: 0, s: [] }); Doodle.keep({ e: 0, s: [[3]] }); out.never = [Doodle.own, saved()];
+      // ✅, bir parmak kâğıtta dururken: canlanmadan önce de, iki elde de, Enter ile de
+      out.tick = [0.3, 0.6, 1.1, 3].map(t => { T.clean(); T.paper(); T.ev('down', 8, 500, 300); if (t === 3) T.ev('down', 9, 800, 300); T.run(t, 6); if (t === 0.6) T.key('Enter', 'Enter'); else T.tap(1172, 632, 3); const on = !!Paper.out, f = frames(90); T.ev('cancel', 8, 500, 300); T.ev('up', 9, 800, 300); return [on, ...f, G.scene === Garage, Doodle.own, Doodle.dead].join(); });
+      T.clean(); T.paper(); T.ev('down', 8, 600, 300); T.run(1.6); T.tap(1172, 632, 3); T.run(0.3); T.ev('cancel', 8, 600, 300); frames(100); out.leap = [G.scene === Garage, Doodle.own, Doodle.dead]; T.key('9', 'Digit9'); T.run(0.3, 3); out.leap.push(G.scene === Paper);
+      // pencere değişir, iPad çizgiyi böler: çizilen kaydolur, sayfa çevrilince de yaşar
+      T.clean(); T.paper(); stroke(1); dispatchEvent(new Event('blur')); T.run(0.6); const d = Paper.d; out.blur = [Paper.pop > 0.8, Doodle.own, saved()]; T.tap(1060, 60, 4); T.run(0.5); T.line(5, T.seg([500, 300], [640, 340])); T.run(0.6); out.blur.push(Doodle.list.includes(d), Doodle.own);
+      T.clean(); T.paper(); stroke(1); T.ev('cancel', 1, 640, 200); T.run(0.3); out.cut = [Doodle.own, saved()];
+      T.clean(); T.paper(); T.key('a'); T.key('g'); dispatchEvent(new Event('blur')); out.keys = [Doodle.own, saved()];
+      // çizip basılı kalan parmak: çizgisi canlanır, kaydolur; ✅, köşe ve kalemler çalışır; sonraki çizgi onu silmez, kendisi de sürdürür
+      T.clean(); T.paper(); stroke(1); T.run(2); out.rest = [Paper.pop > 0.8, Doodle.own]; T.tap(296, 650, 5); out.rest.push(Paper.col); T.line(5, T.seg([500, 420], [700, 440])); T.run(0.5); out.rest.push(Paper.d.s.length);
+      const n = Paper.d.s[0].length; for (let i = 1; i < 12; i++) { T.ev('move', 1, 640 + i * 10, 200); T.step(); } T.ev('up', 1, 750, 200); T.run(0.5); const last = Paper.d.s[2] || []; out.go = [Paper.d.s.length, Paper.d.s[0].length === n, last[1] < 640 - 190 + 16, last[last.length - 2] > 540];
+      T.clean(); T.paper(); stroke(1); T.run(2); const d2 = Paper.d; T.tap(1060, 60, 4); T.run(0.2); out.restEar = Paper.d !== d2 && Doodle.list.includes(d2); T.clean(); T.paper(); stroke(1); T.run(2); T.tap(1172, 632, 3); out.restOk = !!Paper.out;
+      T.clean(); T.paper(); T.ev('down', 1, 1060, 60); for (let i = 1; i < 15; i++) { T.ev('move', 1, 1060 - i * 10, 60 + i * 5); T.step(); } T.run(2); const d3 = Paper.d; T.ev('up', 1, 920, 130); T.run(0.2); out.earRest = Paper.d === d3; // köşeden başlayıp duran çizgi sayfayı çevirmez
+      // biraz kayıp duran avuç: sonra başlayan çizgi onu siler
+      T.clean(); T.paper(); T.ev('down', 9, 700, 480); for (let i = 1; i < 4; i++) { T.ev('move', 9, 700 + i * 13, 480); T.step(); } T.run(2.5); T.line(1, T.seg([400, 150], [600, 200])); T.run(0.4); out.palm = [Paper.d.s.length, Paper.d.s[0][1] < 300];
+      // Apple Pencil kalkınca, biraz sonra parmak yine çizer, köşe çalışır; hemen ardından gelen el iz bırakmaz
+      T.clean(); T.paper(); stroke(1, 20, pen); T.run(3); T.ev('down', 9, 700, 480); T.run(0.1); out.pen = [Paper.pens.size]; T.ev('up', 9, 700, 480); T.ev('up', 1, 640, 200, pen); T.run(1); T.tap(700, 480, 9); out.pen.push(Paper.d.s.length); T.run(2.5); T.line(5, T.seg([500, 420], [640, 440])); T.run(0.5); out.pen.push(Paper.d.s.length); const d4 = Paper.d; T.tap(1060, 60, 4); T.run(0.1); out.pen.push(Paper.d !== d4);
+      return out;
+    });
+    check('iptal edilen tek avuç: çizim listeden çıkar, garaj sürer', r.empty.join() === '1,0,0,0,true' && r.emptyGarage.join() === 'true,false', [r.empty, r.emptyGarage]);
+    check('iptal edilen avuçtan sonra eski binici geri gelir', r.fav.join() === '3,true,3' && r.favRace.join() === 'true,false', [r.fav, r.favRace]);
+    check('çizime eklenen avuç izi iptal edilince bedenden ve kayıttan silinir', r.stain.join() === 'true,true,4', r.stain);
+    check('boş ya da noktasız çizim oyunu durdurmaz, listeye girmez', r.odd.every(q => q === true) && r.oddPaper === true && r.never.join() === '0,0', [r.odd, r.oddPaper, r.never]);
+    check('parmak kâğıtta dururken ✅: hatasız atlar, garaja gelir', r.tick.every(q => q === 'true,0,0,true,1,false'), r.tick);
+    check('atlarken iptal edilen parmak çizimi bozmaz', r.leap.join() === 'true,1,false,true', r.leap);
+    check('pencere değişince çizilen kaydolur, sayfa çevrilince yaşar', r.blur.join() === 'true,1,1,true,2', r.blur);
+    check('iPad çizgiyi keserse çizilen kaydolur; yazarken de', r.cut.join() === '1,1' && r.keys.join() === '1,1', [r.cut, r.keys]);
+    check('çizip basılı kalan parmak: canlanır, kalemler çalışır, çizgisi silinmez', r.rest.join() === 'true,1,0,2', r.rest);
+    check('basılı kalan parmak kaldığı yerden sürdürür', r.go.join() === '3,true,true,true', r.go);
+    check('basılı kalan parmak köşeyi ve ✅’yi engellemez, köşeden başlayan sayfayı çevirmez', r.restEar && r.restOk && r.earRest, [r.restEar, r.restOk, r.earRest]);
+    check('biraz kayıp duran avucun izi, çizgi başlayınca silinir', r.palm.join() === '1,true', r.palm);
+    check('Apple Pencil bırakılınca parmak yine çizer', r.pen.join() === '1,1,2,true', r.pen);
+  },
+
   // ---- kıvrık köşe: yeni sayfa, geri dönüş, kaçan Çizgiş; 12 sn boş kâğıt
   async sayfa(page, check) {
     const r = await page.evaluate(() => {
@@ -197,6 +253,11 @@ const GROUPS = {
       T.clean(); T.paper(); T.run(11, 20); const n0 = Paper.d.s.length; T.run(5, 10); out.idle = [n0, Paper.d.s.length, Paper.pop > 0.8, Doodle.own]; T.line(1, T.seg([700, 300], [780, 300])); T.run(0.4); out.mine = Doodle.own;
       T.clean(); T.paper(); T.run(12.8); T.line(1, T.seg([700, 300], [780, 300])); T.run(0.5); out.cut = [Paper.d.s.length, Paper.pop > 0.8, Doodle.own]; // çocuk kalemi böler
       T.clean(); T.paper(); T.run(16); ear(); T.run(0.3); out.idleTurn = [Paper.d.s.length, Doodle.own];
+      // kalem başlar başlamaz (ilk karelerde) dokunan çocuğun çizimi, oyun yeniden açılınca da yaşar
+      out.early = [0, 1, 2, 3].map(n => { T.clean(); T.paper(); T.until(() => !!Paper.auto, 20); T.run(n / 60); T.line(1, T.seg([700, 300], [780, 300])); T.run(0.6); T.ok(); T.run(2); Doodle.load(); return Doodle.own; });
+      // köşeden hemen sonra kaleme uzanan çocuk kalemi alır, kaçan geri gelmez
+      out.reach = []; for (const k of ['kedi', 'yilan', 'daginik']) for (const w of [0.65, 1, 1.4, 1.8, 2.2]) for (let i = 0; i < 7; i++) { T.clean(); T.draw(k); T.run(0.2); const d = Paper.d; T.tap(1060, 60, 4); T.run(w); Paper.col = (i + 1) % 7; T.tap(296 + i * 106, 650, 5); if (Paper.d === d || Paper.col !== i) out.reach.push([k, w, i]); }
+      T.clean(); T.draw('kedi'); T.tap(1060, 60, 4); T.run(1.6); const r1 = Paper.runAt(); out.runner = [r1.x > 40, r1.x < 190];
       return out;
     });
     check('boş sayfada köşe yalnız gözleri değiştirir', r.blank.join() === 'true,0', r.blank);
@@ -208,6 +269,8 @@ const GROUPS = {
     check('köşeden başlayan çizgi, çizgidir; çizerken köşe çalışmaz', r.corner === 2 && r.busy, [r.corner, r.busy]);
     check('12 sn boş: kalem çizer, kaydedilmez; çocuk eklerse onundur', r.idle.join() === '0,1,true,0' && r.mine === 1, [r.idle, r.mine]);
     check('çocuk kalemi bölerse ikisi birlikte canlanır', r.cut.join() === '2,true,1', r.cut);
+    check('kalem başlarken dokunan çocuğun çizimi kaybolmaz', r.early.join() === '1,1,1,1', r.early);
+    check('köşeden sonra kaleme uzanınca kalem gelir, kaçan değil', !r.reach.length && r.runner.every(Boolean), [r.reach.slice(0, 5), r.runner]);
     check('kalemin çizdiği, sayfa çevrilince listeye girmez', r.idleTurn.join() === '0,0', r.idleTurn);
   },
 
@@ -249,6 +312,9 @@ const GROUPS = {
       for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 250) { if (px[i] > 240 && px[i + 1] > 140 && px[i + 1] < 175 && px[i + 2] < 60) seen.add('turuncu'); if (px[i] < 90 && px[i + 2] > 240) seen.add('mavi'); }
       out.cols = [Doodle.me.s.length, [...seen].sort().join('+'), Math.round(czShape(Doodle.me).w * czShape(Doodle.me).k) === Math.round(b.w)];
       T.paper(); T.ev('down', 1, 300, 300); for (let i = 0; i < 5000; i++) T.ev('move', 1, 640 + Math.sin(i * 0.31) * 400, 290 + Math.cos(i * 0.23) * 220); T.ev('up', 1, 640, 290); out.long = [JSON.stringify(Doodle.me).length, Doodle.me.s.every(s => s.length % 2)];
+      // biri uzun karalamayı bitirirken öteki yeni başlamış: onun çizgisi kopmaz
+      T.paper(); T.ev('down', 1, 300, 300); for (let i = 0; i < 3000; i++) { T.ev('move', 1, 460 + Math.sin(i * 0.31) * 200, 290 + Math.cos(i * 0.23) * 220); if (i % 50 === 0) T.step(); }
+      T.ev('down', 2, 800, 200); T.step(); T.step(); for (let i = 1; i < 6; i++) { T.ev('move', 2, 800 + i * 9, 200); T.ev('move', 1, 460, 290 + i * 9); T.step(); } const q2 = Paper.pens.get(2); if (!q2.on) Paper.begin(q2); T.run(0.3); T.ev('up', 1, 460, 330); T.step(); for (let i = 1; i < 30; i++) { T.ev('move', 2, 845 + i * 6, 200 + i * 6); T.step(); } T.ev('up', 2, 0, 0); T.run(0.3); out.two = Doodle.me.s.some(s => s.some((v, i) => i % 2 && v > 800 && s[i + 1] > 300));
       return out;
     }), n = r.names;
     check('yürüyüş çizimin şeklinden gelir', n.yilan.gait === 'tirtil' && n.copadam.gait === 'uzun' && n.direk.gait === 'uzun' && n.nokta.gait === 'minik' && n.kedi.gait === 'top', n);
@@ -259,6 +325,7 @@ const GROUPS = {
     check('yolda geniş çizim ~100 px, hiçbiri daha geniş değil', n.yilan.ride > 92 && Object.values(n).every(q => q.ride <= 100.5), n);
     check('250 rastgele karalama: göz, kol, bacak hep sonlu ve mürekkebe yakın', !r.bad && !r.feet, [r.bad, r.feet]);
     check('bütün çizgiler ve renkler bedende', r.cols.join() === '4,mavi+turuncu,true', r.cols);
+    check('seyreltirken öteki çocuğun çizgisi kopmaz', r.two, r.two);
     check('çok uzun karalama seyreltilir', r.long[0] < 30000 && r.long[1], r.long);
   },
 
@@ -331,8 +398,8 @@ const GROUPS = {
 
   // ---- yol: yeri, boyu, numaraları, el sallaması, yol kenarındakiler
   async yol(page, check, { open }) {
-    const [p2, p3] = [await open(), await open()];
-    const [r, tr, w] = await Promise.all([page.evaluate(() => {
+    const [p2, p3, p4] = [await open(), await open(), await open()];
+    const [r, tr, go, w] = await Promise.all([page.evaluate(() => {
       const { Doodle, Drive, Story, Raccoon } = __game, out = { left: [], dead: [], fans: [] };
       // olağan uçuşta ▲'nın ve kulenin arasında; muzda düşen arkadaşın altında
       for (const k of ['yilan', 'kedi', 'copadam', 'daginik', 'nokta']) {
@@ -360,6 +427,18 @@ const GROUPS = {
       // rampa kendiliğinden yaptırır; muz döndürür, çamur ve boya bulaşır, yıkama siler, kapı göz değiştirir
       T.clean(); T.put('kedi'); T.race(2, { layout: 1 }, () => Drive.dist > 600); const o = out.ev = []; Drive.react('ramp'); T.step(); o.push(!!Doodle.act); T.run(2); Drive.react('mud'); Drive.react('paint', '#f00'); o.push(Doodle.spots.length); Drive.react('wash'); o.push(Doodle.spots.length); Drive.react('gate'); o.push(Doodle.eyes !== null && Doodle.eyes !== Doodle.me.e); Drive.react('banana'); T.run(0.3); o.push(Doodle.spin > 0); T.run(2); o.push(Math.abs(Doodle.rot) < 0.05);
       return out;
+    }), p4.evaluate(() => { // geri sayımda arkadan gelir, dokununca numarasını yapar; şerit değiştirmek dokunuşta önce gelir
+      const G = __game, { Doodle, Drive } = G, out = { lost: [], ride: [], top: [] }, on = () => ({ x: Doodle.x, y: Doodle.y - Doodle.z - Doodle.hover - (G.czBody(Doodle.me).h + G.czBody(Doodle.me).leg) * Doodle.k / 2 });
+      T.clean(); T.put('kedi', 'harf', 'yilan', 'direk'); G.go(G.Garage); T.run(0.3); G.race(2, { layout: 1 }); T.run(2); T.key('ArrowUp', 'ArrowUp'); let gap = 0, jump = 0, was = Doodle.y;
+      const step = n => { for (let i = 0; i < n; i++) { T.step(i % 9 === 0); jump = Math.max(jump, Math.abs(Doodle.y - was)); was = Doodle.y; } }; step(50); gap = Math.abs(Doodle.y - Drive.ly); out.count = [Drive.startT > 0, gap < 3, Doodle.todo.length];
+      Drive.click(on()); step(12); out.tapped = [Drive.startT > 0, !!Doodle.act || Doodle.z > 0, Doodle.singT > 0, Drive.lane]; step(200); out.jump = [Drive.startT <= 0, jump < 25];
+      for (const k of ['kedi', 'copadam', 'yilan', 'nokta']) for (const lane of [1, 2]) {
+        T.clean(); T.put(k); T.race(2, { layout: 1 }, () => Drive.dist > 700); const b = G.czBody(Doodle.me), w = b.w * Doodle.k / 2, h = (b.h + b.leg) * Doodle.k, hit = (x, y) => { Doodle.act = null; Drive.lane = lane; Drive.ly = [470, 563, 656][lane]; Doodle.y = Drive.ly; Doodle.z = 0; Drive.click({ x, y, id: 1 }); return Doodle.act ? 'numara' : Drive.lane < lane ? 'yukarı' : 'öteki'; };
+        Doodle.y = [470, 563, 656][lane]; Doodle.z = 0; const c = on(), y0 = c.y; if (hit(c.x, y0) !== 'numara') out.ride.push([k, lane]);
+        // gövdesinin 12 px dışı yoldur; ▲'nın hemen yanı da
+        for (const [x, y] of [[c.x - w - 12, y0], [c.x + w + 12, y0 - 20], [c.x, y0 - h / 2 - 12], [144, y0 + h / 2], [144, y0 - h / 2]]) { const v = hit(x, y); if (v !== 'yukarı') out.lost.push([k, lane, Math.round(x), Math.round(y), v]); }
+      }
+      T.clean(); T.put('nokta'); T.race(2, { layout: 1 }, () => Drive.dist > 700); Drive.lane = 0; T.run(1); for (const dx of [-38, 38]) { Doodle.act = null; T.run(1); Doodle.act = null; const c = on(); Drive.click({ x: c.x + dx, y: c.y }); out.top.push(!!Doodle.act); } return out; // en üst şeritte yukarısı yok: parmağa göre geniş
     }), p3.evaluate(() => { // ilk kendi Çizgiş'i, ilk rampadan sonra bir kez el sallar
       const { Doodle, Drive, Story } = __game, out = {}, wave = (ramp, f = () => {}) => { let n = 0, was = false; T.race(2, { layout: 1 }, () => { if (ramp) T.seek('ramp'); f(); const on = Doodle.waveT > 0; if (on && !was) { n++; out.at = Drive.t; out.hold = Story.hold; } was = on; if (on) Drive.draw(); return false; }, 60); return n; };
       T.clean(); out.potato = wave(true); T.clean(); T.put('kedi'); out.first = wave(true); out.when = out.at; out.saved = JSON.parse(localStorage.getItem('cade-cizgis')).waved; Doodle.load(); out.second = wave(true); T.clean(); T.put('kedi'); out.passive = wave(false);
@@ -376,6 +455,10 @@ const GROUPS = {
       check(`numara ${k}: dokununca başlar, büyür, ▲’ya az girer, yerine döner`, q.g === k && q.grow > 0.8 && q.left > 110 && q.home < 4 && Math.abs(q.rot) < 0.1 && q.hover > 90 && q.lane && q.honk, q);
     }
     check('numaralar farklı: süzülür, sırıkta yürür, yola iner, havalanır', tr.tirtil.top > 170 && tr.uzun.stilt === 1 && tr.minik.low < 5 && tr.top.top > 200 && tr.tirtil.len > tr.top.len, tr);
+    check('geri sayımda arabayı izler, resimler hazırlanır, başlarken sıçramaz', go.count.join() === 'true,true,0' && go.jump.every(Boolean), [go.count, go.jump]);
+    check('geri sayımda dokununca numarasını yapar', go.tapped.join() === 'true,true,true,0', go.tapped);
+    check('üstüne dokununca numara; gövdesinin dışı ve ▲’nın yanı şerit değiştirir', !go.lost.length && !go.ride.length, [go.lost, go.ride]);
+    check('en üst şeritte kolay dokunulur', go.top.every(Boolean), go.top);
     check('rampa, çamur, boya, yıkama, kapı, muz', tr.ev.join() === 'true,6,0,true,true,true', tr.ev);
     check('ilk numarasından sonra bir kez el sallar (rampaya rastlamayana da)', w.potato === 0 && w.first === 1 && w.saved === true && w.second === 0 && w.hold === false && w.passive === 1, w);
     check('kendisi keşfeden çocuğa el sallamaz', w.poked === 0, w);

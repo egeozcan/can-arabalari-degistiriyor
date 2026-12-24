@@ -6815,8 +6815,14 @@ function czTune(s, big, mid, h) {
   });
 }
 const CZ_LEG = { minik: 40, tirtil: 15, uzun: 36, top: 24 }; // yürüyüşe göre bacak boyu
+// eksik bir çizim oyunu durdurmasın: noktasız çizgi sayılmaz, hiç çizgisi yoksa ortada bir nokta olur
+function czWhole(d) {
+  const s = d.s.filter(q => q.length > 2);
+  return { e: d.e, s: s.length ? s : [[4, 450, 260]] };
+}
 /* Çizimin bütün ölçüleri, kâğıt pikselinde (k: 100 birimlik gövdeye çevirir). pen verilmezse çok büyük resimde kalem de kalınlaşır */
 function czShape(d, pen) {
+  d = czWhole(d);
   const box0 = czBounds(d.s), big = Math.max(box0.x1 - box0.x0, box0.y1 - box0.y0) + CZ_PEN, k = Math.min(100 / big, 0.8);
   pen = pen || Math.max(CZ_PEN, big * 0.12);
   const pad = pen / 2 + 6 / k, x0 = box0.x0 - pad, y0 = box0.y0 - pad, w = box0.x1 + pad - x0, h = box0.y1 + pad - y0;
@@ -6865,7 +6871,7 @@ function czBody(d) {
     const [a, g0] = czCanvas(s.w * R, s.h * R), [c, g1] = czCanvas(s.w * R, s.h * R), sag = (jit ? 9 : 3) / k;
     for (const g of [g0, g1]) { g.scale(R, R); g.translate(-s.x0, -s.y0); }
     for (const r of s.ropes) { czRope(g0, r, sag, true, '', 9 / k); czRope(g1, r, sag, false, s.limb, 4 / k); }
-    for (const q of d.s) czStroke(g0, g1, q, pen, edge, 1, true, jit);
+    for (const q of czWhole(d).s) czStroke(g0, g1, q, pen, edge, 1, true, jit);
     czFill(g0, g1, s, edge);
     g0.setTransform(1, 0, 0, 1, 0, 0); g0.drawImage(c, 0, 0);
     return a;
@@ -7000,6 +7006,7 @@ const CZ_SPOT = [[640, 706], [150, 706], [58, 706]]; // garajda durdukları yer:
 const CZ_INTRO = 4.8; // garajda kalemin patatesi çizmesi bu kadar sürer (sn)
 const Doodle = {
   list: [CZ_DEMO], cur: 0, eye: 1, waved: false, on: false, dead: false, pets: [], away: [], turn: 0, introT: 0, hintT: 0, back: null, land: null,
+  before: null, // son çizim girmeden önceki binici
   load() {
     Object.assign(this, { list: [CZ_DEMO], eye: 1, waved: false });
     let cur = -1;
@@ -7023,18 +7030,28 @@ const Doodle = {
   },
   get me() { return this.list[this.cur] || CZ_DEMO; },
   get own() { return this.list.length - 1; }, // çocuk kaç tane çizdi
-  // çizim listeye girer (ya da güncellenir) ve binici olur. Liste dolunca hiç yarışa çıkmamış en eski çizim gider; binici hiç gitmez
+  /* çizim listeye girer (ya da güncellenir) ve binici olur; boşu girmez, boşalan çıkar.
+     Liste dolunca hiç yarışa çıkmamış en eski çizim gider; binici hiç gitmez */
   keep(d) {
     czCache.delete(d);
+    d.s = d.s.filter(s => s.length > 2);
+    if (!d.s.length) { this.lose(d); return; }
     for (let n = 0; n < 6 && d.s.reduce((a, s) => a + s.length, 0) > 5000; n++) { // çok uzun karalama seyreltilir: noktaların yarısı kalır
-      d.s = d.s.map(s => (s.length < 9 ? s : s.filter((_, i) => !i || (i - 1 >> 1) % 2 === 0 || i > s.length - 3)));
+      // çizgi yerinde kısalır: o sırada başka bir parmak onu sürdürüyor olabilir
+      for (const s of d.s) if (s.length > 8) s.splice(0, s.length, ...s.filter((_, i) => !i || (i - 1 >> 1) % 2 === 0 || i > s.length - 3));
     }
-    if (!this.list.includes(d)) this.list.push(d);
+    if (!this.list.includes(d)) { this.before = this.me; this.list.push(d); }
     if (this.own > CZ_MAX) {
       const i = this.list.findIndex((q, j) => j && !q.r && q !== d && j !== this.cur);
       this.list.splice(i > 0 ? i : this.cur === 1 ? 2 : 1, 1);
     }
     this.cur = this.list.indexOf(d); this.save();
+  },
+  // bütün izi silinen çizim (avuçmuş) hiç olmamış gibi: listeden çıkar, eski binici geri gelir
+  lose(d) {
+    const i = this.list.indexOf(d), me = this.me === d ? this.before : this.me;
+    if (i < 1) return;
+    this.list.splice(i, 1); this.cur = Math.max(0, this.list.indexOf(me)) || this.own; this.save();
   },
 
   // ---- yol: arabanın arkasında, egzoz izinin üstünde ipe tutunmuş uçurtma
@@ -7077,7 +7094,7 @@ const Doodle = {
       q.sx = Drive.sx(q); q.singT -= dt;
       q.hv -= 1800 * dt; q.hop = Math.max(0, q.hop + q.hv * dt);
       if (!q.hop) q.hv = q.sx > 0 && q.sx < 900 ? 260 : 0;
-      if (q.sx > 150 && q.sx < 1100) Story.target({ x: q.sx, y: 366, r: 50, f: () => this.cheer(q) });
+      if (q.sx > 150 && q.sx < 1100) Story.target({ x: q.sx, y: 366, r: 50, f: () => this.cheer(q), mod: this });
     }
   },
   drawNear(t) {
@@ -7172,10 +7189,12 @@ const Doodle = {
     }
     this.singT -= dt; this.waveT = Story.hold ? 0 : this.waveT - dt;
   },
-  // gövdesine dokun: numarasını yapar, öter
+  /* Gövdesine dokun: numarasını yapar, öter. Arabanın üstüne dokunmak "yukarı şerit" demektir ve önce gelir: yalnız görünen gövdesi onundur,
+     çevresi ve ▲'nın yanı yoldur. Yukarıda şerit yokken ve 👆 onu gösterirken alan parmağa göre geniştir */
   click(p) {
-    const b = czBody(this.me), y = this.y - this.z - this.hover;
-    if (Math.abs(p.x - this.x) > Math.max(46, b.w * this.k / 2 + 6) || p.y > y + 14 || p.y < y - Math.max(76, (b.h + b.leg) * this.k + 10)) return false;
+    const b = czBody(this.me), easy = !Drive.lane || this.waveT > 0, h = (b.h + b.leg) * this.k;
+    const rx = Math.max(easy ? 46 : 0, b.w * this.k / 2 + 6), ry = Math.max(easy ? 46 : 0, h / 2 + 6);
+    if (Math.hypot((p.x - this.x) / rx, (p.y - (this.y - this.z - this.hover - h / 2)) / ry) > 1) return false;
     Story.input('tap'); this.trick(); this.knows(); this.singAt = 0.01; this.waveT = 0;
     return true;
   },
@@ -7469,6 +7488,9 @@ function czPicture(pic, t) {
    ✅ ve kâğıdın kıvrık köşesi parmak kalkınca çalışır, biri çizerken hiç */
 const PAPER_STEP = 12; // bir adım: parmak ancak bu kadar uzaklaşınca yürümüş olur (titreme sayılmaz)
 const PAPER_WALK = 60; // bu kadar yol yürümeyen parmak "duruyor" sayılır; küçücük bir çember bile bundan uzundur
+const PAPER_REST = 1.2; // çizip bu kadar sn duran parmağın çizgisi, kalkmasını beklemeden biter
+const PAPER_PEN = 2.5; // Apple Pencil kalktıktan sonra parmağın bu kadar sn izi olmaz (kalemi tutan el)
+const PAPER_FULL = 280; // kâğıda en çok bu kadar çizgi sığar
 const PAPER_KEYS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM']; // klavyede harfin yeri, kâğıtta bir yer
 const Paper = {
   col: 4,
@@ -7477,13 +7499,13 @@ const Paper = {
     Doodle.back = null;
     Object.assign(this, { t: 0, idle: 0, upT: 9, pens: new Map(), d: back ? back.d : { e: Doodle.eye, s: [] }, prev: null, shape: null,
       pop: 0, popV: 0, hop: 0, hv: 0, eye: { x: 640, y: 290, r: 32 }, look: { x: 0, y: 0 }, at: null, singT: 0, tickle: 0,
-      pencil: false, armed: null, tray: null, kb: null, auto: null, run: null, turnT: 0, out: null });
+      penT: 0, armed: null, tray: null, kb: null, auto: null, run: null, turnT: 0, out: null });
     const k = clamp(DPR * SC, 1, 1.5); // Retina'da çizgi bulanık olmasın
     [this.a, this.g0] = czCanvas(PAGE.w * k, PAGE.h * k); [this.b, this.g1] = czCanvas(PAGE.w * k, PAGE.h * k);
     this.g0.scale(k, k); this.g1.scale(k, k);
     this.ok = new Button({ x: 1172, y: 632, r: 60, bg: '#40c057', icon: '✅' });
     Music.play('garage');
-    if (back) { this.redraw(); this.wake(); } else say('Bana bir gövde çiz!', true, 'cizgis');
+    if (this.d.s.length) { this.redraw(); this.wake(); } else say('Bana bir gövde çiz!', true, 'cizgis');
   },
 
   // ---- parmaklar
@@ -7491,17 +7513,18 @@ const Paper = {
   drawing() { return !!(this.kb && this.kb.s) || [...this.pens.values()].some(q => q.on && !this.asleep(q)); },
   click(p) {
     if (this.out) { if (this.out.t > 0.25) this.leave(); return; }
-    if (p.pointerType === 'pen') this.pencil = true;
-    else if (this.pencil && p.pointerType === 'touch' && p.y < 566) return; // Apple Pencil çizerken el çizmez
+    if (p.pointerType === 'pen') this.penT = PAPER_PEN;
+    else if (this.penT > 0 && p.pointerType === 'touch' && p.y < 566) return; // Apple Pencil çizerken el çizmez
     const id = p.id == null ? 'm' : p.id, busy = this.drawing();
     if (this.ok.hit(p)) { if (!busy && this.upT > 0.4) { this.ok.press = 1; this.armed = id; } return; }
     if (!busy && this.runHit(p)) { this.turn(); return; }
     if (p.y > 566) { if (!busy) this.pickCrayon(p, id); return; }
     if (this.pens.size >= 6 || p.x < PAGE.x - 40 || p.x > PAGE.x + PAGE.w + 40) return;
     /* x, y: şimdi · ax, ay: son adım · px, py: son kare · walk: yürüdüğü yol · still: kaç sn'dir duruyor · path: geçtiği yerler · s: çizgisi
-       with, own, ref, hand: öteki parmakla birlikte mi, kaç sn'dir kayıyor (follow) */
+       with, own, ref, hand: öteki parmakla birlikte mi, kaç sn'dir kayıyor (follow) · drew: çizip durdu (rest) · pen: Apple Pencil */
     const q = { x: p.x, y: p.y, ax: p.x, ay: p.y, px: p.x, py: p.y, t: 0, walk: 0, still: 0, path: [p.x, p.y], s: null, on: false,
-      sure: false, along: false, with: 0, own: 0, ref: 0, hand: 0, wide: p.size > 100, ear: p.x > PAGE.x + PAGE.w - PAGE.ear && p.y < PAGE.y + PAGE.ear };
+      sure: false, along: false, drew: false, with: 0, own: 0, ref: 0, hand: 0, pen: p.pointerType === 'pen', wide: p.size > 100,
+      ear: p.x > PAGE.x + PAGE.w - PAGE.ear && p.y < PAGE.y + PAGE.ear };
     this.pens.set(id, q); this.idle = 0;
     if (q.ear) Snd.click(); else if (!busy) this.begin(q);
   },
@@ -7512,25 +7535,61 @@ const Paper = {
   },
   // bekleyen dokunuş artık kalem mi?
   ready(q) {
-    if (!this.drawing()) return q.walk >= (q.t > 0.25 ? PAPER_WALK : PAPER_STEP);
+    if (!this.drawing()) return q.walk >= (q.t > 0.25 && !q.drew ? PAPER_WALK : PAPER_STEP);
     return q.t > 0.15 && !q.wide && !q.along && q.walk >= (q.t > 0.4 ? PAPER_WALK : PAPER_STEP);
   },
   begin(q) {
     this.armed = this.auto = null;
     if (this.tray && Math.hypot(this.tray.x - q.path[0], this.tray.y - q.path[1]) < 320) { this.col = this.tray.was; this.tray = null; } // kutuya dayanan avuç
     this.wipe(q, r => this.asleep(r) || r.wide);
-    if (this.d.s.length > 280) return;
+    if (this.full()) { this.forget(q); return; }
     this.prev = null; q.on = true; q.s = [this.col]; this.d.s.push(q.s);
-    for (let i = 0; i < q.path.length; i += 2) this.add(q.s, q.path[i] - PAGE.x, q.path[i + 1] - PAGE.y);
+    for (let i = 0; i < q.path.length; i += 2) this.add(q, q.path[i] - PAGE.x, q.path[i + 1] - PAGE.y);
   },
   forget(q) { q.path = [q.x, q.y]; q.walk = 0; }, // yürüdüğü yol sayılmaz: avuç, parmak durunca ya da kalkınca çizgi olmasın
   wipe(q, f) { for (const r of this.pens.values()) if (r !== q && r.s && f(r)) this.drop(r); },
-  drop(q) { this.d.s = this.d.s.filter(s => s !== q.s); q.s = null; q.on = false; this.forget(q); this.redraw(); },
-  // çizgiye bir nokta ekle (kâğıt pikseli) ve yalnız o parçayı çiz
-  add(s, x, y) {
+  drop(q) {
+    this.d.s = this.d.s.filter(s => s !== q.s); q.s = null; q.on = false; this.forget(q); this.redraw();
+    if (Doodle.list.includes(this.d) && !this.drawing()) Doodle.keep(this.d); // kaydolmuş bir izse oradan da silinir
+  },
+  /* Basılı duran parmağın çizgisi biter ve canlanır; ✅, köşe ve kalemler onu beklemez. Kısa iz avuç olabilir, yeni bir çizgi başlayınca silinir;
+     uzun olan çizgidir, kalır. Parmak yine yürürse kaldığı yerden yeni bir çizgi sürer */
+  rest(q) {
+    const s = q.s;
+    q.on = q.ear = false; q.path = [q.x, q.y];
+    if (q.walk >= PAPER_WALK) { q.s = null; q.drew = true; q.walk = 0; }
+    this.lift(s); this.upT = 9;
+  },
+  // yarım kalan ne varsa biter ve kaydolur: ✅, köşe, pencere değişmesi
+  settle() {
+    const on = [...this.pens.values()].filter(q => q.on);
+    this.pens.clear();
+    if (this.kb && this.kb.s) this.endKb();
+    for (const q of on) this.lift(q.s);
+  },
+  // kâğıt doldu mu? Çizgiş zıplayıp ✅'ye bakar
+  full() {
+    if (this.d.s.length <= PAPER_FULL) return false;
+    if (!this.hop) Snd.hop();
+    this.nudge();
+    return true;
+  },
+  // bekliyor: zıplar, ağzını oynatır, ✅'ye bakar
+  nudge() {
+    if (this.hop || this.hv) return;
+    this.hv = 380; this.singT = 0.5; this.look = { x: 1.2, y: 1 }; this.at = null; this.ok.press = 0.6;
+  },
+  // q'nun çizgisine (q.s) bir nokta ekle (kâğıt pikseli) ve yalnız o parçayı çiz. Çok uzayan çizgi aynı yerden yenisiyle sürer
+  add(q, x, y) {
     x = Math.round(clamp(x, 24, PAGE.w - 24)); y = Math.round(clamp(y, 24, PAGE.h - 24));
+    let s = q.s;
     const n = s.length;
-    if ((n > 1 && Math.hypot(x - s[n - 2], y - s[n - 1]) < 7) || n > 3000) return;
+    if (n > 1 && Math.hypot(x - s[n - 2], y - s[n - 1]) < 7) return;
+    if (n > 3000) {
+      if (this.full()) return;
+      czStroke(this.g0, this.g1, s, CZ_PEN, 7);
+      s = q.s = [s[0], s[n - 2], s[n - 1]]; this.d.s.push(s);
+    }
     s.push(x, y); czStroke(this.g0, this.g1, s, CZ_PEN, 7, Math.max(1, s.length - 4), false);
     this.idle = 0; this.at = { x: x + PAGE.x, y: y + PAGE.y };
     if (s.length % 20 === 1) Snd.noise(0.06, { freq: 2200 + s[0] * 150, ftype: 'bandpass', vol: 0.05 });
@@ -7538,13 +7597,14 @@ const Paper = {
   },
   move(p) {
     const q = this.pens.get(p.id);
+    if (p.pointerType === 'pen') this.penT = PAPER_PEN;
     if (q ? q.on : !this.drawing()) this.at = p;
     if (!q) return;
     const step = Math.hypot(p.x - q.ax, p.y - q.ay);
     q.x = p.x; q.y = p.y;
     if (!q.on && q.path.length < 3000) q.path.push(p.x, p.y);
     if (step >= PAPER_STEP) { q.walk += step; q.still = 0; q.ax = p.x; q.ay = p.y; }
-    if (q.on) { this.add(q.s, p.x - PAGE.x, p.y - PAGE.y); if (q.walk > PAPER_WALK) this.wipe(q, this.asleep); }
+    if (q.on) { this.add(q, p.x - PAGE.x, p.y - PAGE.y); if (q.walk > PAPER_WALK) this.wipe(q, this.asleep); }
     else if (this.ready(q)) this.begin(q);
   },
   /* Aynı elin avucu mu? Çizen parmakla aynı anda aynı yöne, ondan az (ya da altında, onun kadar) kayan dokunuş. Son ~0.4 sn'ye bakar.
@@ -7566,11 +7626,7 @@ const Paper = {
     }
   },
   up(e) {
-    if (!e) { // pencere değişti
-      for (const q of this.pens.values()) if (q.on) this.lift(q.s);
-      this.pens.clear(); this.armed = this.tray = null;
-      return;
-    }
+    if (!e) { this.settle(); this.armed = this.tray = null; return; } // pencere değişti
     const id = e.pointerId, q = this.pens.get(id), gone = e.type === 'pointercancel';
     if (this.tray && this.tray.id === id) this.tray = null;
     if (this.armed === id) {
@@ -7618,8 +7674,9 @@ const Paper = {
   /* Kıvrık köşe: yeni kâğıt. Hiçbir şey silinmez: eskisi kâğıttan atlar, el sallar, garaja koşar. Yeni kâğıt hâlâ boşken köşeye
      (ya da kaçana) bir daha dokununca eskisi geri gelir. Hiç çizilmemiş kâğıtta yalnız gözler değişir */
   turn() {
+    this.settle();
     const s = this.shape, old = this.prev;
-    this.kb = this.auto = this.run = this.prev = null; this.pens.clear(); this.turnT = 1; this.idle = 0; Snd.whoosh();
+    this.kb = this.auto = this.run = this.prev = null; this.turnT = 1; this.idle = 0; Snd.whoosh();
     if (!this.d.s.length && old) { this.d = old; this.pop = this.popV = 0; this.redraw(); this.wake(); return; }
     if (s) {
       this.prev = this.d; czSing(s);
@@ -7628,10 +7685,10 @@ const Paper = {
     Doodle.eye = this.nextEye(); Doodle.save();
     this.d = { e: Doodle.eye, s: [] }; this.pop = this.popV = 0; this.redraw();
   },
-  // kaçan Çizgiş nerede: kâğıttan kalem kutusunun önüne takla atar (0.6 sn), bekler, soldan koşup çıkar
+  // kaçan Çizgiş nerede: kâğıttan masanın boş köşesine, kalemlerin soluna takla atar (0.6 sn), bekler, koşup çıkar
   runAt() {
-    const r = this.run, u = clamp(r.t / 0.6, 0, 1), v = Math.max(0, r.t - 1.2);
-    return { u, v, x: lerp(r.x, r.x - 120, u) - v * v * 1500, y: lerp(r.y, 712, u) - Math.sin(u * Math.PI) * 120, k: lerp(r.k, 1.1, u) };
+    const r = this.run, u = clamp(r.t / 0.6, 0, 1), v = Math.max(0, r.t - 1.8);
+    return { u, v, x: lerp(r.x, 126, u) - v * v * 1500, y: lerp(r.y, 712, u) - Math.sin(u * Math.PI) * 120, k: lerp(r.k, 1.1, u) };
   },
   runHit(p) {
     if (!this.run || this.run.t < 0.6 || this.d.s.length) return false;
@@ -7639,7 +7696,7 @@ const Paper = {
     return Math.abs(p.x - q.x) < 75 && p.y > q.y - 140 && p.y < q.y + 10;
   },
   finish() {
-    if (this.kb && this.kb.s) this.endKb();
+    this.settle();
     if (!this.d.s.length) { Snd.whoosh(); go(Garage); return; }
     if (this.auto) this.lift(this.auto.s, false);
     this.auto = null; Doodle.keep(this.d); Doodle.eye = this.nextEye(); Doodle.save();
@@ -7660,7 +7717,7 @@ const Paper = {
     const n = Math.max(1, Math.round(Math.hypot(x - k.x, y - k.y) / 16)), a = rand(-26, 26); // düz cetvel çizgisi değil, el çizgisi
     for (let i = 1; i <= n; i++) {
       const bend = Math.sin(i / n * Math.PI) * a;
-      this.add(k.s, lerp(k.x, x, i / n) + bend, lerp(k.y, y, i / n) + bend);
+      this.add(k, lerp(k.x, x, i / n) + bend, lerp(k.y, y, i / n) + bend);
     }
     Object.assign(k, { x, y, t: 0 });
   },
@@ -7670,7 +7727,7 @@ const Paper = {
     if (e.repeat) return;
     if (this.out) { if (this.out.t > 0.25) this.leave(); return; }
     if (k === 'Enter' || k === 'Escape') { this.finish(); return; }
-    if (k === 'Backspace' || k === 'Delete') { if (this.kb && this.kb.s) this.endKb(); this.turn(); return; }
+    if (k === 'Backspace' || k === 'Delete') { this.turn(); return; }
     if (k === ' ') { this.hv = 420; if (this.shape) { this.singT = 0.6; czSing(this.shape); } else Snd.pop(); return; }
     if (k >= '1' && k <= '7') { this.col = +k - 1; this.idle = 0; Snd.pop(); return; }
     if (k.length !== 1) return;
@@ -7683,17 +7740,16 @@ const Paper = {
     this.t += dt; this.idle += dt; this.upT += dt; this.singT -= dt; this.turnT = Math.max(0, this.turnT - dt * 3);
     if (this.run && (this.run.t += dt) > 2.4) this.run = null;
     if (this.out) { this.leap(dt); return; }
+    if (![...this.pens.values()].some(q => q.pen)) this.penT -= dt;
     this.follow(dt);
     for (const q of this.pens.values()) {
       q.t += dt; q.still += dt;
       if (!q.on && !q.s && this.ready(q)) this.begin(q);
-      if (q.on && q.t > 1.2 && !q.walk && this.pens.size === 1) { q.on = false; this.lift(q.s); this.upT = 9; } // basılı tutulan nokta da canlanır
+      if (q.on && q.still > PAPER_REST) this.rest(q);
     }
     this.moveKb(dt);
     this.potato(dt);
-    if (this.shape && this.idle > 6) { // bekliyor: zıplar, öter, ✅'ye bakar
-      this.idle = 0; this.hv = 380; this.singT = 0.5; this.look = { x: 1.2, y: 1 }; this.at = null; this.ok.press = 0.6;
-    }
+    if (this.shape && this.idle > 6) { this.idle = 0; this.nudge(); }
     this.live(dt);
     this.ok.pulse = !!this.shape && !this.drawing();
   },
@@ -7713,11 +7769,11 @@ const Paper = {
   },
   // 12 sn boş kalırsa kalem patatesi kendisi çizer (kaydedilmez; çocuk eklerse onun olur). Çocuk araya girince auto silinir, yarım kalan çizgi durur
   potato(dt) {
-    if (!this.d.s.length && this.idle > 12 && !this.pens.size) { this.auto = { n: 0, s: [this.col] }; this.d.s.push(this.auto.s); this.prev = null; }
+    if (!this.d.s.length && this.idle > 12 && !this.pens.size) { this.auto = { n: 1, s: [this.col] }; this.d.s.push(this.auto.s); this.prev = null; }
     const a = this.auto, m = CZ_DEMO.s[0];
     if (!a) return;
     a.n += dt * 16;
-    for (let i = (a.s.length - 1) / 2; i < Math.min(27, Math.floor(a.n)); i++) this.add(a.s, m[1 + i * 2], m[2 + i * 2]);
+    for (let i = (a.s.length - 1) / 2; i < Math.min(27, Math.floor(a.n)); i++) this.add(a, m[1 + i * 2], m[2 + i * 2]);
     if (a.n > 28) { this.auto = null; this.lift(a.s, false); }
   },
   // canlanma yayı, zıplama ve gözler: çizen parmağı izler, sonra gövdedeki yerine kayar
@@ -7899,6 +7955,7 @@ const Drive = {
       if (this.beeps === 0 && this.startT < 2.5) { this.beeps = 0.5; Snd.beep(false); }
       this.ly += (LANES[this.lane] - this.ly) * Math.min(1, dt * 11); // geri sayımda da şerit değişsin
       emitTrail(car, CARX, this.carY(), s, dt * 0.4, -120);
+      if (Doodle.on) Story.call(Doodle, 'update', dt); // Çizgiş de arabayı izler
       return;
     }
     // hız
