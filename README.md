@@ -60,6 +60,14 @@ Binen arkadaşlar arabanın tavanında **üst üste bir kule** olur (sol üsttek
 
 **3. Doğum günü partisi** — Araba bahçedeki partiye gelir, arkadaşlar kuleden takla atarak iner (dokunmak ya da bir tuş inişi hızlandırır). 👇 pastayı gösterir: pastaya dokun (ya da bir tuşa bas), mumlar sönsün, "İyi ki doğdun" şarkısı çalsın (şarkı sırasında kimse konuşmaz, herkes dans eder ve pasta dilimi alır). Sonra bir arkadaş bu yolculukta en çok neye güldüğünü anlatır ("Muzdan düştüm, çok güldüm!"); üstünde 💬 olanlara dokununca onlar da anlatır. Fındık geldiyse bazı partilerde saklambaç oynar: sallanan kuyruğa dokun! Anlatırken başının üstünde anısının resmi çıkar. Gökyüzüne yükselen balonları patlatmak yıldız kazandırır; pastaya yeniden dokununca mumlar yanar, bir daha dokununca bir dilim bir arkadaşa uçar. Ev sahibinin kendine özgü bir şakası var (Benek pastanın üstünden atlar, Paytak su sıçratır, Gıdık yumurtlar ve civciv çıkar, Pembiş çamura göbekler, Pamuk pamuk şekere döner); bir kez kendiliğinden olur, ev sahibine dokununca yine olur. Sonra yıldızlar tek tek **kavanoza** dökülür; kavanoz (30 yıldız) dolunca yeni bir **çıkartma** çıkar ve 🔧 düğmesine yapışır (garajdaki panoda durur, oyun kapanınca da kaybolmaz). En sonda 🏁 (tekrar yarış) ve kendi arabanın resmi olan garaj düğmesi çıkar; bunlar parti, şarkı ve çıkartma bitmeden görünmez. Enter da ancak o zaman yeni yarışı başlatır.
 
+**🎺 Çılgın Orkestra: kime dokunursan şarkıyı o söyler!** Anısını anlatan arkadaşın başının üstündeki resim büyür, çalgı olur ve eline düşer: muzdan trompet, çamurdan davul, balondan gitar… Herkes anlatınca bando tamamdır, bayrak ipinde bir şarkı belirir. Çocuk neye dokunursa şarkının sıradaki notasını onun sesi söyler: inek möö, araba kornasıyla düüt, ev sahibi, Çizgiş, balon, pasta, gökyüzü… **Yanlış nota yoktur**, acele de yoktur. Söyleyenin yüzü madalya olup ipe asılır, şarkı oradan görülür.
+
+- Son notada final kopar: pasta masadan atlayıp dans eder, herkes balon gibi şişip "pırrrt!" diye uçuşur, ev sahibinin evi roket gibi kalkar ya da tepelerin ardından dev uyanır. O sırada bando çocuğun şarkısını baştan çalar; uçuşanlara dokununca daha da coşarlar. Sonra herkes selam verir, ipte yeni bir şarkı başlar (karlı yolda kızak şarkısı).
+- Aynı arkadaşa üst üste üç kez dokunursan nefesi yetmez: "VAAAAAAK!" diye upuzun bir nota söyler, devrilir, kalkar.
+- Bazı partilerde Fındık çalgılardan birini kapıp arabanın tepesinde ya da masanın altında çalar. Dokun: "Yakalandım!" Çalgıyı geri verir, bandoya o da katılır.
+- Şarkıdan önceki dokunuşlar da ses çıkarır ve ipteki ampulleri söyleyenin rengine boyar. Hiç dokunmayan çocuğa bando şarkıyı kendisi çalar. Klavyede her harf bir arkadaştır; boşluk arabadır.
+- Şarkı çalarken yanlışlıkla Çizgiş'in kâğıdına değen parmak onu yalnızca sallar; hemen bir daha dokununca yeni sayfa açılır. 🏁 ilk selama kadar küçük ve sakin durur ama hep çalışır.
+
 Oyun konuşur! Tarayıcıda Türkçe metin okuma sesi varsa oyun önce onu kullanır. Türkçe ses yoksa veya konuşma başlatılamazsa `voice/` klasöründeki hazır kayıtları çalar. Bu kayıtlar fal.ai üzerinden ElevenLabs v4 ile üretildi. Her arkadaşın kendi ses tonu var (Benek kalın, Gıdık ince…); biri konuşurken müzik kısılır. 🔊 ile ses kapatılabilir (yanlışlıkla olmasın diye iki dokunuş ister).
 
 ### Sınama
@@ -68,6 +76,7 @@ python3 -m http.server 8000             # depo kökünde
 node tools/test-cake.js                 # yol, pasta, hırsız, dev ve parti (Playwright gerekir)
 node tools/test-cake.js magara parti    # yalnızca bu gruplar
 node tools/test-cizgis.js               # Çizgiş: kâğıt, avuç, klavye, garaj, yol, parti
+node tools/test-orkestra.js             # Çılgın Orkestra: seslerin perdesi ve gürlüğü, dokunuşlar, akış, finaller, ödünç çalgı
 ```
 
 ### Yeni bir cümle eklenince
