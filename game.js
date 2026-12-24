@@ -279,7 +279,7 @@ const Snd = {
       const g = ac.createGain(); g.gain.value = amp * Math.sqrt(q);
       src.connect(bp); bp.connect(g); g.connect(env);
     }
-    if (o.rasp) this.noise(dur, { freq: o.rasp, ftype: 'bandpass', q: 2, vol: o.vol * 0.6, delay: o.delay || 0, attack: att });
+    if (o.rasp) this.noise(dur, { freq: o.rasp, ftype: 'bandpass', q: 2, vol: o.vol * 0.6, delay: o.delay || 0, attack: att, dest: o.dest });
     src.start(t0); src.stop(end + 0.05);
     for (const l of lfos) { l.start(t0); l.stop(end + 0.05); }
   },
@@ -9880,6 +9880,14 @@ Object.assign(INST, {
   limon: Object.assign({}, INST.balloon, { pose: 'ufle' }),
   sakiz: Object.assign({}, INST.wash, { pose: 'vur' }),
 });
+// dokunma alanı, drawTool'un biriminde: ortasından geçen çizginin iki ucu ve yarı kalınlığı
+const TOOL_HIT = {
+  ufle: [-26, 0, 14, 0, 40],
+  vur: [-12, -2, 12, -2, 42],
+  salla: [0, -16, 0, 40, 38],
+  tel: [-54, 0, 70, 0, 36],
+  zil: [0, -44, 0, 20, 50],
+};
 const SLOT = ['x...x...x...x.x.', '..x...x...x...xx', 'x.xxx.xxx.xxx.x.', '....x.......x.x.']; // kaçıncı katılan hangi boşlukta çalar
 
 const BANDO_SP = 60 / 128 / 2; // bir sekizlik (sn), TRACKS.bando ile aynı
@@ -9896,7 +9904,7 @@ const Orkestra = {
       sndT: -9, lastT: -9, n: 0, jam: 0, quiet: 0, wait: 2.5, auto: false, autoT: 0, // son ses ve son nota, kaç nota, kaç sn'dir dokunulmadı
       who: '', run: 0, flop: null, flopAt: -9, flops: 0, // aynı kişi üst üste kaç kez; devrilen
       done: 0, fin: null, finN: 0, back: -1, kick: 0, kicked: -1, bow1: 0, asked: false,
-      loan: null, loaned: false, words: [], bulbs: [], lit: 0,
+      loan: null, loaned: false, words: [], bulbs: [], lit: 0, heldAt: -1, // heldAt: ses saati dururken bir ses bekletildi (o anki saat)
     });
   },
   partyEnd() { this.band = this.song = false; },
@@ -9979,6 +9987,15 @@ const Orkestra = {
   },
 
   // ---- çocuğun sesi
+  /* f'yi çalıştırır; ses saati durmuşken (telefon çaldı, kilit ekranından dönüldü) sessizce: yoksa çalınanlar birikir, saat yürüyünce hepsi
+     birden patlar. Dokunuşun sesi bir kez geçer, çünkü saati çoğu zaman o dokunuş yürütür */
+  onClock(f, touched) {
+    const ac = Snd.ac; if (!ac || ac.state === 'running') return f();
+    const { tone, noise, animal } = Snd, none = () => {};
+    if (touched && this.heldAt !== ac.currentTime) { this.heldAt = ac.currentTime; return f(); }
+    Object.assign(Snd, { tone: none, noise: none, animal: none });
+    try { return f(); } finally { Object.assign(Snd, { tone, noise, animal }); }
+  },
   /* Hiç kısılmayan ayrı kanaldan (biri konuşurken yalnız %80). Üstüne melodiyi hep duyuran ince bir çan biner; pes notalar küçük hoparlörde
      kaybolmasın diye biraz daha gürdür. snap: ses sıradaki on altılığa oturur (en çok 0,12 sn sonra), zıplama ve yazı hemen */
   solo(who, n, d, vol = 1, snap = false) {
@@ -10011,6 +10028,9 @@ const Orkestra = {
     const ph = End.phase, g = this.guest(who), m = x === undefined ? this.mouth(who) : { x, y };
     if (ph !== 'song' && ph !== 'cheer' && ph !== 'thanks' && ph !== 'free') return false;
     if (End.t - this.sndT < 0.05) return true; // aynı dokunuş: tek ses
+    return this.onClock(() => this.answer(who, m, g, ph), true);
+  },
+  answer(who, m, g, ph) {
     Object.assign(this, { sndT: End.t, quiet: 0, wait: 3.5, auto: false });
     if (ph === 'free') End.idleT = 0;
     if (ph === 'song') { // doğum günü şarkısına aynı perdeden katılır
@@ -10022,6 +10042,7 @@ const Orkestra = {
     if (!g || g.heard) this.open(); // çocuk beklemek istemiyor: şarkı hemen başlar, kalan anılar sonra da anlatılır
     this.hum = null;
     this.sing(who, m);
+    if (this.song) this.wait = 7.5; // şarkıyı çalmaya başlayan çocuk düşünüyordur: bando notaları elinden hemen almasın
     return true;
   },
   // sıradaki nota; şarkı yoksa (anılar, kavanoz, final) o anki akordan bir ses. İki parmak birden: ikincisi aynı akordan eşlik eder
@@ -10090,7 +10111,8 @@ const Orkestra = {
     Object.assign(this, { loan: null, song: true, quiet: 0, wait: 3.5 });
     if (this.finN || !this.first) this.hum = { k: 0, t: 0.5 }; // bando ilk dizeyi mırıldanır; dokununca susar
   },
-  partyUpdate(dt) {
+  partyUpdate(dt) { this.onClock(() => this.tick(dt)); },
+  tick(dt) {
     for (const g of End.guests) if (g.instT !== undefined && !g.inst && (g.instT += dt) > PIC_T && !Story.call(Doodle, 'posing')) this.join(g);
     this.kick = Math.max(0, this.kick - dt * 2); this.bow1 = Math.max(0, this.bow1 - dt / 1.1);
     for (const q of this.words) { if (!q.w) this.place(q); q.t += dt; q.y -= dt * q.up / q.life; }
@@ -10112,7 +10134,11 @@ const Orkestra = {
   updateBeat(dt) {
     const was = Math.floor(this.pos), S = this.sync;
     this.pos += dt / BANDO_SP;
-    if (S && Math.abs(End.t - S.at) < 0.5) this.pos += (S.i + (End.t - S.at) / BANDO_SP - this.pos) * Math.min(1, dt * 6); // duyulan müziğe yanaş
+    // duyulan müziğe yanaş. Ara açıldıysa (ses kapatılıp açıldı, ses saati durdu) iki ölçü içindeki aynı yere tek adımda, hep ileri atla:
+    // dans geri sarmasın, titremesin
+    const ahead = S && Math.abs(End.t - S.at) < 0.5 ? ((S.i + (End.t - S.at) / BANDO_SP - this.pos) % 16 + 16) % 16 : 0;
+    const off = ahead > 8 ? ahead - 16 : ahead;
+    this.pos += Math.abs(off) < 0.7 ? off * Math.min(1, dt * 6) : ahead;
     const s = Math.floor(this.pos);
     for (const g of this.mates) {
       const q = g.inst;
@@ -10235,9 +10261,14 @@ const Orkestra = {
       this.give('Yakalandım!'); Snd.squeak(); sparkle(L.x, L.y - 50, 1, 14); this.quiet = 0; End.idleT = 0;
       return true;
     }
+    const hint = this.hintAt(), friend = hint && this.guest(hint.who); // "bir arkadaşa dokun" balonu: resimdeki söyler
+    if (friend && Math.hypot(p.x - hint.x, p.y - hint.y) < 50) { End.pokeGuest(friend); return true; }
     if (!this.fin) return false;
     let best = null, near = 1;
-    for (const q of this.figures()) { const d = Math.hypot(p.x - q.x, p.y - q.y) / q.r; if (d < near) { near = d; best = q; } }
+    for (const q of this.figures()) {
+      const f = this.guest(q.who), d = Math.min(Math.hypot(p.x - q.x, p.y - q.y), f ? this.toolDist(f, p) : Infinity) / q.r;
+      if (d < near) { near = d; best = q; }
+    }
     if (!best) return false;
     const g = this.guest(best.who); if (g) g.wants = true; // anısını finalden sonra anlatır
     return this.touch(best.who, best.x, best.y - 40);
@@ -10425,10 +10456,10 @@ const Orkestra = {
   // ---- çalgıların resmi
   // yeni çalgının üstündeki ışık 0..1: o sürerken öteki 💬'lar çekilir
   get spotlight() { return this.fin ? 1 : Math.max(0, ...this.mates.map(g => ez(g.inst.big, 0, 0.25))); },
-  // arkadaşın kendi biriminde: önce başının üstünde kocaman, sonra elinde
-  drawInst(g, t) {
-    const q = g.inst; if (!q || g.lent) return;
-    const F = FRIENDS[g.kind], [mx, my] = F.mouth, [ax, ay] = F.arm, h = q.hit, K = 1.5, sw = Math.sin(h * 9), a = -Math.PI / 2 - 0.45 + sw * 0.3;
+  // yeri, arkadaşın kendi biriminde: önce başının üstünde kocaman, sonra elinde
+  toolPos(g) {
+    const q = g.inst, F = FRIENDS[g.kind], [mx, my] = F.mouth, [ax, ay] = F.arm, h = q.hit, K = 1.5;
+    const sw = Math.sin(h * 9), a = -Math.PI / 2 - 0.45 + sw * 0.3;
     const [x, y, r] = {
       ufle: [mx - 6 - 34 * K, my, 0.18 - h * 0.22],
       vur: [-84, -28 * K, 0],
@@ -10436,10 +10467,29 @@ const Orkestra = {
       tel: [ax - 14 - 40 * K, ay + 20, 0.35],
       zil: [-98, -44 * K, 0],
     }[INST[q.k].pose];
-    const u = 1 - ez(q.big, 0, 0.25), pop = q.big > 0 ? Math.min(1, (BIG_T - q.big) / 0.15) : 1, s = lerp(2.5 * pop, K * (1 + h * 0.12), u);
-    const X = lerp(-6, x, u), Y = lerp(F.top - 120, y, u);
-    if (u < 1) glow(X, Y, 130 * pop, '#fff3a0');
-    ctx.save(); ctx.translate(X, Y); ctx.rotate(lerp(Math.sin(t * 9) * 0.12, r, u)); ctx.scale(s, s); this.drawTool(g, t); ctx.restore();
+    const u = 1 - ez(q.big, 0, 0.25), pop = q.big > 0 ? Math.min(1, (BIG_T - q.big) / 0.15) : 1;
+    return { x: lerp(-6, x, u), y: lerp(F.top - 120, y, u), r, s: lerp(2.5 * pop, K * (1 + h * 0.12), u), u, pop };
+  },
+  drawInst(g, t) {
+    if (!g.inst || g.lent) return;
+    const { x, y, r, s, u, pop } = this.toolPos(g);
+    if (u < 1) glow(x, y, 130 * pop, '#fff3a0');
+    ctx.save(); ctx.translate(x, y); ctx.rotate(lerp(Math.sin(t * 9) * 0.12, r, u)); ctx.scale(s, s); this.drawTool(g, t); ctx.restore();
+  },
+  // dokunulan yer (p) arkadaşın çalgısına değiyor mu: değmiyorsa Infinity, değiyorsa gövdelerle yarışacak bir uzaklık (çalgı kendi sahibinin,
+  // ama bir gövdenin tam ortası (25 px) yine o gövdenin). Çizimin dönüşümlerini tersinden yürür
+  toolDist(g, p) {
+    if (!g.inst || g.lent) return Infinity;
+    const { x: X, y: Y, r, s, u } = this.toolPos(g), q = this.pose(g.kind, g.x), [sway, tilt] = this.dance(g);
+    const [x0, y0, x1, y1, w] = TOOL_HIT[INST[g.inst.k].pose];
+    let x = p.x - g.x, y = p.y - g.y + g.hop, k = PARTY_SC * s;
+    const unturn = a => { const c = Math.cos(a), n = Math.sin(a); [x, y] = [x * c + y * n, y * c - x * n]; };
+    if (q) { x -= q.dx; y -= q.dy - 40; unturn(q.rot); x /= q.s; y = y / q.s - 40; k *= q.s; }
+    x /= -PARTY_SC * (g.turn || 1); y = y / PARTY_SC - sway; unturn(tilt);
+    x -= X; y -= Y; unturn(r * u); x /= s; y /= s;
+    const v = clamp(((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1);
+    const d = Math.hypot(x - lerp(x0, x1, v), y - lerp(y0, y1, v));
+    return d < w ? 25 + d * k * 0.2 : Infinity;
   },
   // çalgının kendisi, ortası (0, 0)'da; üstünde anının resmi
   drawTool(g, t) {
@@ -10775,11 +10825,12 @@ const End = {
     if (!spoken) this.voice.say('Harika bir parti oldu! Bir daha oynayalım mı?', 2, { ttl: 30 });
   },
   // ev sahibinin kendine özgü şakası (dokununca; partinin sonunda bir kez kendiliğinden)
-  gag() {
+  // sang: ev sahibi o an şarkının notasını söylüyor, üstüne bir de kendi sesini çıkarmaz
+  gag(sang) {
     if (this.gagT !== undefined && this.gagT < 2.2) return;
     this.gagT = 0; this.gagN = (this.gagN || 0) + 1; this.idleT = 0;
     const h = this.host, hx = HOST.x, hy = HOST.y;
-    animalSound(h);
+    if (!sang) animalSound(h);
     if (h === 'inek') { Snd.whee(); comic('HOOP!', 1000, 200, '#9dff6f', 60); } // pastanın üstünden atlar
     else if (h === 'ordek') { // havuza atlar: herkes ıslanır
       this.hostJv = 820; this.puddleT = 4;
@@ -10812,7 +10863,7 @@ const End = {
   },
   // sang: ev sahibi az önce notasını söyledi (sesini bir daha çıkarmaz)
   hostTalk(sang) {
-    if ((this.phase === 'thanks' || this.phase === 'free') && (!this.gagN || Math.random() < 0.6)) { this.gag(); return; }
+    if ((this.phase === 'thanks' || this.phase === 'free') && (!this.gagN || Math.random() < 0.6)) { this.gag(sang); return; }
     if (this.hostJy < 4) this.hostJv = 560;
     if ((this.phase === 'thanks' || this.phase === 'free') && !this.voice.busy() && !this.voice.q.length) { Snd.hop(); this.voice.say(FRIENDS[this.host].sayHi, 2); this.idleT = 0; }
     else if (!sang) animalSound(this.host);
@@ -11129,17 +11180,19 @@ const End = {
       ctx.restore();
     }
     const dim = 1 - Orkestra.spotlight; // yeni çalgı ve final sürerken 💬'lar çekilir
-    if (dim > 0 && (this.phase === 'thanks' || this.phase === 'free')) for (const g of landed) if (!g.heard) {
+    const hint = Orkestra.hintAt(); // "bana dokun" balonu 💬'nin yerinde çıkar: o arkadaşınki bekler
+    if (dim > 0 && (this.phase === 'thanks' || this.phase === 'free')) for (const g of landed) if (!g.heard && !(hint && hint.who === g.kind)) {
       const k = (1 + Math.sin(t * 5 + g.home.x) * 0.1) * dim;
       ctx.save(); ctx.translate(g.x + 26, g.y - this.guestTop(g) - 70 - Math.abs(Math.sin(t * 3 + g.home.x)) * 8); ctx.scale(k, k);
       emoji('💬', 0, 0, 52); ctx.restore();
     }
     Story.party('partyDraw', 'hud', t);
   },
-  // dokunulan misafir: gövdesi, elindeki balon ya da üstündeki 💬
+  // dokunulan misafir: gövdesi, çalgısı, elindeki balon ya da üstündeki 💬, resim
   guestAt(p) {
     let best = null, bd = 1e9;
     const bub = this.phase === 'thanks' || this.phase === 'free';
+    const tools = this.guests.map(g => Story.call(Orkestra, 'toolDist', g, p)), onTool = tools.some(d => d < 1e9);
     for (const g of this.guests) {
       if (g.state !== 'land') continue;
       const d = Math.hypot(p.x - g.x, p.y - (g.y - this.guestTop(g) * 0.5));
@@ -11148,8 +11201,14 @@ const End = {
         const db = Math.hypot(p.x - (g.x + 26), p.y - (g.y - this.guestTop(g) - 74));
         if (db < 48 && db < bd) { bd = db; best = g; }
       }
-      // elinde tuttuğu balon (aynalı çizilir: balon solunda kalır)
-      if (g.look.balloon) {
+      const dt = tools[g.no]; // çalgı kimdeyse o söyler
+      if (dt < bd) { bd = dt; best = g; }
+      if (g.picT > 0 || g.lent) { // başının üstündeki resim: anısı ya da aradığı çalgı
+        const db = Math.hypot(p.x - (g.x + 10), p.y - (g.y - this.guestTop(g) - 86));
+        if (db < 50 && db < bd) { bd = db; best = g; }
+      }
+      // elinde tuttuğu balon (aynalı çizilir: balon solunda kalır); herkesin arkasında çizilir: önünde çalgı varsa çalgıya dokunulmuştur
+      if (g.look.balloon && !onTool) {
         const q = heldBalloonPt(g.kind, g.mood), db = Math.hypot(p.x - (g.x - q.x * PARTY_SC), p.y - (g.y - g.hop + q.y * PARTY_SC));
         if (db < 45 && db < bd) { bd = db; best = g; }
       }
@@ -11199,7 +11258,7 @@ const End = {
     }
     if (k.length === 1 || k === 'Enter') this.keySound(k);
   },
-  // her tuş hep aynı arkadaş: klavye bir orkestra
+  // her tuş hep aynı arkadaş (anlatacak kimse kalmayınca): klavye bir orkestra
   keySound(k) {
     const g = this.guests[k.charCodeAt(0) % this.guests.length]; if (!g || this.t - this.keyT <= 0.15) return;
     this.keyT = this.t; this.hop(g);
