@@ -355,15 +355,16 @@ const GROUPS = {
   async akis(page, check, { open }) {
     const passive = async (p, list) => p.evaluate(list => list.map(([race, o, dead]) => {
       const O = Orkestra; T.party(race, o); if (dead) O.dead = true;
-      const at = {}, once = (k, f) => { if (at[k] === undefined && f()) at[k] = +End.t.toFixed(1); }; let early = 0, calm = 0, wide = 0;
+      const at = {}, once = (k, f) => { if (at[k] === undefined && f()) at[k] = +End.t.toFixed(1); }; let early = 0, calm = 0, wide = 0, seeking = 0, loose = 0;
       T.until(() => at.bayrak !== undefined || End.t > 95, 100, () => {
         once('flag', () => End.again.visible); once('band', () => O.band); once('loan', () => O.loan); once('song', () => O.song); once('flop', () => O.flop); once('fin', () => O.fin); once('bow', () => O.finN);
         once('close', () => T.lines(/^Harika/).length); once('bayrak', () => T.lines(/^Bayrağa/).length && T.lines(/^Harika/).length);
         if (O.song && !(End.again.visible && !End.reveal && !Story.call(Raccoon, 'partyBusy')) && !O.i) early++;
+        if (End.again.visible && Story.call(Raccoon, 'partyBusy')) { seeking++; const d = Doodle.dead; Doodle.dead = true; if (O.free || O.song) loose++; Doodle.dead = d; } // Çizgiş'in resmi beklemese de
         if (O.band && End.again.visible && End.phase === 'free' && End.again.calm === !O.finN) calm++; else if (O.band && End.again.visible) wide++;
         if (Math.round(End.t * 60) % 20 === 0) End.draw();
       });
-      return { race, dead, at, early, calm, wide, close: T.lines(/^Harika/).length, flag: T.lines(/^Bayrağa/).length, stars: End.stars, fin: O.finN, reveal: End.reveal, depth: __game.ctxDepth(), seek: !!(Raccoon.pty && Raccoon.pty.seek) };
+      return { race, dead, at, seeking, loose, early, calm, wide, close: T.lines(/^Harika/).length, flag: T.lines(/^Bayrağa/).length, stars: End.stars, fin: O.finN, reveal: End.reveal, depth: __game.ctxDepth(), seek: !!(Raccoon.pty && Raccoon.pty.seek) };
     }), list);
     const runs = [[0, { stars: 5 }], [0, { stars: 5 }, true], [4, { met: true, know: true, stars: 40, ep: 'B' }], [7, { met: true, know: true, stars: 20, ep: 'A' }], [3, { know: true, stars: 12, ep: 'C' }]];
     const ps = [page, ...await Promise.all([open(), open(), open(), open()])];
@@ -377,7 +378,7 @@ const GROUPS = {
     check('hiç dokunmayan ilk selamı bir dakikadan önce görür', first.at.bow < 60, first.at);
     check('ilk şarkının son notasında biri mutlaka devrilir', first.at.flop > first.at.song && first.at.flop < first.at.fin, first.at);
     check('yalnız ilk selam yıldız verir', first.stars === 5 + 4, first.stars);
-    check('saklambaçta davet Fındık’ın, saklambaç bitmeden şarkı yok', seek.seek && seek.flag === 1 && !seek.at.loan, seek);
+    check('saklambaçta davet Fındık’ın, saklambaç bitmeden şarkı yok', seek.seek && seek.flag === 1 && !seek.at.loan && seek.seeking > 60 && !seek.loose, seek);
     check('ödünç çalgı yalnız dördüncü yarışta', loan.at.loan > loan.at.flag - 0.1 && loan.at.loan < loan.at.song && !first.at.loan && !cave.at.loan, [first.at, loan.at, cave.at]);
   },
 
@@ -487,6 +488,17 @@ const GROUPS = {
         const p = Doodle.p; if (p.show >= 0 && p.show < 2.6 && (O.song || O.loan || O.telling())) clash++; if (O.song && p.flip > 0 && p.flip < 1) flip++;
       }); out.passive = [clash, flip];
       clash = 0; for (const gap of [0.3, 0.7, 1.6]) { let was = -1; T.party(0, { stars: 20 }); T.until(() => End.phase === 'thanks'); T.child(['g', 'araba', 'g', 'gok'], gap, () => O.finN > 0, 90, () => { const p = Doodle.p; if (p.show >= 0 && p.show < 2 && (O.song || O.loan)) clash++; if (was < 0 && p.show >= 0 && O.telling()) clash += 100; was = p.show; }); } out.active = clash;
+      // yıldızı bol parti: çıkartma çıkar. Resim kavanozu, gösteriyi, saklambacı bekler; kâğıt saklambaçta ve ilk şarkıda arkasını çevirmez
+      out.jar = []; for (const race of [0, 7]) {
+        T.party(race, { know: true, met: true, stars: 45, ep: 'A' }); const q = { race, won: 0, over: 0, seek: 0, hid: 0, flip: 0, shown: 0 }; let was = 0;
+        T.until(() => O.finN > 0, 110, () => {
+          const p = Doodle.p, big = p.show >= 0 && p.show < 2.6, hide = Story.call(Raccoon, 'partyBusy');
+          if (End.reveal) q.won++; if (hide) q.seek++; if (big) { q.shown++; if (End.reveal || !End.again.visible) q.over++; if (hide) q.hid++; } if (p.flip > was && (hide || (O.song && !O.finN))) q.flip++; was = p.flip;
+        }); out.jar.push(q);
+      }
+      // resminden sonra Fındık saklansa da, ilk şarkı başlasa da kâğıt bekler
+      T.party(0, { know: true, stars: 5 }); T.until(() => Doodle.p.show > 5); const busy = Raccoon.partyBusy; Raccoon.partyBusy = () => true; O.song = false; T.run(4); out.hide = [Doodle.p.flip]; Raccoon.partyBusy = busy;
+      T.party(0, { know: true, stars: 5 }); T.song(); Object.assign(Doodle.p, { show: 7, flip: 0 }); T.run(2); out.hide.push(O.song && !O.finN, Doodle.p.flip); T.until(() => O.finN); T.run(4); out.hide.push(Doodle.p.flip);
       // dokununca sıradaki notayı söyler, zıplar; yüzü madalyada; finalde dans eder
       T.party(0, { know: true, stars: 5 }); T.song(); T.until(() => Doodle.p.flip >= 1); End.balloons = []; T.tap(Doodle.p.x, 660); out.sing = [O.cast[0].who, Doodle.p.hv > 300, Doodle.p.singT > 0]; T.run(0.7, 5);
       // şarkının ortasında kâğıda değmek nota söyletir, kâğıt açılmaz; hemen ikinci kez değince açılır
@@ -501,6 +513,8 @@ const GROUPS = {
       out.dead = [O.dead, Doodle.dead, G.ctxDepth()]; return out;
     });
     check('resminin anı şarkıya, anılara, çalgılara denk gelmez', r.passive.join() === '0,0' && r.active === 0, [r.passive, r.active]);
+    check('resim, çıkartma gösterisi ve saklambaç bitince kalkar, üstüne bir şey gelmez', r.jar.every(q => q.won > 60 && q.shown > 120 && !q.over && !q.hid) && r.jar[1].seek > 60, r.jar);
+    check('kâğıt ilk şarkıda ve saklambaçta arkasını çevirmez', r.jar.every(q => !q.flip) && r.hide.join() === '0,true,0,1', [r.jar, r.hide]);
     check('dokununca sıradaki notayı söyler, zıplar', r.sing.join() === 'cizgis,true,true', r.sing);
     check('şarkı çalan parmak kâğıdı açmaz, nota söyletir', r.once.join() === 'true,3,cizgis,true' && r.again, [r.once, r.again]);
     check('art arda ikinci dokunuş kâğıdı açar', r.open, r.open);
@@ -521,8 +535,16 @@ const GROUPS = {
       // hata: yalnız orkestra susar, parti sürer
       for (const [k, name] of [['partyUpdate', 'şarkıda'], ['partyDraw', 'çizimde'], ['pose', 'finalde']]) {
         T.party(4, { know: true, met: true, stars: 5 }); k === 'partyUpdate' ? T.until(() => O.loan) : T.song(); if (k === 'pose') T.finale('sis'); const f = O[k]; console.error = () => {}; O[k] = () => { throw new Error('deneme'); }; T.step(true); T.step(true); O[k] = f; console.error = err;
-        const c = G.car.honkT; T.run(1, 6); G.car.honkT = 0; T.tap(250, 560); out[name] = [O.dead, O.band, G.scene === End, G.car.honkT > 0, G.ctxDepth(), T.until(() => T.lines(/^Harika/).length, 60)];
+        const c = G.car.honkT; T.run(1, 6); out.music = [...out.music || [], Music.cur]; G.car.honkT = 0; T.tap(250, 560); out[name] = [O.dead, O.band, G.scene === End, G.car.honkT > 0, G.ctxDepth(), T.until(() => T.lines(/^Harika/).length, 60)];
       }
+      // çizimin ortasında okunan bir değerde hata: yalnız orkestra susar, kare yarım kalmaz, 🏁 çıkar
+      out.read = []; for (const k of ['busy', 'dancer', 'house', 'spotlight', 'hintAt', 'spot']) {
+        const d = Object.getOwnPropertyDescriptor(O, k), bad = () => { throw new Error('deneme'); }; T.party(0, { know: true, stars: 5 }); T.until(() => End.phase === 'free'); console.error = () => {};
+        Object.defineProperty(O, k, d.get ? { get: bad, configurable: true } : { value: bad, configurable: true, writable: true }); let ok = true; try { T.run(1, 6); T.until(() => End.again.visible, 40); T.run(1, 6); } catch (e) { ok = false; }
+        console.error = err; Object.defineProperty(O, k, d); out.read.push([k, ok, O.dead, End.again.visible, G.ctxDepth()].join());
+      }
+      // şarkının ortasında kazanılan yıldızlar kavanoza sonra dökülür
+      T.party(0, { know: true, stars: 5 }); T.song(); T.tap(250, 560); T.run(0.3); const p0 = End.poured, i0 = O.i; End.stars += 3; End.shown = End.stars; T.run(1.5); out.pour = [i0 > 0 && O.song && O.i > 0, End.poured - p0]; T.until(() => End.poured === End.stars, 60); out.pour.push(End.poured - p0);
       // yarıda çıkış: sonraki sahneye bir şey sızmaz
       T.party(0, { know: true, stars: 5 }); T.song(); T.finale('ev'); T.run(1); G.go(G.Garage); T.run(2, 20); out.left = [O.band, O.song]; return out;
     }), p2.evaluate(() => { // gerçek ses bağlamıyla, dakikalarca, saniyede on dokunuş, her yere
@@ -532,6 +554,9 @@ const GROUPS = {
     }), p3.evaluate(() => { __game.Macera.load(); T.party(3, { fresh: false, stars: 5 }); const ok = T.child(['g', 'araba'], 0.4, () => Orkestra.finN > 1, 120); return [ok, Orkestra.dead]; })]);
     check('yalnız klavyeyle oynanır, her tuş bir ses', r.keys && r.keyed[0] >= r.keyed[1] - 1 && r.enter, [r.keys, r.keyed, r.enter]);
     for (const k of ['şarkıda', 'çizimde', 'finalde']) check(`${k} hata: orkestra susar, parti biter`, r[k].join() === 'true,false,true,true,0,true', r[k]);
+    check('hatadan sonra müzik partinin müziğine döner', r.music.join() === 'party,party,party', r.music);
+    check('okunan değerlerde hata: kare yarım kalmaz, 🏁 yine çıkar', r.read.every(q => /,true,true,true,0$/.test(q)), r.read);
+    check('şarkının ortasında kavanoza yıldız dökülmez, sonra dökülür', r.pour.join() === 'true,0,3', r.pour);
     check('yarıda çıkınca bando durur', r.left.join() === 'false,false', r.left);
     check('gerçek sesle, her yere basan çocuk', live.on && live.scene && live.fin > 3 && !live.dead && live.depth === 0 && live.music > 100 && live.words <= 5, live);
     check('bozuk kayıt', broken.join() === 'true,false', broken);

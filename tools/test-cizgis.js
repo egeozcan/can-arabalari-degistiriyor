@@ -390,10 +390,11 @@ const GROUPS = {
       const G = __game, { Doodle, Garage } = G, seen = new Set(), names = Object.keys(T.DRAW);
       T.clean(); T.put(...names, 'kedi', 'harf', 'direk'); G.go(Garage); T.until(() => { for (const q of Doodle.pets) if (q.x > 0) seen.add(q.d); return seen.size >= 12; }, 90);
       const err = console.error; let said = 0; console.error = () => { said++; }; const f = Doodle.drawGarage; Doodle.drawGarage = () => { throw new Error('deneme'); }; T.run(0.2, 1); Doodle.drawGarage = f; console.error = err;
-      const o = [seen.size, said, Doodle.dead, G.ctxDepth()]; T.tap(770, 650); return [...o, G.scene === G.Drive, Doodle.on];
+      const o = [seen.size, said, Doodle.dead, G.ctxDepth()]; T.tap(770, 650); const race = [G.scene === G.Drive, Doodle.on]; Doodle.dead = true; G.go(Garage); T.run(0.2, 3); for (let i = 0; i < 40; i++) G.czBody(T.make('kedi', i)); return [...o, ...race, Doodle.dead, czCache.size];
     });
     check('12 Çizgiş 90 sn’de sırayla uğrar', v[0] === 12, v);
-    check('garajda hata: yalnız Çizgiş kaybolur, yarışta geri gelir', v[1] === 1 && v[2] && v[3] === 0 && v[4] && v[5], v);
+    check('hazır resimlerin sayısı sınırlı', v[7] <= 14, v[7]);
+    check('garajda hata: yalnız Çizgiş kaybolur, yarışta ve sonraki garajda geri gelir', v[1] === 1 && v[2] && v[3] === 0 && v[4] && v[5] && v[6] === false, v);
   },
 
   // ---- yol: yeri, boyu, numaraları, el sallaması, yol kenarındakiler
@@ -442,7 +443,10 @@ const GROUPS = {
     }), p3.evaluate(() => { // ilk kendi Çizgiş'i, ilk rampadan sonra bir kez el sallar
       const { Doodle, Drive, Story } = __game, out = {}, wave = (ramp, f = () => {}) => { let n = 0, was = false; T.race(2, { layout: 1 }, () => { if (ramp) T.seek('ramp'); f(); const on = Doodle.waveT > 0; if (on && !was) { n++; out.at = Drive.t; out.hold = Story.hold; } was = on; if (on) Drive.draw(); return false; }, 60); return n; };
       T.clean(); out.potato = wave(true); T.clean(); T.put('kedi'); out.first = wave(true); out.when = out.at; out.saved = JSON.parse(localStorage.getItem('cade-cizgis')).waved; Doodle.load(); out.second = wave(true); T.clean(); T.put('kedi'); out.passive = wave(false);
-      T.clean(); T.put('kedi'); let poked = false; out.poked = wave(true, () => { if (!poked && Drive.dist > 600) { poked = true; Drive.click({ x: Doodle.x, y: Doodle.y - Doodle.z - Doodle.hover - 34 }); } }); return out;
+      T.clean(); T.put('kedi'); let poked = false; out.poked = wave(true, () => { if (!poked && Drive.dist > 600) { poked = true; Drive.click({ x: Doodle.x, y: Doodle.y - Doodle.z - Doodle.hover - 34 }); } });
+      // ses "Rokete bas" derken 👆 Çizgiş'i göstermez; bitişte arabanın arkasına toslar
+      out.hints = [0, 0, 0]; for (let i = 0; i < 6; i++) { T.clean(); T.put('kedi'); Drive.gasHinted = false; let gas = 0, hand = 0; T.race(2, {}, () => { const a = Drive.gasHintT > 0, b = Doodle.waveT > 0; gas += a; hand += b; out.hints[2] += a && b; return false; }); out.hints[0] += gas > 0; out.hints[1] += hand > 0; if (Doodle.bonk) out.bonk = (out.bonk || 0) + 1; }
+      return out;
     })]);
     for (const [k, a, b, wide] of r.left) check(`${k} yolda: ▲’nın sağında, kulenin solunda`, a >= 138 && b < 250, [a, b, wide]);
     check('geniş yılan yolda ~100 px', r.left[0][3] > 92, r.left[0]);
@@ -461,6 +465,8 @@ const GROUPS = {
     check('en üst şeritte kolay dokunulur', go.top.every(Boolean), go.top);
     check('rampa, çamur, boya, yıkama, kapı, muz', tr.ev.join() === 'true,6,0,true,true,true', tr.ev);
     check('ilk numarasından sonra bir kez el sallar (rampaya rastlamayana da)', w.potato === 0 && w.first === 1 && w.saved === true && w.second === 0 && w.hold === false && w.passive === 1, w);
+    check('👆 ile "Rokete bas" aynı anda çıkmaz', w.hints[0] === 6 && w.hints[1] >= 3 && w.hints[2] === 0, w.hints);
+    check('bitişte arabaya toslar', w.bonk === 6, w.bonk);
     check('kendisi keşfeden çocuğa el sallamaz', w.poked === 0, w);
   },
 
@@ -473,11 +479,14 @@ const GROUPS = {
       for (let i = 0; i < 24; i++) { T.run(0.5, 15); End.balloons = []; for (const x of [170, 200, 260, 330]) { out.car++; End.click({ x, y: 560 }); } } End.honkCar = h;
       out.flip = Doodle.p.flip; End.click({ x: Doodle.p.x, y: 660 }); out.poke = Doodle.p.hv > 0; const c = Doodle.picAt(); End.balloons = []; End.click({ x: c.x, y: c.y }); out.paper = [G.scene === Paper, Paper.d.s.length]; T.ok(); T.step(); out.garage = G.scene === G.Garage;
       T.clean(); G.party(); T.until(() => Doodle.p.show > 0.5, 90); T.step(true); out.potato = Doodle.p.show > 0; // hiç çizmemiş çocuğun partisi
+      // her renkte araba resimde seçilir: kâğıttan (#fffdf4) farklı pikseller
+      out.pale = COLORS.map((c, i) => { G.car.color = i; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#fffdf4'; ctx.fillRect(0, 0, 300, 300); ctx.save(); ctx.translate(150, 150); czPicture('araba', 0); ctx.restore(); const d = ctx.getImageData(80, 120, 140, 60).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (255 * 3 - d[k] - d[k + 1] - d[k + 2] > 90) n++; return [c[1], n]; });
       return out;
     });
     check('resim sırayla araba, hırsız ya da dev, pasta; "Seni çizdim!"', r.pics.map(q => q[0]).join() === 'araba,findik,dev,pasta' && r.pics.every(q => q[1]), r.pics);
     check('kâğıt arabanın dokunuşunu almaz', r.car === 96 && r.honk === 96, [r.car, r.honk]);
     check('kâğıdın arkasındaki gözler kâğıda götürür', r.flip === 1 && r.poke && r.paper.join() === 'true,0' && r.garage, r);
+    check('araba hangi renk olursa olsun resimde seçilir', r.pale.length === 16 && r.pale.every(q => q[1] > 2500), r.pale);
     check('patates de resim çizer', r.potato, r.potato);
   },
 
