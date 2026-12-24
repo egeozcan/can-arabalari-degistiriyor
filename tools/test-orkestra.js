@@ -71,6 +71,7 @@ function HELPERS() {
     lines: re => T.said.filter(q => re.test(q.line)),
   };
   Voice.say = function (t, force, who) {
+    if (G.Snd.muted) return; // gerçeği de böyle: ses kapalıyken kimse konuşmaz, kimse konuşanı beklemez
     const now = performance.now();
     if (!force && now - this.last < 900) return;
     this.last = now; this.endAt = now + this.est(t) * 1000; T.said.push({ line: t, who, t: End.t || 0 });
@@ -78,6 +79,24 @@ function HELPERS() {
   Voice.stop = function () { this.endAt = 0; };
   const solo = Orkestra.solo;
   Orkestra.solo = function (who, n, d, ...a) { T.notes.push({ who, n, t: End.t }); return solo.call(this, who, n, d, ...a); };
+}
+
+// ---- sahte saatle yürüyen sessiz bir ses bağlamı: Music ve bando da çalışır; window.AC.log başlatılan her ses kaynağı,
+// AC.suspend/resume ses saatini durdurup yürütür (telefon çalması gibi; resim yürümeye devam eder)
+function AUDIO() {
+  const { Snd } = window.__game, T = window.T, ramp = () => {};
+  const par = () => ({ value: 0, setValueAtTime: ramp, exponentialRampToValueAtTime: ramp, linearRampToValueAtTime: ramp, setTargetAtTime: ramp });
+  const ac = window.AC = {
+    state: 'running', off: 0, frozen: null, sampleRate: 44100, log: [],
+    get currentTime() { return this.frozen === null ? performance.now() / 1000 - this.off : this.frozen; },
+    suspend() { this.frozen = this.currentTime; this.state = 'suspended'; },
+    resume() { if (this.frozen !== null) { this.off = performance.now() / 1000 - this.frozen; this.frozen = null; this.state = 'running'; } },
+    createBuffer: () => ({ getChannelData: () => new Float32Array(10) }),
+  };
+  const node = () => ({ gain: par(), frequency: par(), Q: par(), delayTime: par(), connect: n => n, disconnect() {}, start() { ac.log.push(ac.currentTime); }, stop() {} });
+  for (const k of ['Gain', 'Oscillator', 'BiquadFilter', 'BufferSource', 'Delay', 'Convolver']) ac['create' + k] = node;
+  Object.assign(Snd, { ac, master: node(), music: node(), verb: null, nbuf: {}, buses: [] });
+  const step = T.step; T.step = draw => { step(draw); Music.update(); };
 }
 
 // ---- ses ölçümü: tarayıcının kendi sentezi, sayfadan bağımsız bir hızda
@@ -191,6 +210,16 @@ const GROUPS = {
     const off = band.filter(([, q]) => Math.abs(q.mean - BAND_DB) > 1.5);
     check('çalgılar eşit ve söyleyenlerin altında', !off.length, level(off, BAND_DB, 'çalgı'));
     check('en kalabalık anda ses bozulmaz', mix[0] < 0.9 && mix[1] === 0, mix);
+    // notanın her parçası (ördeğin, domuzun hışırtısı da) kendi kanalından geçer: kanal kapalıysa hiç ses çıkmaz
+    const stray = await page.evaluate(async () => {
+      const out = [];
+      for (const [who, q] of [...Object.entries(SINGERS), ...HORN_SINGERS.map((h, i) => ['korna ' + i, h])]) {
+        const x = await S.render((dest, ac) => { const shut = ac.createGain(); shut.gain.value = 0; shut.connect(dest); q.sing(0, 0.3, shut); }, 0.6);
+        if (x.some(v => Math.abs(v) > 1e-4)) out.push(who);
+      }
+      return out;
+    });
+    check('sesin hiçbir parçası notanın kanalından kaçmaz', !stray.length, stray);
   },
 
   // ---- dokunuşlar: her biri bir ses, şarkıda hep sıradaki nota
@@ -229,6 +258,97 @@ const GROUPS = {
     check('halka ve madalyalar düğmelerden uzak', r.far >= 20, r.far);
     check('ilk notalarda arabanın önünden balon geçmez', r.balloon === 0, r.balloon);
     check('şarkıdan önceki sesler ampul yakar', r.lit >= 5, r.lit);
+  },
+
+  // ---- çalgılar ve baş üstündeki resimler: neye dokunulduysa onun sahibi söyler
+  async calgi(page, check) {
+    const r = await page.evaluate(() => {
+      const O = Orkestra, out = { big: [], held: [], body: [], pic: [], lent: [], hint: [], cover: [] }, cv = document.getElementById('game').getContext('2d');
+      const at = {}, tool = O.drawTool; // çalgının çizildiği yer: çizimin kendi dönüşümünden
+      O.drawTool = function (g, t) { const m = cv.getTransform(); at[g.kind] = [m.e, m.f]; tool.call(this, g, t); };
+      const tap = (x, y) => { End.balloons = []; O.sndT = -9; const n = T.notes.length; T.tap(x, y); return T.notes[n] ? T.notes[n].who : 'hiç'; };
+      // (x, y)'de görünen şey g'nin çalgısı mı: çalgısız çizilince o nokta değişir (önünde duran komşunun gövdesi komşunundur)
+      const seen = (g, x, y) => {
+        const f = O.drawInst, px = () => { End.balloons = []; P.length = 0; O.words = []; End.draw(); return cv.getImageData(x - 2, y - 2, 5, 5).data; }, a = px();
+        O.drawInst = function (h, t) { if (h !== g) f.call(this, h, t); }; const b = px(); O.drawInst = f;
+        return a.some((v, i) => Math.abs(v - b[i]) > 40);
+      };
+      const around = [[0, 0], [14, 0], [-14, 0], [0, 12], [0, -12]], top = (g, up) => [g.x + 10, g.y - End.guestTop(g) - up];
+      for (const k of ['fell', 'mud', 'hat', 'balloon', 'paint']) for (let rep = 0; rep < 5; rep++) { // her tutuş, her ev sahibi
+        T.party(0, { know: true, stars: 5 }); End.guests.forEach(g => { g.line = MEMORY.find(q => q.k === k).say; });
+        const name = INST[k].pose, d = around[rep];
+        T.until(() => End.guests.some(g => g.picT > 1 && g.picT < 1.8)); { const g = End.guests.find(q => q.picT > 0); out.pic.push([name, tap(...top(g, 96)) === g.kind]); }
+        T.until(() => End.guests.some(g => g.inst && g.inst.big > 0 && g.inst.big < 1)); T.step(true);
+        { const g = End.guests.find(q => q.inst && q.inst.big > 0), [x, y] = at[g.kind]; out.big.push([name, tap(x + d[0] * 2, y + d[1] * 2) === g.kind]); }
+        T.song(); T.run(0.3);
+        for (const g of End.guests) {
+          T.step(true); const [x, y] = at[g.kind].map((v, i) => Math.round(v + d[i]));
+          if (seen(g, x, y)) out.held.push([name, tap(x, y) === g.kind]); T.run(0.25); O.flop = null;
+        }
+        for (const g of End.guests) { out.body.push([name, tap(g.x, g.y - g.hop - End.guestTop(g) * 0.5) === g.kind]); T.run(0.25); O.flop = null; if (O.done > 0) break; }
+      }
+      O.drawTool = tool;
+      T.party(4, { ep: 'A', met: true, know: true, stars: 5 }); T.until(() => O.loan && O.loan.st === 'cal'); { const g = O.loan.g; out.lent.push(tap(...top(g, 76)) === g.kind); }
+      // üç notayı da araba söyledi: resimdeki arkadaşa dokununca o söyler, ipucu biter; 💬'si üstünü örtmez
+      for (const told of [true, false]) for (let k = 0; k < 5; k++) {
+        T.party(0, { stars: 5 }); T.until(() => End.phase === 'free'); T.until(() => O.free);
+        for (let i = 0; i < 3; i++) { End.balloons = []; T.tap(250, 560); T.run(0.9); } End.guests.forEach(g => { g.heard = told; g.picT = 0; if (g.inst) g.inst.big = 0; });
+        const h = O.hintAt(); if (!h || h.who === 'araba') { out.hint.push('yok'); continue; }
+        if (!told) { // 💬'si varken ve yokken aynı kare
+          const g = O.guest(h.who), look = () => { End.balloons = []; P.length = 0; O.words = []; End.draw(); return cv.getImageData(h.x - 38, h.y - 38, 76, 66).data; }; look(); const a = look(); g.heard = true; const b = look(); g.heard = false;
+          out.cover.push(a.some((v, i) => Math.abs(v - b[i]) > 8));
+        }
+        out.hint.push([[0, 0], [30, 0], [-30, 0], [0, -30], [0, 34]].map((d, i) => i === k ? tap(h.x + d[0], h.y + d[1]) === h.who && O.hintAt() === null : true).every(Boolean));
+      }
+      return out;
+    });
+    const bad = list => list.filter(q => !q[1]).map(q => q[0]);
+    check('kocaman yeni çalgıya dokununca sahibi söyler', r.big.length === 25 && !bad(r.big).length, bad(r.big));
+    check('eldeki çalgıya dokununca sahibi söyler', r.held.length > 80 && !bad(r.held).length, [r.held.length, bad(r.held)]);
+    check('gövdesinin ortası yine kendisinin (önünde komşunun çalgısı olsa da)', r.body.length > 60 && bad(r.body).length <= r.body.length * 0.05, bad(r.body));
+    check('anısının resmine, aradığı çalgının resmine dokununca o söyler', !bad(r.pic).length && r.lent.join() === 'true', [bad(r.pic), r.lent]);
+    check('"arkadaşına dokun" balonundaki arkadaş söyler, balon kapanır', r.hint.length === 10 && r.hint.every(q => q === true), r.hint);
+    check('o balonu 💬 örtmez', r.cover.length === 5 && !r.cover.some(Boolean), r.cover);
+  },
+
+  // ---- saat: ses kapanıp açılınca, ses saati durunca, çocuk düşünürken
+  async saat(page, check) {
+    await page.evaluate(AUDIO);
+    const r = await page.evaluate(() => {
+      const O = Orkestra, { Snd } = __game, out = {};
+      // sec sn boyunca bando: kaç kare geri gitti, kaç vuruş, dans kaç karede sıçradı (en çok bir kez, müziğe atlarken), sonunda müzikten ne kadar uzak
+      const dance = sec => {
+        let back = 0, beats = 0, hop = 0, pos = O.pos, y = O.dance(End.guests[0])[0];
+        for (let i = 0; i < sec * 60; i++) { T.step(); if (O.pos < pos) back++; if (Math.floor(O.pos) !== Math.floor(pos)) beats++; pos = O.pos; const q = O.dance(End.guests[0])[0]; if (Math.abs(q - y) > 4) hop++; y = q; }
+        const S = O.sync, off = S.i + (End.t - S.at) / BANDO_SP - O.pos; return [back, beats, hop, +Math.abs(off - 16 * Math.round(off / 16)).toFixed(2)];
+      };
+      const fine = ([back, beats, hop, off]) => back === 0 && beats >= 8 && beats <= 11 && hop < 2 && off < 0.2;
+      T.party(0, { know: true, stars: 5 }); T.song(); out.beat = []; out.fine = true;
+      const see = () => { const q = dance(2); out.beat.push(q); out.fine = out.fine && fine(q); };
+      see(); for (const sec of [2.3, 9.1, 30]) { Snd.setMuted(true); dance(sec); Snd.setMuted(false); see(); see(); }
+      for (const sec of [3.7, 20]) { AC.suspend(); dance(sec); AC.resume(); see(); }
+      // ses saati dururken kendi kendine çalınanlar birikmez; dokunuşun sesi bir kez bekler, sonra yine duyulur
+      T.party(0, { know: true, stars: 2 }); T.song(); AC.suspend(); AC.log = []; const bows = O.finN; T.until(() => O.finN > bows, 40); T.run(3); out.idle = [O.finN > bows, AC.log.length];
+      T.party(0, { know: true, stars: 2 }); T.song(); T.run(1); AC.suspend(); const hits = []; for (let i = 0; i < 6; i++) { AC.log = []; End.balloons = []; T.tap(250, 560); hits.push(AC.log.length); T.run(0.4); } out.held = hits;
+      AC.resume(); AC.log = []; T.tap(250, 560); out.after = AC.log.length;
+      // ses kapalıyken: kimse konuşmaz, parti yine yürür; açınca konuşurlar, vuruş yerinde
+      T.party(0, { stars: 5 }); Snd.setMuted(true); T.until(() => End.phase === 'free'); let words = 0; const bow = T.child(['g', 'araba'], 0.5, () => O.finN > 0, 90, () => { words = Math.max(words, O.words.length); });
+      out.muted = [bow, words > 0, T.said.length, !!O.sync]; Snd.setMuted(false); out.unmuted = fine(dance(2)); T.until(() => T.said.length, 30); out.talk = T.said.length > 0;
+      // çocuk bir nota söyleyip düşünüyor: bando 7-8 sn bekler. Hiç dokunmayana eskisi gibi 3,5 sn sonra başlar
+      const lone = tap => { T.party(0, { stars: 5 }); T.until(() => O.song && End.guests.every(g => g.inst)); T.until(() => !End.voice.busy()); if (tap) { End.balloons = []; T.tap(250, 560); } const n = O.n, t = End.t; T.until(() => O.n > n, 20); return +(End.t - t).toFixed(1); };
+      out.think = [lone(true), lone(false)];
+      // ev sahibi notasını söylerken şakasını yaparsa üstüne bir de möö demez
+      let voice = 0; const old = {}; for (const k of ['moo', 'quack', 'cluck', 'oink', 'baa']) { old[k] = Snd[k]; Snd[k] = function (...a) { voice++; return old[k].apply(this, a); }; }
+      out.host = [0, 0]; for (let k = 0; k < 5; k++) { T.party(0, { know: true, stars: 5 }); T.song(); T.run(3); const g = End.gagN; for (let i = 0; i < 8 && !O.fin; i++) { const n = T.notes.length; voice = 0; T.tap(1170, 590); if (T.notes.length > n) out.host[0] += voice; T.run(1); } out.host[1] += End.gagN - g; }
+      Object.assign(Snd, old); out.dead = O.dead; return out;
+    });
+    check('ses açılınca, ses saati yürüyünce bando titremez, vuruşu tutar', r.fine, r.beat);
+    check('ses saati dururken kendi kendine çalınanlar birikmez', r.idle[0] && r.idle[1] < 40, r.idle);
+    check('dururken yalnız ilk dokunuşun sesi bekler, sonra yine duyulur', r.held[0] > 0 && r.held.slice(1).every(n => n === 0) && r.after > 0, [r.held, r.after]);
+    check('ses kapalıyken de yürür: yazılar çıkar, kimse konuşmaz', r.muted.join() === 'true,true,0,false', r.muted);
+    check('açınca konuşurlar, vuruş yerinde', r.unmuted && r.talk, [r.unmuted, r.talk]);
+    check('düşünen çocuğu bekler, hiç dokunmayana şarkıyı çalar', r.think[0] >= 7 && r.think[0] <= 8.5 && r.think[1] <= 4, r.think);
+    check('ev sahibi notasının üstüne kendi sesini çıkarmaz', r.host[0] === 0 && r.host[1] > 3 && !r.dead, r.host);
   },
 
   // ---- akış: hiç dokunmayan çocuk aynı hikâyeyi görür, sıra karışmaz
@@ -390,7 +510,7 @@ const GROUPS = {
     check('hata yok, çizim durumu temiz', r.dead.join() === 'false,false,0', r.dead);
   },
 
-  // ---- sağlamlık: klavye, ses kapalı, gerçek ses, bozuk kayıt, hata, her yere basan çocuk
+  // ---- sağlamlık: klavye, gerçek ses, bozuk kayıt, hata, her yere basan çocuk
   async saglam(page, check, { open }) {
     const p2 = await open(), p3 = await open(() => { localStorage.setItem('cade-macera', '{"n":3,"seen":{"sarki":["yok",7],"final":["constructor"],"orkestra":"x"}}'); });
     const [r, live, broken] = await Promise.all([page.evaluate(() => {
@@ -398,8 +518,6 @@ const GROUPS = {
       // yalnız klavye
       T.party(0, { stars: 5 }); T.until(() => End.phase === 'free'); let i = 0, last = 0, notes = 0, n = 0;
       out.keys = T.until(() => O.finN > 0, 90, () => { if (End.t - last < 0.45) return; last = End.t; const k = T.notes.length; End.key({ key: ['a', ' ', 'k', 'm', ' ', 'z'][i++ % 6] }); n++; if (T.notes.length > k) notes++; }); out.keyed = [notes, n]; T.run(3); End.key({ key: 'Enter' }); out.enter = G.scene === G.Drive;
-      // ses kapalı: gözle de oynanır
-      T.party(0, { stars: 5 }); G.Snd.muted = true; T.until(() => End.phase === 'free'); let words = 0; out.muted = T.child(['g', 'araba'], 0.5, () => O.finN > 0, 90, () => { words = Math.max(words, O.words.length); }); out.words = words; G.Snd.muted = false;
       // hata: yalnız orkestra susar, parti sürer
       for (const [k, name] of [['partyUpdate', 'şarkıda'], ['partyDraw', 'çizimde'], ['pose', 'finalde']]) {
         T.party(4, { know: true, met: true, stars: 5 }); k === 'partyUpdate' ? T.until(() => O.loan) : T.song(); if (k === 'pose') T.finale('sis'); const f = O[k]; console.error = () => {}; O[k] = () => { throw new Error('deneme'); }; T.step(true); T.step(true); O[k] = f; console.error = err;
@@ -413,7 +531,6 @@ const GROUPS = {
       return { on: !!G.Snd.ac, scene: G.scene === End, fin: O.finN, dead: Story.mods().some(m => m.dead), depth: G.ctxDepth(), music, words: O.words.length, notes: T.notes.length };
     }), p3.evaluate(() => { __game.Macera.load(); T.party(3, { fresh: false, stars: 5 }); const ok = T.child(['g', 'araba'], 0.4, () => Orkestra.finN > 1, 120); return [ok, Orkestra.dead]; })]);
     check('yalnız klavyeyle oynanır, her tuş bir ses', r.keys && r.keyed[0] >= r.keyed[1] - 1 && r.enter, [r.keys, r.keyed, r.enter]);
-    check('ses kapalıyken de yürür, yazılar çıkar', r.muted && r.words > 0, [r.muted, r.words]);
     for (const k of ['şarkıda', 'çizimde', 'finalde']) check(`${k} hata: orkestra susar, parti biter`, r[k].join() === 'true,false,true,true,0,true', r[k]);
     check('yarıda çıkınca bando durur', r.left.join() === 'false,false', r.left);
     check('gerçek sesle, her yere basan çocuk', live.on && live.scene && live.fin > 3 && !live.dead && live.depth === 0 && live.music > 100 && live.words <= 5, live);
