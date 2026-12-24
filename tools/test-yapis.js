@@ -265,7 +265,7 @@ const GROUPS = {
   // ---- "Beni de al!": yolda bekleyen arkadaşın çağrısı her şeyden önce duyulur
   async cagri(page, check) {
     const r = await page.evaluate(() => {
-      const { Drive, FRIENDS, Voice } = __game, out = { third: [], last: [] };
+      const { Drive, FRIENDS, Voice, keys } = __game, out = { third: [], last: [] };
       const call = (n, i, o) => { // i. arkadaş, araba ona varana dek seslendi mi
         let s = null; T.race(n, Object.assign({ until: () => { s = s || Drive.objs.filter(q => q.type === 'stop')[i]; return s.state !== 'wait'; } }, o));
         return [n, o.layout || 0, T.said.some(q => q.line === FRIENDS[s.who].sayCall)];
@@ -280,17 +280,26 @@ const GROUPS = {
         for (let i = 0; i < 150; i++) { __advance(T.dt * 1000); v.update(T.dt); }
         out.order.push(T.said.slice(n).map(q => q.line)[0]);
       }
-      // arkadaş seslenmek üzereyken yolcular şaka yapmaz, sonra yapar
-      T.race(6, { turn: false, until: () => Drive.tower.length > 1 }); Drive.funUsed = {};
-      const ev = FRIENDS[Drive.tower[0].kind].fun, stop = Drive.objs.find(q => q.type === 'stop' && q.state === 'wait');
-      const at = dx => { stop.x = Drive.dist + T.CARX + dx; return !!Drive.funLine(ev); }; out.joke = [at(1200), at(3000)];
+      // gaz basılı: maceranın ardında bekleyen arkadaş macera sürerken değil, bitince seslenir
+      out.gas = []; for (let k = 0; k < 12; k++) out.gas.push(call(4 + k % 3, 2, { layout: 1, ep: 'AB'[k % 2], opening: k % 2 ? 0 : 1, who: () => { keys.ArrowRight = true; } })); keys.ArrowRight = false;
+      // arkadaş seslenmek üzereyken yolcunun şakası gelirse önce arkadaş seslenir, şaka da kaybolmaz
+      out.joke = []; for (const dx of [1200, 3000]) {
+        T.race(6, { turn: false, layout: 2, until: () => Drive.tower.length > 1 && !Drive.voice.pending() && !Drive.voice.busy() }); Drive.funUsed = {}; const ev = FRIENDS[Drive.tower[0].kind].fun, stop = Drive.objs.find(q => q.type === 'stop' && q.state === 'wait'), n = T.said.length;
+        stop.x = Drive.dist + T.CARX + dx; const f = Drive.funLine(ev); Drive.voice.say(f.line, 2, f); for (let i = 0; i < 200; i++) { __advance(T.dt * 1000); Drive.voice.update(T.dt); }
+        out.joke.push([stop.called, T.said.slice(n, n + 2).map(q => q.line === f.line ? 'şaka' : q.line === FRIENDS[stop.who].sayCall ? 'çağrı' : q.line)].flat().join());
+      }
+      // hızlı giderken gösteri, binmek üzere olanın "Ben …!"ini bekletmez; yavaşken söylenir
+      T.race(1, { until: () => Drive.dist > 6000 }); const v0 = Drive.speed, show = { x: Drive.objs.find(q => q.type === 'stop' && q.state === 'wait').x + 700 };
+      Drive.speed = 640; out.show = [Drive.rushed(show)]; Drive.speed = 400; out.show.push(Drive.rushed(show)); Drive.speed = v0;
       return out;
     });
     const miss = l => l.filter(q => !q[2]);
     check('ilk iki yarışta üçüncü arkadaş seslenir', miss(r.third).length <= 2, miss(r.third));
     check('dönüşlü yarışta son arkadaş, top yeni yapışmışken de seslenir', miss(r.last).length <= 2, miss(r.last));
     check('çağrı sıradaki şakayı ve olayı geçer, lafı keser', r.order.every(q => q === 'Oink! Beni de al!'), r.order);
-    check('arkadaş seslenecekken yolcular şakayı sonraya bırakır', !r.joke[0] && r.joke[1], r.joke);
+    check('gaz basılıyken maceranın ardındaki arkadaş da seslenir', miss(r.gas).length <= 1, miss(r.gas));
+    check('arkadaş seslenmek üzereyken önce o, sonra şaka', r.joke[0] === 'true,çağrı,şaka' && r.joke[1].startsWith('false,şaka'), r.joke);
+    check('hızlı giderken gösterinin sözü tanışmayı bekletmez', r.show.join() === 'true,false', r.show);
   },
   // ---- 🚀: tekme, önünü görmek ve ipucu
   async tekme(page, check) {
@@ -309,10 +318,12 @@ const GROUPS = {
       }
       // bitişte yanan ipucu sonraki yarışa taşmaz
       T.alone(); Drive.gasHintT = 4; __game.race(6); T.step(); out.carry = [Drive.gasHintT, Drive.gasBtn.pulse];
+      // ipucu söylenemezse harcanmaz: ilk yarışta olmazsa ikincide söylenir
+      out.told = []; for (let k = 0; k < 8; k++) { T.clean(); Drive.gasHinted = false; let at = 0; for (let n = 1; n < 4 && !at; n++) { T.race(n); if (T.said.some(q => q.line === 'Rokete bas, hızlan!')) at = n; } out.told.push(at); }
       // ipucu: kimse düşmemiş, uçmuyorken; dönüşlü yarışta toptan önce
       for (let k = 0; k < 40; k++) {
         const n = k % 8 + 1; let at = null; if (n === 1) T.clean(); Drive.gasHinted = false;
-        T.race(n, { each() { if (!at && Drive.gasHinted) at = { n, turn: Yapis.turn, mode: Yapis.mode, things: Yapis.things, seat: Drive.riders.every(q => q.state === 'seat') && Drive.wobT <= 0, late: !Yapis.on }; }, until: () => at || Drive.finished });
+        T.race(n, { each() { if (!at && Drive.gasHintT > 0) at = { n, turn: Yapis.turn, mode: Yapis.mode, things: Yapis.things, seat: Drive.riders.every(q => q.state === 'seat') && Drive.wobT <= 0, late: !Yapis.on }; }, until: () => at || Drive.finished });
         out.hints.push(at || { n, none: true });
       }
       // muzdan sonra: herkes kuleye dönene dek beklenir
@@ -324,6 +335,7 @@ const GROUPS = {
     check('durmadan bassa da önünü görür: dev topun önünde en az 340 px, çoğunlukla 430', r.see.every(q => q[0] >= 340 && q[1] < 0.25 && q[2] > 100), r.see);
     check('ipucu herkes otururken gelir', r.hints.filter(q => !q.none).every(q => q.seat), r.hints);
     check('ipucu dönüşlü yarışta toptan önce, ötekilerde iki şeyden sonra', r.hints.filter(q => !q.none && !q.late).every(q => q.turn ? q.mode === 'wait' : q.things >= 2), r.hints);
+    check('"Rokete bas" en geç ikinci yarışta söylenir', r.told.every(n => n === 1 || n === 2), r.told);
     check('bitişte yanan ipucu sonraki yarışa taşmaz', !r.carry[0] && !r.carry[1], r.carry);
     check('ipucu çoğu yarışta söylenir', r.hints.filter(q => !q.none).length >= 34, r.hints.filter(q => q.none));
     check('uçan ya da sallanan varken ipucu bekler', !r.fly && !r.wob && r.calm, [r.fly, r.wob, r.calm]);

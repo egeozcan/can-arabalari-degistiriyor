@@ -490,11 +490,11 @@ const GROUPS = {
       clash = 0; for (const gap of [0.3, 0.7, 1.6]) { let was = -1; T.party(0, { stars: 20 }); T.until(() => End.phase === 'thanks'); T.child(['g', 'araba', 'g', 'gok'], gap, () => O.finN > 0, 90, () => { const p = Doodle.p; if (p.show >= 0 && p.show < 2 && (O.song || O.loan)) clash++; if (was < 0 && p.show >= 0 && O.telling()) clash += 100; was = p.show; }); } out.active = clash;
       // yıldızı bol parti: çıkartma çıkar. Resim kavanozu, gösteriyi, saklambacı bekler; kâğıt saklambaçta ve ilk şarkıda arkasını çevirmez
       out.jar = []; for (const race of [0, 7]) {
-        T.party(race, { know: true, met: true, stars: 45, ep: 'A' }); const q = { race, won: 0, over: 0, seek: 0, hid: 0, flip: 0, shown: 0 }; let was = 0;
+        T.party(race, { know: true, met: true, stars: 45, ep: 'A' }); const q = { race, won: 0, over: 0, seek: 0, hid: 0, flip: 0, shown: 0, look: 0 }; let was = 0;
         T.until(() => O.finN > 0, 110, () => {
           const p = Doodle.p, big = p.show >= 0 && p.show < 2.6, hide = Story.call(Raccoon, 'partyBusy');
-          if (End.reveal) q.won++; if (hide) q.seek++; if (big) { q.shown++; if (End.reveal || !End.again.visible) q.over++; if (hide) q.hid++; } if (p.flip > was && (hide || (O.song && !O.finN))) q.flip++; was = p.flip;
-        }); out.jar.push(q);
+          if (End.reveal) q.won++; if (hide) q.seek++; if (big) { q.shown++; if (End.reveal || !End.again.visible) q.over++; if (hide) q.hid++; } if (big && End.guests.every(g => g.turn < 0)) q.look++; if (p.flip > was && (hide || (O.song && !O.finN))) q.flip++; was = p.flip;
+        }); q.said = T.said.map(v => v.line).filter(l => /^(Seni çizdim|Bayrağa bas)/.test(l)).map(l => l[0]).join(''); out.jar.push(q);
       }
       // resminden sonra Fındık saklansa da, ilk şarkı başlasa da kâğıt bekler
       T.party(0, { know: true, stars: 5 }); T.until(() => Doodle.p.show > 5); const busy = Raccoon.partyBusy; Raccoon.partyBusy = () => true; O.song = false; T.run(4); out.hide = [Doodle.p.flip]; Raccoon.partyBusy = busy;
@@ -514,6 +514,7 @@ const GROUPS = {
     });
     check('resminin anı şarkıya, anılara, çalgılara denk gelmez', r.passive.join() === '0,0' && r.active === 0, [r.passive, r.active]);
     check('resim, çıkartma gösterisi ve saklambaç bitince kalkar, üstüne bir şey gelmez', r.jar.every(q => q.won > 60 && q.shown > 120 && !q.over && !q.hid) && r.jar[1].seek > 60, r.jar);
+    check('"Seni çizdim!" her zaman duyulur, saklambaçta davetten önce; herkes resme bakar', r.jar[0].said[0] === 'S' && r.jar[1].said.startsWith('SB') && r.jar.every(q => q.look > 120), r.jar);
     check('kâğıt ilk şarkıda ve saklambaçta arkasını çevirmez', r.jar.every(q => !q.flip) && r.hide.join() === '0,true,0,1', [r.jar, r.hide]);
     check('dokununca sıradaki notayı söyler, zıplar', r.sing.join() === 'cizgis,true,true', r.sing);
     check('şarkı çalan parmak kâğıdı açmaz, nota söyletir', r.once.join() === 'true,3,cizgis,true' && r.again, [r.once, r.again]);
