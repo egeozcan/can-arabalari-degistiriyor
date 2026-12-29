@@ -345,6 +345,14 @@ const GROUPS = {
         let at = 0; T.race(6, { ep, layout, opening, each() { if (!at && Raccoon.did.grab && Raccoon.on) at = Drive.t; }, until: () => Raccoon.phase === 'chase' || Raccoon.phase === 'flee' });
         const cry = T.said.find(q => q.line === 'Pastamız! Yakala onu!'); out.cry.push([ep, opening, cry ? cry.race - at : 99, T.said.some(q => /^(Uyuyan dev|Frenim)/.test(q.line))]);
       }
+      // Aynı öncelikte üç durum. Yalnız hâlâ konuşan bir arkadaşın tanışması kesilmez.
+      const v = Drive.voice, hi = G.FRIENDS.inek.sayHi;
+      out.cut = [[hi, true], [hi, false], ['Geri geldim!', true]].map(([line, speaking]) => {
+        v.drop(); v.say(line, 3, { now: true });
+        if (!speaking) { v.say('Su! Bayıldım!'); G.Voice.stop(); }
+        Raccoon.say('yakala');
+        return v.it.line === 'Pastamız! Yakala onu!';
+      });
       // saklambaç sürerken düğmeler küçük ve kıpırtısız ama basılır; bitince canlanır
       T.race(7, { ep: 'A', layout: 1 }); G.go(End); until(() => End.again.visible); steps(60, 1);
       out.calm = [Story.party('partyBusy'), End.again.calm, End.garage.calm, End.again.rest, End.again.hit(End.again)]; until(() => !Story.party('partyBusy')); steps(60, 1); out.awake = [End.again.calm, End.again.rest];
@@ -365,6 +373,7 @@ const GROUPS = {
     check('tadımda hata: kamera açılır', r.cam[0] && r.cam[1] && r.cam[2] === null, r.cam);
     check('bozuk kayıttaki adlar', !r.names[0] && r.names[1] && r.names[2].every(q => q === 'tirtil'), r.names);
     check('çığlık tam kapınca, önünde başka söz yok', r.cry.every(q => Math.abs(q[2]) < 0.05 && !q[3]), r.cry);
+    check('çığlık yalnız süren tanışmayı bekler', r.cut.join() === 'false,true,true', r.cut);
     check('saklambaçta düğmeler sakin ama basılır', r.calm.join() === 'true,true,true,1,true' && r.awake.join() === 'false,0', [r.calm, r.awake]);
     check('"Ben …!" iki kez söylenmez', r.hi.join() === '1,0', r.hi);
     check('"Geri geldim!" tanışmayı bekletmez', !r.back, r.back);
@@ -411,6 +420,290 @@ const GROUPS = {
     });
     check('klavye paneli seçimden/maceradan önce söner', r.every(q => q.panel && q.panel[1]), r);
     check('🚀 ipucu maceradan sonra, boş yolda', r.every(q => q.hint && q.hint[0] && !q.hint[1] && q.said <= 1), r);
+  },
+
+  // Garajdan gerçek yarışa, davetiyeden ikrama ve ödüle. Her giriş biçimi bir tam tur.
+  async etkinlik(page, check) {
+    const ids = ['dogum', 'ucurtma', 'piknik', 'bahce', 'yelken', 'yildiz'];
+    const r = await page.evaluate(() => {
+      const G = __game, { Drive, End, Snd, Voice, Orkestra, Story, Garage } = G, rows = [];
+      const cv = document.getElementById('game'), ctx = cv.getContext('2d');
+      const key = (key, repeat = false) => {
+        dispatchEvent(new KeyboardEvent('keydown', { key, repeat }));
+        dispatchEvent(new KeyboardEvent('keyup', { key }));
+      };
+      const tap = (x, y) => {
+        for (const type of ['pointerdown', 'pointerup']) cv.dispatchEvent(new PointerEvent(type,
+          { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
+      };
+      const tapAboveCar = (x, y, look = { body: 0, wheels: 0, hat: 0 }) => {
+        const { body, wheels, hat } = G.car;
+        Object.assign(G.car, look, { honkT: 0, hatLift: 0 });
+        tap(x, y);
+        Object.assign(G.car, { body, wheels, hat });
+      };
+      const until = (done, max, each = () => {}) => {
+        for (let i = 0; i < max * 60; i++) {
+          if (done()) return;
+          T.step(i % (G.scene === Drive ? 421 : 91) === 0); each(i);
+        }
+        throw new Error('Zaman aşımı: ' + [rows.length, Drive.party.event.id, End.phase]);
+      };
+      const bank = () => {
+        const s = JSON.parse(localStorage.getItem('cade-bank') || 'null');
+        return s ? s.got.length * 30 + s.stars : 0;
+      };
+      // Bağımsız bir karede nesnenin gerçekten çizildiğini ve hareket ettiğini karşılaştır.
+      const print = (paint, x, y, w, h) => {
+        ctx.clearRect(0, 0, 1280, 720); paint();
+        const d = ctx.getImageData(x, y, w, h).data;
+        let ink = 0, sum = 0;
+        for (let i = 0; i < d.length; i += 28) if (d[i + 3] > 170) { ink++; sum += d[i] * 2 + d[i + 1] + d[i + 2] * 3; }
+        return ink > 500 ? sum : 0;
+      };
+      const picture = () => print(() => End.birthday ? End.drawCake(End.t) : End.drawEvent(End.t), 220, 100, 920, 420);
+      // Aynı rozetin boş hâlini çıkar. Arka plan, kurdele ve renk farkları resim yerine geçmesin.
+      const invitation = () => {
+        const { party } = Drive, { event } = party;
+        const badge = () => {
+          ctx.clearRect(0, 0, 1280, 720); Drive.drawInvite(Drive.t);
+          return ctx.getImageData(568, 203, 144, 125).data;
+        };
+        const full = badge();
+        party.event = { ...event, icon() {} };
+        const empty = badge();
+        party.event = event;
+        let pixels = 0, shape = 0;
+        for (let k = 0; k < full.length; k += 4) {
+          const d = Math.abs(full[k] - empty[k]) + Math.abs(full[k + 1] - empty[k + 1]) + Math.abs(full[k + 2] - empty[k + 2]);
+          if (d > 48) { pixels++; shape += k; }
+        }
+        return pixels > 1000 ? shape : 0;
+      };
+      let songs = 0, notes = 0;
+      const sing = Snd.birthday, note = Snd.birthdayAt;
+      Snd.init = () => {}; // gerçek ses aygıtını açmadan klavye ve dokunma dinleyicilerini kullan
+      Snd.birthday = function (...a) { songs++; return sing.apply(this, a); };
+      Snd.birthdayAt = function (...a) { notes++; return note.apply(this, a); };
+      key('Enter'); key('Enter');
+      for (const mode of ['izle', 'dokun', 'tus']) {
+        for (let i = 0; i < 6; i++) {
+          if (G.scene !== Drive) throw new Error('Bayrak yarışa geçmedi');
+          const { host, guests, event } = Drive.party, saved = bank(), q = { mode, id: event.id, host };
+          songs = notes = 0;
+          q.invite = T.said.at(-1)?.line;
+          q.friends = guests.length === 4 && new Set([host, ...guests]).size === 5;
+          q.files = [event.sayInvite || G.FRIENDS[host].sayBday, event.sayAct, event.sayHint, event.sayAll, event.sayHere, event.sayClose];
+          T.said.length = 0;
+          for (let n = 0; n < 60; n++) T.step();
+          q.card = invitation();
+          if (mode === 'dokun') tap(640, 250);
+          if (mode === 'tus') key(' ');
+          q.skip = mode === 'izle' ? !Drive.inviteSkip : Drive.inviteSkip;
+          until(() => G.scene === End && End.phase === 'cake', 180);
+          q.arrived = End.event === event && End.host === host && End.guests.length === 4 && End.guests.every(g => guests.includes(g.kind));
+          q.n = JSON.parse(localStorage.getItem('cade-party')).n;
+          q.lit = End.candles;
+          q.before = picture();
+          if (mode === 'dokun' && event.id === 'bahce') {
+            const benek = End.guests.find(g => g.kind === 'inek');
+            benek.look.hat = 1;
+            tap(benek.x, benek.y - 44);
+            for (let n = 0; n < 18; n++) T.step();
+            tap(benek.x + 52, 472); // tacı sulama kabının önüne sıçradı
+            q.hat = benek.hop > 80 && End.phase === 'cake';
+          }
+          const t = End.t;
+          key('Enter', true);
+          if (mode === 'dokun' && i) {
+            // En büyük tekerlekle ördeğin gözü gösteri yüksekliğine ulaşır.
+            const { body, wheels } = G.car;
+            Object.assign(G.car, { body: 5, wheels: 1, honkT: 0 });
+            const eye = carAnchor(G.car, End.carX, PARTY_CAR.y, PARTY_CAR.s, 'eye');
+            tap(eye.x, eye.y);
+            q.car = G.car.honkT > 0 && End.phase === 'cake';
+            Object.assign(G.car, { body, wheels, honkT: 0 });
+          }
+          q.held = End.phase === 'cake';
+          if (mode === 'dokun') {
+            if (event.id === 'yelken') tapAboveCar(366, 360); // teknenin sol kenarı
+            else tap(i ? End.guideX : 1000, i ? 185 : 390); // gösteren el de hedef
+          }
+          if (mode === 'tus') key(['Enter', ' ', 'a'][i % 3]);
+          if (mode === 'izle') until(() => End.phase !== 'cake', 12);
+          q.start = End.phase === 'blow' && !End.candles;
+          q.wait = End.t - t;
+          if (mode === 'dokun' && event.id === 'piknik') {
+            const benek = End.guests.find(g => g.kind === 'inek');
+            until(() => End.phase === 'song', 2);
+            End.hop(benek); // arkadaşların sırası her yarışta değişebilir
+            until(() => End.pt > 0.34, 1);
+            tap(benek.x + 55, 477); // sıçrayışın tepesinde Benek’in gözü
+            q.jump = Orkestra.who === 'inek' && End.extraAt < 0;
+          }
+          until(() => End.phase === 'song' && End.pt > 1, 3);
+          if (mode === 'izle' && i) {
+            // Saati sabit tut. Elden, parıltıdan veya nabızdan bağımsız olarak nesnenin kendisi hareket etmeli.
+            const pose = (a, extra = false) => print(() => {
+              const stage = Object.create(End);
+              stage.actionAt = End.t - a;
+              stage.extraAt = extra ? End.t - 0.36 : -1;
+              stage.drawEvent(End.t);
+            }, 220, 100, 920, 420);
+            q.frames = [pose(0), pose(4), pose(4, true)];
+          }
+          q.mid = picture();
+          q.served = End.served;
+          const start = End.actionAt;
+          if (mode === 'dokun' && i) {
+            // Gösterinin önünden geçen balon, geniş dokunma hedefine rağmen yıldız verir.
+            const balloon = { x: 1020, y: 330, vy: 80, ph: 0, col: '#ff4747' };
+            End.balloons.unshift(balloon);
+            q.starsBefore = End.stars;
+            tap(balloon.x, balloon.y);
+            q.popped = !End.balloons.includes(balloon) && End.actionAt === start && End.extraAt < 0;
+          }
+          if (mode !== 'izle') {
+            for (let n = 0; n < 24; n++) { mode === 'dokun' ? tap(560, 330) : key('Enter'); T.step(n % 5 === 0); }
+            q.extra = End.actionAt === start && End.extraAt >= start && !End.again.visible;
+          }
+          if (mode === 'dokun' && event.id === 'piknik') {
+            // Art arda üç dokunuşta araba şişer. Büyüyen ördeğin gözü de kornayı çalar.
+            const duck = { body: 5, wheels: 1, hat: 0 };
+            for (let k = 0; k < 3; k++) {
+              for (let n = 0; n < 7; n++) T.step();
+              tapAboveCar(246, 541, duck);
+            }
+            for (let n = 0; n < 50; n++) T.step();
+            tapAboveCar(342, 425, duck);
+            q.bigCar = Orkestra.flop?.who === 'araba' && G.car.honkT > 0 && End.extraAt !== End.t;
+            until(() => End.t - start >= 4.2, 4);
+            tapAboveCar(360, 402, { body: 5, wheels: 1, hat: 1 }); // tacın yanındaki çileğin sol kenarı
+            q.berry = End.extraAt === End.t && !G.car.honkT;
+          }
+          until(() => End.phase === 'cheer', 9);
+          if (q.starsBefore !== undefined) q.balloonStar = End.stars === q.starsBefore + 1;
+          q.once = End.served && !End.playingEvent && !End.candles && G.scene === End;
+          q.tune = Orkestra.tunes().includes('dogum');
+          let locked = true, reveal = false, taste = false;
+          until(() => End.again.visible, 65, () => {
+            if (End.phase === 'tat') taste = true;
+            if (End.reveal && !reveal) {
+              reveal = true; key('Enter'); tap(700, 200);
+              if (G.scene !== End || End.again.visible) locked = false;
+            }
+          });
+          Object.assign(q, { songs, notes, taste, locked, reveal, stars: End.stars, delta: bank() - saved, cream: Story.cake.cream,
+            read: T.said.some(l => l.line === event.sayAct), birthday: T.said.some(l => /İyi ki doğdun/.test(l.line)),
+            wrong: T.said.filter(l => /parti|doğum günü|pastaya dokun|mumları|iyi ki doğdun/i.test(l.line)).map(l => l.line) });
+          for (let n = 0; n < 18; n++) T.step(true);
+          if (mode !== 'izle') {
+            tap(1000, 375); q.relit = End.candles;
+            if (i === 0) tap(1000, 375);
+            q.share = End.guests.some(g => g.sliceT === 0);
+          }
+          q.ok = G.ctxDepth() === 0 && !Story.mods().some(m => m.dead);
+          if (mode === 'tus') key('Enter');
+          else if (mode === 'dokun') { tap(560, 200); q.garage = G.scene === Garage; tap(770, 650); }
+          else tap(700, 200);
+          rows.push(q);
+        }
+      }
+      return { rows, next: Drive.party.event.id, driving: G.scene === Drive };
+    });
+    const { existsSync } = require('node:fs'), { join } = require('node:path');
+    const { slug } = await import('./gen-voice.mjs'), known = await voices;
+    const missing = [...new Set(r.rows.flatMap(q => q.files))].filter(line => !known(line) || !existsSync(join(__dirname, '..', 'voice', slug(line) + '.mp3')));
+    check('davet ve yönergelerin yerel sesleri hazır', !missing.length, missing);
+    check('altı ayrı resim ve altı ayrı gösteri', ['card', 'before', 'mid'].every(k => new Set(r.rows.slice(0, 6).map(q => q[k])).size === 6), r.rows.slice(0, 6));
+    check('üç turun sonunda yine ilk davetiye', r.driving && r.next === ids[0], r.next);
+    for (const [j, q] of r.rows.entries()) {
+      const tag = q.mode + ' ' + q.id, b = q.id === 'dogum', idle = q.mode === 'izle';
+      check(tag + ' davet ve varış aynı, sıra bir ilerledi', q.id === ids[j % 6] && q.invite === q.files[0] && q.skip && q.arrived && q.friends && q.n === j + 1, q);
+      if (q.mode === 'dokun' && !b) check(tag + ' araba kornası gösteriyi başlatmaz', q.car, q.car);
+      if (q.mode === 'dokun' && q.id === 'bahce') check('zıplayan arkadaşın tacı gösteriyi başlatmaz', q.hat, q.hat);
+      if (q.mode === 'dokun' && q.id === 'piknik') {
+        check('zıplayan Benek’in gözüne dokununca Benek ses verir', q.jump, q.jump);
+        check('büyüyen ördek arabanın gözünden korna çalar', q.bigCar, q.bigCar);
+        check('çileğin kenarı da zıplatır', q.berry, q.berry);
+      }
+      check(tag + ' resim ve hareket', q.card && q.before && q.mid && q.before !== q.mid, q);
+      if (idle && !b) check(tag + ' nesne hareket eder ve ek dokunuşa tepki verir',
+        q.frames.every(Boolean) && new Set(q.frames).size === 3, q.frames);
+      if (q.mode === 'dokun' && !b) check(tag + ' gösteride balon bir yıldız verir', q.popped && q.balloonStar, q);
+      check(tag + ' dokunma, tuş veya kendiliğinden', q.held && q.start && (idle ? q.read && q.wait >= 6 && q.wait < 11.1 : q.wait === 0 && (b || q.extra)), q);
+      check(tag + ' yalnız doğum gününde mum ve şarkı', q.lit === b && q.songs === +b && q.birthday === b && (b || (!q.notes && !q.tune && !q.wrong.length)), q);
+      check(tag + ' ikram doğru anda, pasta paylaşılır', q.served === b && q.once && q.taste && q.cream && (idle || q.relit === b && q.share), q);
+      check(tag + ' ödül ve geçiş', q.ok && q.locked && q.stars === q.delta && (q.stars < 30 || q.reveal) && (q.mode !== 'dokun' || q.garage), q);
+    }
+  },
+
+  // Eski kayıttan başla. Yarıda dönüş, varış ve ödülün yazılması ayrı ayrı sınanır.
+  async etkinlikKayit(page, check, { open }) {
+    const resume = async saved => {
+      if (saved !== undefined) await page.evaluate(v => localStorage.setItem('cade-party', v), saved);
+      await page.reload(); await page.evaluate(HELPERS);
+      return page.evaluate(() => {
+        const { Drive } = __game; __game.go(Drive);
+        return [Drive.party.event.id, Drive.party.host];
+      });
+    };
+    const legacy = await resume('{"n":5,"v":1}');
+    check('eski kayıt aynı ev sahibinden sürer', legacy.join() === 'yildiz,inek', legacy);
+    const home = await page.evaluate(() => {
+      const { Drive, Garage } = __game;
+      Drive.key({ key: 'Enter' }); Drive.click(Drive.home); Drive.click(Drive.home);
+      return __game.scene === Garage;
+    });
+    const retry = await resume();
+    check('davetiyeyi geçip garaja dönmek sırayı harcamaz', home && retry.join() === legacy.join(), retry);
+    await page.evaluate(() => __game.go(__game.End));
+    const arrived = await resume();
+    check('varıştan hemen sonra yenileme', arrived.join() === 'dogum,ordek', arrived);
+    await page.evaluate(() => localStorage.setItem('cade-bank', '{"stars":29,"got":[],"v":1}'));
+    await resume();
+    const award = await page.evaluate(() => {
+      const { Drive, End, Voice, Snd } = __game;
+      Snd.muted = true; Voice.say = () => {};
+      Drive.stars = 1; __game.go(End);
+      let shown = 0;
+      for (let i = 0; i < 60 * 50 && !End.again.visible; i++) {
+        T.step(i % 30 === 0);
+        if (End.reveal) shown++;
+      }
+      return [shown, End.again.visible, End.banked];
+    });
+    const after = await resume(), bank = await page.evaluate(() => JSON.parse(localStorage.getItem('cade-bank')));
+    check('sessizken de ödül gösterildi, yeni davet ve çıkartma saklandı', award[0] > 120 && award[1] && award[2] === 1 &&
+      bank.stars === 0 && bank.got.join() === '0' && after.join() === 'ucurtma,tavuk', [award, after, bank]);
+    for (const raw of ['{', '{"n":-1}', '{"n":1.5}', '{"n":"3"}', '{"n":1000000}']) {
+      const first = await resume(raw);
+      check('bozuk kayıtta başa dön: ' + raw, first.join() === 'dogum,inek', first);
+    }
+    await resume('{"n":999999,"v":1}');
+    await page.evaluate(() => __game.go(__game.End));
+    const wrap = await resume();
+    check('sayaç sarınca iki sıra da doğru', wrap.join() === 'yelken,inek', wrap);
+    await resume('{"n":5,"v":1}');
+    const shortcut = await page.evaluate(() => {
+      const { End, Story } = __game;
+      __game.go(End); __game.party(); // yıldız gecesinden sonraki doğum gününe atla
+      return [End.event.id, End.candles, Story.cake.birthday];
+    });
+    check('bitiş kısayolunda ikram da yeni davete uyar', shortcut.join() === 'dogum,true,true', shortcut);
+    const blocked = await open(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('kapalı'); } }); });
+    const seq = await blocked.evaluate(() => {
+      const { Drive, End, ANIMALS } = __game, cycle = [];
+      for (let i = 0; i < 31; i++) {
+        __game.go(Drive);
+        const { host, event } = Drive.party;
+        __game.go(End);
+        if (End.event !== event || host !== ANIMALS[i % 5]) throw new Error('Ev sahibi veya etkinlik değişti');
+        cycle.push(event.id + '/' + host);
+      }
+      return cycle;
+    });
+    check('depolama kapalıyken 30 ayrı eşleşme, sonra başa dönüş', new Set(seq.slice(0, 30)).size === 30 && seq[30] === seq[0], seq);
   },
 
   // parti: bütün bölümler sırayla, sonunda 🏁
@@ -537,7 +830,14 @@ const GROUPS = {
         const tops = top === 'ikili' ? ['sakiz', 'biber'] : [top], host = hosts[i % 5], toy = [null, 'dino', 'train'][i % 3];
         go({ cream: CREAMS[i % 6], tops, toy, crystal: i % 2 === 0, bite: i % 3 === 0, crown: false }, host);
         if (!End.guests.length) fail('misafir yok', top);
-        if (i % 2 === 0) { until(() => !End.candles); let stars = 0; for (let k = 0; k < 60; k++) { T.step(false); stars = Math.max(stars, G.P().filter(p => p.kind === 'star').length); } if (stars < 12) fail('kristal havai fişek', [top, stars]); if (G.P().length > 260) fail('çok parçacık', G.P().length); }
+        if (i % 2 === 0) {
+          // Diğer etkinlikler mumsuz başlar. Kristaller hepsinde ilk hareketle parlamalı.
+          if (!until(() => End.phase === 'blow' && !End.candles)) fail('gösteri başlamadı', top);
+          let stars = 0;
+          for (let k = 0; k < 60; k++) { T.step(false); stars = Math.max(stars, G.P().filter(p => p.kind === 'star').length); }
+          if (stars < 12) fail('kristal havai fişek', [top, stars]);
+          if (G.P().length > 260) fail('çok parçacık', G.P().length);
+        }
         if (!until(() => End.phase === 'tat')) { fail('tadım yok', top); return; }
         let live = 0, kmax = 0;
         until(() => {
@@ -678,7 +978,7 @@ const GROUPS = {
   // Uyuyan Dev: bütün çeşitler bütçede; çaba hep ödüllenir; araba bulutun tam altında değişir; dokunuşlar şerit değiştirmez
   async magara(page, check, { open }) {
     const p2 = await open(), part = (pg, half) => pg.evaluate(half => {
-      const G = window.__game, { Drive, Story, Cave, Macera, End, ADV_T } = G, out = { runs: [], hide: [], effort: [], taps: [], late: [], level: [], party: [] };
+      const G = window.__game, { Drive, Story, Cave, Macera, End, ADV_T } = G, out = { runs: [], hide: [], effort: [], taps: [], late: [], level: [], party: [], sheet: [], cone: [] };
       const phase = (p, s = 0) => () => Cave.phase === p && Cave.bt >= s;
       const go = (n, ep, force, until, o = {}) => { Cave.force = force; return T.race(n, Object.assign({ ep, layout: ep === 'C' ? 2 : 1, who: 'passive', until }, o)); };
       const V = [{ awake: false, first: false, laugh: false, heykel: false }, { awake: true, first: false, laugh: true, heykel: true }, { awake: true, first: true, laugh: false, heykel: true }, { awake: false, first: true, laugh: true, heykel: false }];
@@ -713,6 +1013,21 @@ const GROUPS = {
         go(8, ep, force); for (let i = 0; i < 60 * 40 && !(G.scene === End && End.phase === 'song'); i++) T.step(i % 9 === 0);
         const lines = End.guests.map(g => g.line), adv = End.guests.filter(g => g.pri < 10).length;
         const g = Cave.guests[0]; if (g) End.click({ x: g.x, y: g.y - 30 }); out.party.push([Cave.guests.length, adv, g ? g.hop > 0 : null, lines.includes(ep === 'B' && force.laugh ? 'Dev güldü, uçtuk!' : 'Dev hapşırdı, uçtuk!')]);
+        if (!End.birthday && Cave.guests.length === 2) {
+          const other = Cave.guests[1];
+          Object.assign(G.car, { body: 4, wheels: 1, hat: 6 });
+          End.click({ x: 226, y: 388 }); // dondurma külahı
+          const clear = !other.hop;
+          End.click({ x: other.x, y: other.y - 30 });
+          out.cone.push(clear && other.hop > 0);
+        }
+        // Gösterinin yanındaki arkadaşlar, sonra Çizgiş'in büyük kâğıdının altında kalmamalı.
+        for (let i = 0; i < 60 * 90 && G.Doodle.p.show < 1; i++) T.step();
+        End.balloons.length = 0;
+        End.click(G.Doodle.picAt());
+        const sheet = G.Doodle.p.wob > 0 && g && !g.hop;
+        if (g) End.click({ x: g.x, y: g.y - 30 });
+        out.sheet.push([End.event.id, sheet, g && g.hop > 0]);
       }
       go(8, 'C', {}, phase('show2', 0.4)); out.thief = T.said.filter(q => q.line === 'Yakalandım!').map(q => q.who);
       return out;
@@ -731,6 +1046,9 @@ const GROUPS = {
     check('heykel: duran Aferin! alır, kıpırdayan resmi çözer', r.heykelfalse.join() === 'true,true,true,0' && r.heykeltrue.join() === 'true,false,false,0', [r.heykelfalse, r.heykeltrue]);
     check('mağara seviyesi: bulan artar, bulamayan azalır', r.level[0] === 0 && r.level[1] === 2, r.level);
     check('parti: iki mağara arkadaşı, en çok iki anı', r.party[0][0] === 2 && r.party.every(q => q[1] === 2 && q[2] !== false && q[3]), r.party);
+    check('dondurma külahı ve ikinci mağara arkadaşı ayrı', r.cone.length && r.cone.every(Boolean), r.cone);
+    check('gösteriden sonra kâğıt ve mağara arkadaşı ayrı ayrı dokunulabilir',
+      r.sheet.some(([id]) => id !== 'dogum') && r.sheet.every(([, paper, pal]) => paper && pal), r.sheet);
     check('Yakalandım! Fındık’ın sesiyle', r.thief.join() === 'findik', r.thief);
   },
 };

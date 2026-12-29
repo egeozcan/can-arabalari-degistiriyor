@@ -479,6 +479,16 @@ const GROUPS = {
       for (let i = 0; i < 24; i++) { T.run(0.5, 15); End.balloons = []; for (const x of [170, 200, 260, 330]) { out.car++; End.click({ x, y: 560 }); } } End.honkCar = h;
       out.flip = Doodle.p.flip; End.click({ x: Doodle.p.x, y: 660 }); out.poke = Doodle.p.hv > 0; const c = Doodle.picAt(); End.balloons = []; End.click({ x: c.x, y: c.y }); out.paper = [G.scene === Paper, Paper.d.s.length]; T.ok(); T.step(); out.garage = G.scene === G.Garage;
       T.clean(); G.party(); T.until(() => Doodle.p.show > 0.5, 90); T.step(true); out.potato = Doodle.p.show > 0; // hiç çizmemiş çocuğun partisi
+      // Her etkinlikte Çizgiş'e pastayı çizdir. Kâğıdın üstündeki turuncu alevler yalnız doğum gününde görünür.
+      out.candles = [];
+      for (let i = 0; i < 6; i++) {
+        Macera.n = 3; G.party();
+        Doodle.drawPic(150, 150, 1, 0);
+        const d = ctx.getImageData(125, 94, 50, 16).data;
+        let flames = 0;
+        for (let j = 0; j < d.length; j += 4) if (d[j] > 230 && d[j + 1] < 190 && d[j + 2] < 80) flames++;
+        out.candles.push([End.event.id, Doodle.p.pic, flames]);
+      }
       // her renkte araba resimde seçilir: kâğıttan (#fffdf4) farklı pikseller
       out.pale = COLORS.map((c, i) => { G.car.color = i; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#fffdf4'; ctx.fillRect(0, 0, 300, 300); ctx.save(); ctx.translate(150, 150); czPicture('araba', 0); ctx.restore(); const d = ctx.getImageData(80, 120, 140, 60).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (255 * 3 - d[k] - d[k + 1] - d[k + 2] > 90) n++; return [c[1], n]; });
       return out;
@@ -487,6 +497,8 @@ const GROUPS = {
     check('kâğıt arabanın dokunuşunu almaz', r.car === 96 && r.honk === 96, [r.car, r.honk]);
     check('kâğıdın arkasındaki gözler kâğıda götürür', r.flip === 1 && r.poke && r.paper.join() === 'true,0' && r.garage, r);
     check('araba hangi renk olursa olsun resimde seçilir', r.pale.length === 16 && r.pale.every(q => q[1] > 2500), r.pale);
+    check('Çizgiş yalnız doğum gününde mum çizer', r.candles.some(([id]) => id === 'dogum') &&
+      r.candles.every(([id, pic, n]) => pic === 'pasta' && (id === 'dogum' ? n > 20 : n === 0)), r.candles);
     check('patates de resim çizer', r.potato, r.potato);
   },
 

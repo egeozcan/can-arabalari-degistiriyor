@@ -1333,7 +1333,7 @@ function cwSave() { try { localStorage.setItem('cade-wheel-shape', JSON.stringif
   } catch (e) { /* yok say */ }
   cwBuild();
 })();
-// kaç doğum günü partisi yapıldı: sıradaki doğum günü kimin, ona göre belli olur
+// Varılan etkinlikler. Eski kayıt da hem ev sahibini hem etkinliği belirler.
 function partyLoad() {
   try {
     const s = JSON.parse(localStorage.getItem('cade-party') || 'null');
@@ -1342,6 +1342,7 @@ function partyLoad() {
   return 0;
 }
 function partySave(n) {
+  if (n >= 1e6) n %= ANIMALS.length * EVENTS.length; // sayaç sınırında iki sıra da bozulmasın
   partyN = n;
   try { localStorage.setItem('cade-party', JSON.stringify({ n, v: 1 })); } catch (e) { /* yok say */ }
 }
@@ -2333,7 +2334,7 @@ function drawSwing(x, y, t, th, pk = 0) {
 }
 // partiyi veren arkadaşın evi: balonlar, bayrak ve pencerede o (yarışın sonunda görünür, partide arkada durur)
 // calm: çatıdaki balonlar soluk ve kıpırtısız (partide önlerinden geçen notalar seçilsin)
-function drawHostHouse(x, y, t, host, calm) {
+function drawHostHouse(x, y, t, host, event, calm) {
   const F = FRIENDS[host];
   ctx.lineWidth = 5; ctx.strokeStyle = OUT;
   box(x - 80, y - 120, 160, 120, 6, fade(y - 120, y, '#ffc98e', '#fff9e4', '#fff0be'), OUT, 5);
@@ -2341,7 +2342,7 @@ function drawHostHouse(x, y, t, host, calm) {
   ink('M-96 -116 L-8 -185 Q0 -192 8 -185 L96 -116 Q102 -109 91 -109 H-91 Q-102 -109 -96 -116Z',
     fade(-190, -108, shade(F.party, 0.47), F.party), OUT, 5);
   ink('M-87 -121 L0 -188 L87 -121', null, '#fff3cb', 7);
-  heartPath(0, -141, 15); ctx.fillStyle = '#fff6db'; ctx.fill();
+  eventBadge(event, 0, -141, 26, t, host);
   box(18, -70, 40, 70, 15, '#ba6a4e', OUT, 4);
   circ(29, -36, 4, '#ffd23f');
   box(-69, -40, 70, 8, 4, F.party, OUT);
@@ -2586,7 +2587,7 @@ function animalSound(k) {
 }
 const ANIMAL_TXT = { inek: 'MÖÖ!', ordek: 'VAK!', tavuk: 'GIDAK!', domuz: 'OİNK!', koyun: 'MEE!' };
 
-// ============================================================ yolcu arkadaşlar (doğum günü partisi)
+// ============================================================ yolcu arkadaşlar
 /* Beş hayvan arkadaş. Ölçüler drawAnimal birimlerinde (ayaklar 0, yukarısı eksi, yüz sola bakar):
    stand: üstündekinin ayağı nereye basar · top: şapkanın oturduğu baş tepesi · head/arm/mouth: baş, omuz, ağız
    belly: [cx, cy, rx, ry] çamur ve boya lekelerinin yeri · eyes: [x, y, r] kıkırdama gözleri için */
@@ -4174,7 +4175,7 @@ const Story = {
   kill(mod) { mod.dead = true; try { mod.stop(); } catch (e) { /* yok say */ } mod.on = false; },
 
   // yarış başlarken: macerayı, düzeni ve açılışı seçer, yolu döşer. force: __game.race(n, {...})'in dayattıkları
-  begin(guests, bday) {
+  begin({ guests, host, event }) {
     this.end();
     const f = this.force || {}, race = Macera.n + 1, un = Macera.unlocks(race), ep = f.ep || Macera.episode();
     this.force = null;
@@ -4187,8 +4188,8 @@ const Story = {
     this.openings = race === 1 || race === 3 || twist ? [1] : ep === 'C' ? [1, 3, 4] : early ? [1, 3] : race < 4 || (f.layout && f.layout !== 3) ? [1, 3, 4] : [1, 2, 3, 4];
     const opening = f.opening || (f.layout === 3 ? 2 : ep === 'B' ? 0 : Macera.peek('open', this.openings));
     const layout = f.layout || (race <= 3 ? (ep === 'C' ? 6 : 4) : ep === 'C' ? 2 : early ? 5 : opening === 2 ? 3 : randi(1, 2));
-    Object.assign(this, { race, un, ep, early, twist, opening, layout, mid: layout === 3, host: bday,
-      cake: { cream: null, tops: [], crystal: false, toy: null, bite: false, crown: false }, cakeAt: 'hud',
+    Object.assign(this, { race, un, ep, early, twist, opening, layout, mid: layout === 3, host,
+      cake: { cream: null, tops: [], crystal: false, toy: null, bite: false, crown: false, birthday: event === BIRTHDAY }, cakeAt: 'hud',
       hold: false, held: 0, holdT: 0, holdX: Infinity, scrollV: ADV_T.holdV, capV: 0, slow: null, prog: 0, steps: [], step: -1,
       started: false, epDone: false, fly: false, risen: false, targets: [], jobs: [], idle: { lane: 0, any: 0 }, touched: false, counted: false });
     const ball = this.safe(() => Yapis.deal(race, f), null, Yapis) || { turn: false, family: '', end: 'pat', guest: null };
@@ -4552,7 +4553,7 @@ function drawCakeMini(x, y, s, t, cake, face = false) {
     if (c === 'camur') { circ(-28, -21, 2.6, '#5c3b20'); circ(16, -47, 2.4, '#5c3b20'); circ(24, -23, 2.2, '#5c3b20'); }
   };
   if (cake.bite) bitten(BITE_MINI, 84, 34, 4, tiers); else tiers();
-  if (cake.crystal) [[-22, -53], [22, -53], [-36, -29], [36, -29]].forEach(([a, b], i) => { if (!cake.bite || i !== 3) drawCrystalCandle(a, b, 0.5, i, t); });
+  if (cake.crystal && cake.birthday !== false) [[-22, -53], [22, -53], [-36, -29], [36, -29]].forEach(([a, b], i) => { if (!cake.bite || i !== 3) drawCrystalCandle(a, b, 0.5, i, t); });
   if (cake.crown) drawCrown(0, -56, 0.5, t);
   const T = cake.tops, front = cake.toy || cake.crown;
   if (T.length === 1) drawTopping(T[0], 0, front ? -18 : -72, front ? 16 : 17, t);
@@ -4888,7 +4889,7 @@ const Cake = {
   partyStart() {
     const c = Story.cake;
     this.tatLen = c && c.cream ? ADV_T.tat : 0;
-    Object.assign(this, { eaters: [], fed: false, fast: false, lit0: true, mate: { x: HOST.x, y: HOST.y }, wheels: { x: PARTY_CAR.x, y: PARTY_CAR.y } });
+    Object.assign(this, { eaters: [], fed: false, fast: false, lit0: End.candles, mate: { x: HOST.x, y: HOST.y }, wheels: { x: PARTY_CAR.x, y: PARTY_CAR.y } });
     if (c) c.wob = 0;
   },
   // o bir dilim yer: chew sn çiğner, sonra süsün tadı len sn sürer; loud: sesi ve yazısı da olsun
@@ -4986,6 +4987,8 @@ const Cake = {
       const g = End.guestAt(p); if (g) { End.hop(g); animalSound(g.kind); } else { Snd.bubble(); sparkle(p.x, p.y, 0.5, 5); }
       return true;
     }
+    // İkram başlamadan masada oyuncak da yok.
+    if (End.playingEvent) return false;
     // tepedeki oyuncak ciyaklar; altındaki pasta gibi mumları da yakar, söndürür
     if (!c.toy && !c.crown || Math.abs(p.x - CAKE.x) > 85 || p.y < (c.toy ? 150 : 215) || p.y > 320) return false;
     c.wob = 1; if (c.toy) Snd.squeak(); else Snd.ding();
@@ -5170,8 +5173,8 @@ function drawBush(x, y, t) {
 }
 // neden aldı? ilk seferinde adını da söyler (0), sonra sırayla
 const REASONS = {
-  0: { say: 'Ben Fındık! Partiye geleyim mi?' },
-  1: { say: 'Ben de partiye gelmek istiyorum!' },
+  0: { say: 'Ben Fındık! Partiye geleyim mi?', sayEvent: 'Ben Fındık! Ben de geleyim mi?' },
+  1: { say: 'Ben de partiye gelmek istiyorum!', sayEvent: 'Ben de gelmek istiyorum!' },
   2: { say: 'Süs ekledim!' }, // pastada kocaman bir oyuncak
   3: { say: 'Bir lokma yedim!' }, // pastadan bir ısırık eksik
 };
@@ -5199,7 +5202,9 @@ const Raccoon = {
   stop() { this.on = false; this.phase = ''; this.items = []; if (Story.capV) Story.capV = 0; },
   once(k, t) { if (this.did[k] || this.t < t) return false; this.did[k] = true; return true; },
   say(k) {
-    const v = Drive.voice, top = Drive.tower[Drive.tower.length - 1], who = top ? top.kind : undefined, now = v.cur < 3; // çığlık bekletilmez (yalnızca "Ben …!" kesilmez)
+    const v = Drive.voice, top = Drive.tower[Drive.tower.length - 1], who = top ? top.kind : undefined;
+    // “Geri geldim!” de tanışmayla aynı öncelikte. Yalnız hâlâ söylenen “Ben …!” kesilmez.
+    const now = v.cur < 3 || !v.busy() || !ANIMALS.some(kind => FRIENDS[kind].sayHi === v.it?.line);
     if (k === 'yakala') v.say('Pastamız! Yakala onu!', 2, { ttl: 3, who, now, ok: () => this.on });
     else if (k === 'hirsiz') v.say('Hırsız! Yakala onu!', 2, { ttl: 3, who, now, ok: () => this.on });
     else if (k === 'eyvah') v.say('Eyvah!', 1, { ttl: 1, who: 'findik', ok: () => this.phase === 'chase' });
@@ -5207,7 +5212,10 @@ const Raccoon = {
     else if (k === 'kurtar') v.say('Kurtardın beni!', 2, { ttl: 4, who: 'findik' });
     else if (k === 'getirdim') v.say('Sana getirdim!', 2, { ttl: 4, who: 'findik' });
     else if (k === 'sussuz') v.say('Bunun süsü yok ki!', 2, { ttl: 4, who: 'findik' });
-    else v.say(REASONS[k].say, 2, { ttl: 4, who: 'findik' });
+    else {
+      const r = REASONS[k];
+      v.say(Drive.party.event === BIRTHDAY ? r.say : r.sayEvent || r.say, 2, { ttl: 4, who: 'findik' });
+    }
   },
   // arabanın gitmediği şeritlerden biri (near: önce arabaya komşu olan, küçükler için)
   freeLane(near, not = -1) {
@@ -5707,6 +5715,10 @@ const Raccoon = {
   // Orkestra: çalgı kapmaya gider (masadan kalkar; partide yoksa çıkagelir), sonra gelip masaya oturur
   leave() { if (!this.pty) this.pty = this.newGuest('off', false); this.pty.st = 'off'; },
   sit() { Object.assign(this.pty, { st: 'table', x: RAC_X, y: RAC_Y, hop: 0, sq: 0.6 }); },
+  serve(order) {
+    const q = this.pty;
+    if (q && (q.st === 'in' || q.st === 'table')) q.slice = -order * 0.15;
+  },
   // saklambaç sürerken 🏁'nın sözlü daveti ve yanıp sönmesi bekler (iki bulma ya da 6 sn)
   partyBusy() { const q = this.pty; return !!q && !q.free; },
   partyEnd() { const q = this.pty; if (q && !q.over) { q.over = true; End.stars += q.finds; } },
@@ -5724,7 +5736,6 @@ const Raccoon = {
         if (u >= 1) { q.st = 'table'; q.sq = 0.9; Snd.thud(); Snd.chitter(); poof(q.x, q.y - 10, 0.5); End.balloons.push({ x: q.x, y: q.y - 150, vy: 95, ph: 0, col: '#ff6fb5' }); }
       }
     } else if (q.st === 'table') {
-      if (ph === 'song' && q.slice < -5) q.slice = -(End.guests.length + 1) * 0.15; // son dilim onun
       if (q.slice > -5 && q.slice < 0.5) { q.slice += dt; if (q.slice >= 0.5) { Snd.pop(); this.jump(420); } }
       const b = Math.floor(End.pt / 0.72); if (ph === 'song' && b !== q.beat) { q.beat = b; if (b % 2) this.jump(300); }
       if (ph === 'tat') q.fxT = End.pt > ADV_T.tatAt.chew && End.pt < ADV_T.tatAt.host ? 0.1 : 0;
@@ -6649,17 +6660,28 @@ const Cave = {
   // ---- parti: yarıştaki mağara arkadaşları çitin üstünde dans eder
   partyStart() {
     const mine = [...this.met, ...this.old].filter(k => k !== 'findik');
-    this.guests = [...new Set(mine)].slice(0, 2).map((who, i) => ({ who, x: [500, 630][i], y: [424, 432][i], hop: 0 }));
+    // Gösteriyi iki yandan izlerler. İkramda ortaya dönüp kâğıda ve masaya yer açarlar.
+    this.guests = [...new Set(mine)].slice(0, 2).map((who, i) => {
+      const home = [500, 630][i];
+      return { who, home, x: End.birthday ? home : [112, 1070][i], y: [424, 432][i], hop: 0 };
+    });
   },
   partyUpdate(dt) {
-    for (const g of this.guests) g.hop = Math.max(0, g.hop - dt * 2);
+    for (const g of this.guests) {
+      if (End.served) g.x += clamp(g.home - g.x, -320 * dt, 320 * dt);
+      g.hop = Math.max(0, g.hop - dt * 2);
+    }
   },
   partyDraw(layer, t) {
     if (layer !== 'far') return;
     const wild = ['song', 'cheer', 'free'].includes(End.phase);
     this.guests.forEach((g, i) => { const b = t * 128 / 60 + i * 0.5, p = CAVE_PALS[g.who]; ell(g.x, g.y + 2, 26, 5, 0, 'rgba(0,0,0,0.18)'); drawPal(g.who, g.x, g.y - Math.abs(Math.sin(b * Math.PI)) * (wild ? 14 : 5) - Math.sin(g.hop * Math.PI) * 40, 62 / (p.h * p.s), t, Math.sin(b * Math.PI) * (wild ? 0.14 : 0.05), 0, Math.floor(b / 2) % 2 ? -1 : 1); });
   },
-  partyClick(p) { for (const g of this.guests) if (Math.hypot(p.x - g.x, p.y - g.y + 30) < 48) { g.hop = 1; CAVE_PALS[g.who].snd(); sparkle(g.x, g.y - 40, 0.4, 5); return true; } return false; },
+  partyClick(p) {
+    const g = this.guests.find(g => Math.hypot(p.x - g.x, p.y - g.y + 30) < 48);
+    if (!g || End.balloons.some(b => Math.hypot(p.x - b.x, p.y - b.y) < 50)) return false;
+    g.hop = 1; CAVE_PALS[g.who].snd(); sparkle(g.x, g.y - 40, 0.4, 5); return true;
+  },
 };
 
 // ---------------- Çizgiş: çocuğun çizdiği karalama canlanır
@@ -7500,7 +7522,10 @@ function czPicture(pic, t) {
   } else if (pic === 'pasta') {
     const cream = (Story.cake && Story.cake.cream && CREAMS[Story.cake.cream][0]) || '#ff9ccf';
     zig(cream, 9, -52, 52, 30, 50, 21); zig('#fff0c9', 9, -38, 38, 4, 26, 17); zig(cream, 9, -24, 24, -20, 0, 11);
-    for (const q of [-14, 0, 14]) { pen('#3d9bff', 4, 2, i => [q, -26 - i * 14]); knot('#ff9f1c', 3, q, -48, 5, 12); }
+    for (const q of [-14, 0, 14]) {
+      if (End.birthday) { pen('#3d9bff', 4, 2, i => [q, -26 - i * 14]); knot('#ff9f1c', 3, q, -48, 5, 12); }
+      else { pen('#45ac52', 4, 2, i => [q + i * 4, -35 - i * 5]); knot('#f54265', 4, q, -31, 6, 14); }
+    }
   } else {
     zig(paint, 9, -58, 58, -6, 18, 49); zig('#ff9f1c', 4, 50, 72, -50, -34, 7); dot(8, -20, 4); dot(22, -20, 4);
     pen(paint, 7, 15, i => [Math.cos(Math.PI + i / 14 * Math.PI) * 34, -8 + Math.sin(Math.PI + i / 14 * Math.PI) * 32]); // çatı
@@ -8632,20 +8657,271 @@ const Yapis = {
 };
 Yapis.stop();
 
+// ---- Etkinlik resimleri. Rozette de oyunda da aynı nesne, merkez (0, 0), yarıçap ~75.
+function eventArt(x, y, s, angle, draw) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(s, s);
+  ctx.strokeStyle = OUT; ctx.lineWidth = 4; ctx.lineCap = ctx.lineJoin = 'round';
+  draw(); ctx.restore();
+}
+
+function eventBadge(event, x, y, r, t, host) {
+  eventArt(x, y, r / 84, 0, () => {
+    const night = event.id === 'yildiz';
+    circ(0, 0, 83, '#fff', true);
+    circ(0, 0, 77, night ? fade(-72, 76, '#302463', '#705cda') : fade(-72, 76, shade(event.color, 0.48), shade(event.color, 0.85)));
+    for (let i = 0; i < 5; i++) {
+      const a = i * TAU / 5 + 0.45;
+      glint(64 * Math.cos(a), 64 * Math.sin(a), 5 + Math.sin(t * 4 + i * 2) * 2);
+    }
+    if (event === BIRTHDAY) eventArt(0, 54, 0.58, 0, () => drawTieredCake(FRIENDS[host].party, true, t));
+    else eventArt(0, 0, 0.87, Math.sin(t * 4) * 0.055, () => event.icon(t));
+  });
+}
+
+function drawKite(t, wind) {
+  // Yaylanan kuyruğun kurdeleleri iple birlikte döner.
+  ctx.beginPath();
+  const bows = [];
+  for (let i = 0; i <= 16; i++) {
+    const u = i / 16, x = -u * (18 + 34 * wind) + Math.sin(u * 7 - t * 5) * 12 * u, y = 41 + u * (43 - 14 * wind);
+    ctx.lineTo(x, y);
+    if (i === 6 || i === 13) bows.push([x, y]);
+  }
+  ctx.lineWidth = 3; ctx.stroke();
+  bows.forEach(([x, y], i) => eventArt(x, y, 0.82, Math.sin(t * 5 + i) * 0.35, () => {
+    ink('M0 0 L-14 -7 L-14 8Z M0 0 L14 8 L14 -7Z', i ? '#ff5971' : '#2ad7ca', OUT, 3);
+    circ(0, 0, 3, '#ffd73e');
+  }));
+  ink('M0 -77 L59 -23 L0 44 L-59 -23Z', '#ffce30');
+  ink('M0 -77 L59 -23 H0Z', '#ff545f', OUT, 3);
+  ink('M-59 -23 H0 V44Z', '#4cc8ff', OUT, 3);
+  ink('M0 -23 H59 L0 44Z', '#ff80ba', OUT, 3);
+  ink('M-44 -27 L-8 -60 M12 -57 L36 -35', null, '#ffffffae', 5);
+  circ(0, -20, 23, '#fff9dc', true);
+  for (const d of [-1, 1]) {
+    ell(9 * d, -23, 3.2, 5, 0, OUT); ell(15 * d, -15, 4, 2.5, 0, '#ff9784');
+  }
+  ink('M-6 -15 Q0 -7 6 -15', null, OUT, 3);
+}
+
+function drawBasket(open, t) {
+  ink('M-36 0 C-47 -78 47 -78 36 0', null, OUT, 15);
+  ink('M-36 0 C-47 -78 47 -78 36 0', null, '#ffb248', 7);
+  ink('M-63 -5 L-52 45 Q-50 58 -36 58 H36 Q50 58 52 45 L63 -5Z', fade(-5, 58, '#ad5429', '#ffbe57', '#e58a2a'));
+  ink('M-49 30 H49 M-45 44 H45 M-36 20 L-32 52 M-12 20 L-10 53 M12 20 L10 53 M36 20 L32 52', null, '#a35b29', 4);
+  ink('M-61 -6 H61 L60 11 Q50 24 40 11 Q30 24 20 11 Q10 24 0 11 Q-10 24 -20 11 Q-30 24 -40 11 Q-50 24 -60 11Z', '#ff5565');
+  for (let x = -50; x <= 50; x += 20) box(x - 5, -4, 10, 17, 3, '#fffcde');
+  ell(0, -7, 64, 10, 0, '#803c22', true);
+  for (const d of [-1, 1]) {
+    ctx.save(); ctx.translate(d * 61, -9); ctx.scale(d, 1); ctx.rotate(open * 1.8);
+    box(-61, -13, 65, 16, 5, '#ffc160', OUT, 4);
+    ink('M-52 -7 H-5', null, '#ffe8a6', 3); ctx.restore();
+  }
+  ctx.lineWidth = 3; ctx.strokeStyle = OUT;
+  heartPath(0, 34 + Math.sin(t * 4) * 1.5, 16); ctx.fillStyle = '#ff516d'; ctx.fill(); ctx.stroke();
+}
+
+function drawWateringCan(t) {
+  ink('M37 -17 C88 -42 82 35 38 31 M-19 -15 C-25 -78 50 -75 38 -14', null, OUT, 16);
+  ink('M37 -17 C88 -42 82 35 38 31 M-19 -15 C-25 -78 50 -75 38 -14', null, '#53d7bf', 8);
+  ink('M-18 18 L-59 -19 L-71 -9 L-24 47Z', '#36bec8');
+  ink('M-76 2 Q-79 -21 -52 -28 L-48 -16 L-65 4Z', '#ffbf3e');
+  box(-34, -22, 87, 79, 20, fade(-22, 57, '#8ef0c8', '#35d5c6', '#1d99ce'), OUT, 5);
+  box(-38, -28, 94, 13, 6, '#2eb7b5', OUT, 4);
+  ink('M-24 -6 V31 Q-24 40 -16 42', null, '#ffffffac', 5);
+  eventArt(13, 17, 0.78, Math.sin(3 * t) * 0.18, () => drawBlossom('#fffbed'));
+}
+
+function drawBlossom(col) {
+  for (let i = 0; i < 7; i++) {
+    const a = i * TAU / 7;
+    ell(Math.cos(a) * 17, Math.sin(a) * 17, 14, 9.5, a, col, true);
+  }
+  circ(0, 0, 13, '#ffca28', true); ell(-4, -5, 5, 2.5, -0.55, '#fff7b2');
+}
+
+function drawSailboat(t, full) {
+  box(-11, -66, 8, 99, 4, '#df8f3c', OUT, 4);
+  ink('M-9 -69 Q-25 -77 -43 -65 L-34 -58 L-43 -48 Q-25 -55 -9 -50Z', '#ff4f67');
+  ctx.save(); ctx.translate(-7, 0); ctx.scale(0.52 + full * 0.48, 1);
+  ink('M-5 -39 Q-41 -22 -54 12 L-5 12Z', '#ffca34');
+  ink('M-7 -16 L-34 -11 L-45 3 L-7 -1Z', '#fff6db', null);
+  ink('M6 -58 Q55 -36 69 11 Q32 3 6 13Z', fade(-57, 14, '#fffff4', '#b6eaff'));
+  ink('M8 -42 Q27 -39 46 -20 Q25 -26 8 -25Z M8 -13 Q43 -20 58 -3 Q39 -7 8 1Z', '#399bec', null);
+  ctx.restore();
+  ink('M-68 20 H72 L51 48 Q46 55 31 55 H-37 Q-47 55 -52 47Z', fade(20, 55, '#fe7764', '#e83d56'));
+  box(-72, 15, 148, 12, 6, '#ffcf58', OUT, 4);
+  for (const x of [-31, -6, 19]) { circ(x, 40, 7.5, '#e1fbff', true); circ(x, 40, 4, '#378ace'); }
+  ctx.save(); ctx.translate(4 * Math.sin(t * 3), 0);
+  ink('M-64 55 Q-53 65 -42 55 Q-31 65 -20 55 Q-9 65 2 55 Q13 65 24 55 Q35 65 46 55 Q57 65 68 55', null, '#168dd0', 6);
+  ctx.restore();
+}
+
+// Ortası (560, 330) olan oyun alanı. a: ilk dokunuştan beri geçen saniye, k: ek dokunuşun sekmesi.
+// Eylemin her karesi zamandan hesaplanır. Art arda dokununca süre uzamaz, yeni nesneler birikmez.
+function flyKite(t, a, k) {
+  const up = easeOut(clamp(a / 1.65, 0, 1)), wind = up * Math.sin(a * 2.5);
+  const x = up * (125 * Math.sin(a * 1.55) - 30) + k * 52, y = 16 - up * (110 + 18 * wind) - 17 * k;
+  ctx.beginPath(); ctx.moveTo(-145, 104); ctx.quadraticCurveTo(x - 65, 108 - up * 55, x, y);
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke();
+  eventArt(-145, 105, 1, -0.37 - up * 0.4, () => {
+    box(-18, -17, 36, 34, 3, '#fcfaea', OUT);
+    ink('M-16 -9 H15 M-16 -1 H15 M-16 7 H15', null, '#ceae93', 3);
+    for (const h of [-21, 12]) box(-26, h, 52, 10, 4, '#fa7657', OUT);
+  });
+  for (let i = 0; i < 4; i++) {
+    const u = (t * 0.65 + i / 4) % 1;
+    ctx.save(); ctx.globalAlpha *= Math.sin(u * Math.PI) * (0.32 + 0.68 * up);
+    ctx.translate(200 - u * 440, -115 + 57 * i); ink('M28 0 H-35 Q-58 0 -49 -15 Q-40 -25 -33 -14 M2 11 H-25', null, '#fff', 5); ctx.restore();
+  }
+  eventArt(x, y, 1.32 - 0.16 * up, -0.2 + wind * 0.42 + Math.sin(t * 3) * 0.1 + k * 0.7, () => drawKite(t, up));
+}
+
+function shareFruit(t, a, k) {
+  // Örtü ve tabaklar, iki yana açılan kapaklar, arkadaşların önüne seken meyveler
+  ctx.save(); ctx.translate(0, 101); ctx.scale(1, 0.37);
+  box(-241, -126, 482, 252, 45, '#fff8dc', OUT, 6);
+  ctx.clip(); ctx.fillStyle = '#ff465773';
+  for (let i = -5; i <= 5; i++) ctx.fillRect(i * 52 - 13, -126, 26, 252);
+  for (let i = -2; i <= 2; i++) ctx.fillRect(-241, i * 52 - 13, 482, 26);
+  ctx.restore();
+  const open = easeOut(clamp(a / 0.52, 0, 1));
+  eventArt(0, 14 - 15 * k, 1.52, (1 - open) * Math.sin(t * 4) * 0.04, () => drawBasket(open, t));
+  for (let i = 0; i < 4; i++) {
+    const tx = [-182, 180, -89, 84][i], ty = i < 2 ? 99 : 126;
+    ctx.lineWidth = 3; ctx.strokeStyle = OUT;
+    ell(tx, ty, 44, 13, 0, '#fffdeb', true); ell(tx, ty, 33, 8, 0, '#b8edf3');
+    const u = clamp((a - 0.35 - i * 0.48) / 1.22, 0, 1);
+    if (!u) continue;
+    const jump = Math.sin(Math.PI * u), y = lerp(-2, ty - 27, u) - jump * 156 - k * (32 + i * 9);
+    eventArt(tx * u, y, easeOut(Math.min(1, u * 5)), jump * (i % 2 ? 0.7 : -0.7), () => {
+      if (i === 0 || i === 3) drawTopping('cilek', 0, 0, 35, t);
+      else {
+        ink('M0 -21 Q-10 -40 -24 -34 Q-20 -17 0 -21Z', '#89db52');
+        circ(0, 0, 28, i === 1 ? '#ffa629' : '#9ddd48', true); ell(-11, -11, 9, 5, -0.8, '#fff7b2');
+        circ(-8, 1, 3, OUT); circ(8, 1, 3, OUT); ink('M-6 10 Q0 16 6 10', null, OUT, 3);
+      }
+    });
+  }
+}
+
+function waterFlowers(t, a, k) {
+  const lift = easeOut(clamp(a / 0.5, 0, 1)), pour = lift * clamp((3.38 - a) / 0.55, 0, 1);
+  const sweep = clamp((a - 0.4) / 2.28, 0, 1), done = easeOut(clamp((a - 3.1) / 0.85, 0, 1));
+  const x = lerp(lerp(26, -98 + 304 * sweep, lift), 20, done), y = -5 - 104 * lift - 34 * done;
+  const scale = 1.32 - 0.28 * lift;
+  const tilt = -0.16 - 0.85 * pour + Math.sin(t * 3) * 0.04;
+  // Damlalar, ibrik eğilirken de süzgecin ucundan çıkar.
+  const dx = x - scale * (70 * Math.cos(tilt) - 18 * Math.sin(tilt));
+  const dy = y - scale * (70 * Math.sin(tilt) + 18 * Math.cos(tilt));
+  ctx.strokeStyle = '#117bbd'; ctx.lineWidth = 2;
+  if (pour > 0) for (let i = 0; i < 15; i++) {
+    const u = (a * 2.3 + i / 15) % 1;
+    if (u > (a - 0.15) * 2.3) continue;
+    const px = dx + u * (hash(i) * 70 - 57), py = lerp(dy, 115, u * u);
+    ell(px, py, 4.5 * pour, 8 * pour, 0.15, '#67eeff', true);
+    circ(px - 1, py - 2, 1.7 * pour, '#fff');
+  }
+  eventArt(x, y, scale, tilt, () => drawWateringCan(t));
+  ['#ff77a5', '#ffec68', '#fffdf1', '#a88bff', '#ff8156'].forEach((col, i) => {
+    const u = easeOut(clamp((a - 0.63 - 0.57 * i) / 0.78, 0, 1)), px = (i - 2) * 76, py = 115;
+    const h = 14 + u * (81 + 44 * (i % 2) + 18 * k), sway = u * Math.sin(t * 3 + i) * (9 + 12 * k);
+    ctx.strokeStyle = OUT; ctx.lineWidth = 4;
+    ell(px, py, 34, 10, 0, '#ba7444', true);
+    for (const [c, w] of [[OUT, 13], ['#69c951', 6]]) {
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo(px - sway, py - h * 0.5, px + sway, py - h);
+      ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke();
+    }
+    ctx.lineWidth = 3; ctx.strokeStyle = OUT;
+    for (const d of [-1, 1]) ell(px + 13 * d, py - 18 - 19 * u, 20, 8, d * -0.68, '#87df4c', true);
+    if (u) eventArt(px + sway, py - h, u * (1.13 + 0.22 * k), sway * 0.05, () => drawBlossom(col));
+  });
+}
+
+const BOAT_START = -98;
+function sailBoat(t, a, k) {
+  const fill = easeOut(clamp(a * 1.8, 0, 1)), u = clamp((a - 0.4) / 3.7, 0, 1);
+  const x = lerp(BOAT_START, 89, u * u * (3 - 2 * u));
+  ell(0, 83, 308, 66, 0, fade(15, 145, '#79e8ff', '#22b8e3', '#4196eb'), true);
+  for (let i = 0; i < 15; i++) ell((hash(i) - 0.5) * 443 + Math.sin(t * 2 + i) * 10, 46 + hash(i + 9) * 77, 7 + hash(i) * 15, 2.6, 0, '#d7fbff');
+  for (let i = 0; i < 3; i++) box(207 + i * 27, 48, 15, 55 - i * 9, 6, '#bb743d', OUT);
+  box(185, 59, 100, 15, 4, '#fdbe62', OUT);
+  for (let i = 0; i < 17 && fill; i++) {
+    const f = (a * 1.3 + i / 17) % 1, z = (1 - f) * fill * Math.max(k, clamp((4.55 - a) / 0.8, 0, 1));
+    circ(x - 66 - f * 88, 85 + Math.sin(i * 3) * 13 - Math.sin(f * Math.PI) * (20 + k * 55), (3 + hash(i) * 8) * z, '#fff');
+  }
+  eventArt(x, 6 + Math.sin(t * 4) * 6 - 42 * k, 1.37, Math.sin(t * 3) * 0.08 - 0.21 * k, () => drawSailboat(t, fill));
+}
+
+function lightStars(t, a, k, extra) {
+  // İz, büyük yıldızdan çıkar ve göğe beş köşeli bir yıldız çizer.
+  const n = clamp(a * 2.8, 0, 10), points = [];
+  for (let i = 0; i <= 10; i++) {
+    const b = i * Math.PI / 5 - Math.PI / 2, r = (i % 2 ? 68 : 146) * (1 + k * 0.1);
+    points.push({ x: Math.cos(b) * r, y: -24 + Math.sin(b) * r });
+  }
+  const at = i => points[Math.min(i, 10)];
+  const j = Math.floor(n), p = at(j), q = at(j + 1), x = lerp(p.x, q.x, n - j), y = lerp(p.y, q.y, n - j);
+  ctx.beginPath();
+  for (let i = 0; i <= j; i++) ctx.lineTo(points[i].x, points[i].y);
+  ctx.lineTo(x, y); ctx.strokeStyle = '#ffdc614f'; ctx.lineWidth = 16; ctx.stroke();
+  ctx.strokeStyle = '#fff6a6'; ctx.lineWidth = 5; ctx.stroke();
+  for (let i = 0; i < 10; i++) {
+    const p = points[i], lit = i <= n;
+    glow(p.x, p.y, lit ? 34 : 18, lit ? '#ffd95ddd' : '#ada2ff91');
+    glint(p.x, p.y, (lit ? 14 : 6) + Math.sin(t * 4 + i) * 2, lit ? '#fffdeb' : '#d4cfff');
+  }
+  if (a) glow(x, y, 42, '#fff8bfee');
+  if (extra < 1) eventArt(270 - extra * 550, -140 + extra * 182, k, -0.32, () => {
+    ink('M0 0 L110 -10 L125 0 L110 10Z', '#fff289a8', null);
+    glint(0, 0, 19, '#fffbc4');
+  });
+  const r = 102 - 54 * clamp(a * 2, 0, 1) + 26 * clamp(a - 3.5, 0, 1) + 6 * Math.sin(t * 4);
+  glow(0, -10, r * 1.65, '#ffd555cc'); drawStar3d(0, -10, r, t, false);
+}
+
+// ---- Davetiye, evin rozeti ve varıştaki oyun aynı etkinliğe bakar.
+const BIRTHDAY = { id: 'dogum', title: 'Doğum günü', color: '#ff699b', sayAll: 'Herkes bindi! Partiye!',
+  sayHere: 'Partiye geldik!', sayAct: 'Pastaya dokun, mumları söndür!', sayHint: 'Hadi, pastaya dokun!',
+  sayClose: 'Harika bir parti oldu! Bir daha oynayalım mı?' };
+const OUTING = { sayAll: 'Herkes bindi!', sayHere: 'İşte geldik!', sayHint: 'Haydi, sen de dokun!',
+  sayClose: 'Harika bir gündü! Bir daha oynayalım mı?' };
+const EVENTS = [
+  BIRTHDAY,
+  { ...OUTING, id: 'ucurtma', title: 'Uçurtma şenliği', color: '#2ab9eb',
+    sayInvite: 'Uçurtma şenliğine gidiyoruz!', sayAct: 'Uçurtmaya dokun, uçsun!',
+    icon: t => drawKite(t, 0), play: flyKite, sound: () => Snd.whoosh() },
+  { ...OUTING, id: 'piknik', title: 'Piknik', color: '#ff7755',
+    sayInvite: 'Pikniğe gidiyoruz!', sayAct: 'Sepete dokun, açılsın!',
+    icon: t => drawBasket(0.35, t), play: shareFruit, sound: () => Snd.boing() },
+  { ...OUTING, id: 'bahce', title: 'Çiçek bahçesi', color: '#4bc778',
+    sayInvite: 'Çiçek bahçesine gidiyoruz!', sayAct: 'Dokun, çiçekleri sulayalım!',
+    icon: t => drawWateringCan(t), play: waterFlowers, sound: () => Snd.bubble() },
+  { ...OUTING, id: 'yelken', title: 'Yelken günü', color: '#49a5fc', guideX: BOAT_START,
+    sayInvite: 'Bugün yelken açıyoruz!', sayAct: 'Tekneye dokun, yelken açsın!',
+    icon: t => drawSailboat(t, 1), play: sailBoat, sound: () => Snd.splash() },
+  { ...OUTING, id: 'yildiz', title: 'Yıldız gecesi', color: '#8873ed',
+    sayInvite: 'Bu gece yıldızları izleyelim!', sayAct: 'Yıldıza dokun, parlasın!',
+    icon: t => drawStar3d(0, 3, 60 + 3 * Math.sin(t * 4), t, false), play: lightStars, sound: () => Snd.magic() },
+];
+function nextParty() {
+  const host = ANIMALS[partyN % ANIMALS.length], event = EVENTS[partyN % EVENTS.length];
+  return { host, event, guests: ANIMALS.filter(k => k !== host) };
+}
+
 // ---- yarışın kendisi
 const Drive = {
   enter() {
     Object.assign(this, { t: 0, dist: 0, speed: 0, lane: 1, ly: LANES[1], z: 0, vz: 0, rot: 0, flipV: 0, wobT: 0,
       boostT: 0, stars: 0, finished: false, inviteSkip: false, whee: 0, wheeOn: false, wheeTap: false, keyA: 1, barP: 0, paradeSaid: false, pedalT: 0, finT: 0, onRamp: null, starPulse: 0, startT: 4.0, beeps: 0, pirtT: 3, shake: 0, gasHintT: 0, gasAsked: false });
-    // doğum günü: sırası gelen arkadaş partiyi verir, diğer dördü duraklarda bekler
-    const bday = ANIMALS[partyN % ANIMALS.length];
-    const guests = ANIMALS.filter(k => k !== bday);
-    for (let i = guests.length - 1; i > 0; i--) { const j = randi(0, i); [guests[i], guests[j]] = [guests[j], guests[i]]; }
-    this.party = { bday, guests };
+    // Ev sahibi ve etkinlik varışa kadar aynı kalır. Garaja erken dönmek sırayı harcamaz.
+    this.party = nextParty();
+    this.party.guests = shuffle(this.party.guests);
+    const { host, event } = this.party;
     Object.assign(this, { riders: [], tower: [], voice: new Narrator(), funUsed: {}, offRider: null, sway: 0, swayV: 0,
       air: 0, stopWaiting: null, slotPop: [0, 0, 0, 0], boarded: {}, allIn: false, lastHi: null, rowsDone: {}, prevLy: LANES[1], prevSp: 0, wasAir: false });
-    this.objs = Story.begin(guests, bday);
-    this.voice.say(FRIENDS[bday].sayBday, 2, { now: true });
+    this.objs = Story.begin(this.party);
+    this.voice.say(event.sayInvite || FRIENDS[host].sayBday, 2, { now: true });
     car.mud = []; car.hatLift = 0; car.hatV = 0;
     this.home = new Button({ x: 1098, y: 44, r: 28, bg: '#868e96', icon: '🏠' });
     this.homeArm = 0;
@@ -8691,8 +8967,8 @@ const Drive = {
     this.updateRiders(dt);
     const s = this.carS();
     if (this.startT > 0) {
-      // davetiye, "… doğum günü partisi veriyor!" bitene kadar ekranda kalır (dokunmak yine geçer)
-      const hold = this.startT > 2.6 && this.startT - dt <= 2.6 && this.t < 4.2 && !this.inviteSkip && (this.voice.busy() || this.voice.pending());
+      // Sessizken de resmi görecek kadar bekle. Davetiyeye dokunmak yine geçer.
+      const hold = this.startT > 2.6 && this.startT - dt <= 2.6 && this.t < 4.2 && !this.inviteSkip && (this.t < 2.4 || this.voice.busy() || this.voice.pending());
       if (!hold) this.startT -= dt;
       const b = this.startT > 1.8 ? 0 : this.startT > 1.0 ? 1 : this.startT > 0.2 ? 2 : 3;
       if (b > this.beeps) {
@@ -8954,10 +9230,10 @@ const Drive = {
       const v = this.voice, wait = v.q.some(it => it.pri === 3) ? 5.5 : 3;
       v.only(it => {
         if (it.pri === 3) { it.until = Math.min(it.until, v.t + 2.8); return true; }
-        if (it.line === 'Herkes bindi! Partiye!') { it.until = Math.max(it.until, v.t + wait); return true; }
+        if (it.line === this.party.event.sayAll) { it.until = Math.max(it.until, v.t + wait); return true; }
         return false;
       });
-      if (!v.has('Herkes bindi! Partiye!') && !this.cheerAll(wait) && !Yapis.rolling) v.say('Yaşasın! Bitiş çizgisi!', 2, { ttl: wait });
+      if (!v.has(this.party.event.sayAll) && !this.cheerAll(wait) && !Yapis.rolling) v.say('Yaşasın! Bitiş çizgisi!', 2, { ttl: wait });
       Snd.fanfare(); confetti(120); car.hatV += 700; this.vz = 600;
       comic('BİTTİ!', Yapis.rolling ? 450 : 640, 200, '#ffd93b', 100); // topun yüzünü örtmesin
     }
@@ -9093,7 +9369,7 @@ const Drive = {
   cheerAll(ttl) {
     if (this.allIn || this.tower.length !== this.party.guests.length) return false;
     this.allIn = true;
-    this.voice.say('Herkes bindi! Partiye!', 2, { ttl, f: () => confetti(30) });
+    this.voice.say(this.party.event.sayAll, 2, { ttl, f: () => confetti(30) });
     return true;
   },
   // kulede kimin özel anı varsa (bir kere) onun cümlesi ve anlatıcı seçenekleri; "bir kere" ancak söylenince harcanır,
@@ -9512,7 +9788,7 @@ const Drive = {
     else { ctx.save(); ctx.beginPath(); ctx.rect(-20, -20, Cave.wall + 20, H + 40); ctx.rect(-20, H - 16, W + 40, 36); ctx.clip(); // devin yüzünün arkası çizilmez (alttaki çimen görünür)
       drawWorld(this.scroll, t, this.theme, { extra: () => {
       const hx = 1010 + (COURSE_LEN - CARX - 300 - this.dist) * 0.55;
-      if (hx < W + 300) drawHostHouse(hx, 418, t, this.party.bday);
+      if (hx < W + 300) drawHostHouse(hx, 418, t, this.party.host, this.party.event);
       Story.tell('drawNear', t);
     }, behind: () => Story.tell('drawBehind', t), gap: Cave.gap }); ctx.restore(); }
     const slot = this.slotPop.findIndex(v => v > 0);
@@ -9650,33 +9926,36 @@ const Drive = {
     }
     this.home.draw(t);
   },
-  // davetiye: doğum günü olan arkadaş, pasta ve misafirler; sonra küçülüp 🎂 işaretine uçar
+  // Davetiyedeki rozet varışta evin çatısında tekrar görünür.
   drawInvite(t) {
+    const { host, guests, event } = this.party;
     const pop = easeOut(clamp((4.0 - this.startT) / 0.25, 0, 1));
     const fly = clamp((2.6 - this.startT) / 0.35, 0, 1), fe = fly * fly;
-    const x = lerp(640, CAKE_HUD.x, fe), y = lerp(230, CAKE_HUD.y - 30, fe), sc = (0.4 + 0.6 * pop) * (1 - fe * 0.93) * (pop < 1 ? 1 + Math.sin(pop * Math.PI) * 0.15 : 1);
-    ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.rotate(Math.sin(t * 2) * 0.03);
+    const x = lerp(640, CAKE_HUD.x, fe), y = lerp(245, CAKE_HUD.y - 30, fe), sc = (0.4 + 0.6 * pop) * (1 - fe * 0.93) * (pop < 1 ? 1 + Math.sin(pop * Math.PI) * 0.15 : 1);
+    ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.rotate(Math.sin(t * 2) * 0.022);
     ctx.globalAlpha = 1 - fe * 0.4;
-    box(-256, -100, 520, 220, 28, '#35275555');
-    box(-260, -110, 520, 220, 28, fade(-110, 110, '#fffef3', '#ffedca'), OUT, 6);
-    box(-240, -90, 480, 180, 20, '#fffdf5', '#ffce80');
-    // konfeti kenarlık
-    const cols = ['#ff4747', '#ffd23f', '#4cc95a', '#3d8bff', '#ff6fb5', '#9b5de5'];
-    for (let i = 0; i < 40; i++) {
-      const u = i / 40, per = 2 * (500 + 200);
-      let d = u * per, px, py;
-      if (d < 500) { px = -250 + d; py = -100; } else if ((d -= 500) < 200) { px = 250; py = -100 + d; } else if ((d -= 200) < 500) { px = 250 - d; py = 100; } else { d -= 500; px = -250; py = 100 - d; }
-      ctx.save(); ctx.translate(px, py); ctx.rotate(hash(i) * TAU + t * 2); ctx.fillStyle = cols[i % 6]; ctx.fillRect(-7, -4, 14, 8); ctx.restore();
+    box(-300, -122, 608, 264, 32, '#35275555');
+    box(-304, -132, 608, 264, 32, fade(-132, 132, '#fffef3', '#fff0d3'), OUT, 6);
+    ctx.save(); ctx.setLineDash([9, 12]); ctx.lineCap = 'round';
+    box(-290, -118, 580, 236, 22, null, event.color, 5); ctx.restore();
+    // Katlanmış, iki ucu çentikli kurdele
+    for (const d of [-1, 1]) {
+      ctx.save(); ctx.scale(d, 1);
+      ink('M132 -110 H227 L209 -84 L227 -58 H158 L132 -74Z', shade(event.color, -0.16));
+      ink('M151 -76 L176 -76 L158 -58Z', shade(event.color, -0.46));
+      ctx.restore();
     }
-    const host = this.party.bday;
-    ctx.save(); ctx.translate(-120, 86 - Math.abs(Math.sin(t * 5)) * 14); ctx.scale(0.85, 0.85);
+    box(-179, -136, 358, 60, 16, fade(-136, -76, shade(event.color, 0.4), event.color), OUT, 5);
+    text(event.title, 0, -103, 39, '#fff', { stroke: OUT, lw: 7 });
+    const hx = host === 'inek' ? -193 : -178; // Benek'in burnu rozete değmesin
+    ell(hx, 94, 73, 9, 0, '#59264b22');
+    ctx.save(); ctx.translate(hx, 94 - Math.abs(Math.sin(t * 5)) * 12); ctx.scale(-0.78, 0.78);
     drawFriend(host, t, Object.assign(newLook(), { hat: 1 }), 'yay', 'idle', 4, true);
     ctx.restore();
-    ctx.save(); ctx.translate(40, 70); ctx.rotate(Math.sin(t * 4) * 0.06); ctx.scale(0.62, 0.62); drawTieredCake(FRIENDS[host].party, true, t); ctx.restore();
-    this.party.guests.forEach((k, i) => drawFriendHead(k, 150 + (i % 2) * 70, -40 + Math.floor(i / 2) * 76 + Math.sin(t * 6 + i * 1.6) * 4, 31, t + i, 'wave', FRIENDS[k].party));
+    eventBadge(event, 0, 20, 84, t, host);
+    guests.forEach((k, i) => drawFriendHead(k, 147 + (i % 2) * 84, -16 + Math.floor(i / 2) * 79 + Math.sin(t * 6 + i * 1.6) * 4, 34, t + i, 'wave', FRIENDS[k].party));
     ctx.restore();
-    ctx.globalAlpha = 1;
-    if (this.t > 2 && fly === 0) { ctx.save(); ctx.translate(x + 210, y + 120 + Math.abs(Math.sin(t * 5)) * 14); ctx.rotate(-0.3); emoji('👆', 0, 0, 56); ctx.restore(); } // dokunup geçebilirsin
+    if (this.t > 2 && fly === 0) { ctx.save(); ctx.translate(x + 210, y + 133 + Math.abs(Math.sin(t * 5)) * 14); ctx.rotate(-0.3); emoji('👆', 0, 0, 56); ctx.restore(); } // dokunup geçebilirsin
   },
 };
 // başlangıç sayacı sonrası "BAŞLA" yazısının görünmesi için startT eksiye devam etsin
@@ -9712,17 +9991,18 @@ function drawTiers(col, t, tiny, cake) {
   if (cake && cake.cream === 'camur') { drawWorm(38, -150, t); for (const [x, q] of [[-66, -48], [22, -50], [-34, -100], [52, -98], [-12, -142]]) circ(x, q, 3.5, '#5c3b20'); }
   if (cake) drawCakeTops(cake, t);
 }
-// üç katlı doğum günü pastası (ctx: pastanın tabanı ortası)
+// Üç katlı pasta (ctx: pastanın tabanı ortası). candles: true yanıyor, false sönük, null mumsuz ikram.
 // cake: yolda süslenen pasta { cream, tops, crystal, toy: 'dino' | 'train', bite, crown }; kreması yoksa sade kek. Verilmezse col renginde klasik pasta
 function drawTieredCake(col, candles, t, tiny = false, cake = null) {
   if (cake) col = creamCol(cake.cream);
+  if (cake && cake.birthday === false) candles = null;
   ctx.save(); ctx.strokeStyle = OUT; ctx.lineJoin = 'round';
   if (cake && cake.toy) drawToy(cake.toy, 2, -148, 1.4, t, cake.wob);
   if (cake && cake.bite) bitten(BITE_BIG, 180, 66, 5, () => drawTiers(col, t, tiny, cake)); else drawTiers(col, t, tiny, cake);
   if (cake && cake.bite) { circ(76, -5, 5, '#ffcf8f', true); circ(90, -3, 3.5, '#e0a15a'); circ(100, -4, 4.5, '#ffcf8f', true); }
   const y = -152;
   if (candles && !tiny) glow(0, y - 40, 85 + Math.sin(t * 7) * 4, '#fff5aee6');
-  for (let i = 0; i < 5; i++) {
+  if (candles !== null) for (let i = 0; i < 5; i++) {
     const x = -36 + i * 18;
     if (cake && cake.crystal) { drawCrystalCandle(x, y, 1, i, t, candles); continue; }
     box(x - 5, y - 32, 10, 30, 3, ['#86d2ff', '#ff85b8', '#ffdc4c', '#71edaf', '#bd8bff'][i], OUT);
@@ -9986,7 +10266,12 @@ const Orkestra = {
   },
 
   // ---- bando
-  tunes() { return Drive.theme === 'kar' ? ['kizak'] : ['dogum', 'dahadun', 'tembel', 'ciftlik']; },
+  tunes() {
+    if (Drive.theme === 'kar') return ['kizak'];
+    const list = ['dahadun', 'tembel', 'ciftlik'];
+    if (End.birthday) list.unshift('dogum');
+    return list;
+  },
   // ilk orkestralı partide ilk şarkı tek dizedir (6 nota): ilk final çabuk gelsin
   nextTune() {
     const list = this.tunes(), t = this.tune = Macera.dealt('sarki').length ? Macera.peek('sarki', list) : list[0], [a, b] = TUNES[t];
@@ -10045,6 +10330,7 @@ const Orkestra = {
   // gözle de okunur: tiz notada daha yükseğe zıplar, ağzından sesinin yazısı çıkar (uzun nota uzun yazı)
   act(who, m, n, beats, jump = true) {
     if (jump) this.leap(who, 330 + (n + 5) * 20);
+    if (End.playingEvent && who === 'can') return; // çan çalar, yazısı gösteriyi kapatmaz
     const str = longWord(singer(who).word, 1 + Math.round(beats)), size = 40 + Math.min(beats, 2) * 9;
     this.words = this.words.filter(q => q.who !== who).slice(-4);
     this.words.push({ who, str, size, x: m.x + (who === 'araba' ? -120 : this.guest(who) ? 48 : 0), y: m.y - 26 - n * 6, t: 0, w: 0,
@@ -10067,7 +10353,9 @@ const Orkestra = {
   answer(who, m, g, ph) {
     Object.assign(this, { sndT: End.t, quiet: 0, wait: 3.5, auto: false });
     if (ph === 'free') End.idleT = 0;
-    if (ph === 'song') { // doğum günü şarkısına aynı perdeden katılır
+    if (ph === 'song') {
+      if (!End.birthday) { this.chord(who, m, false); return true; }
+      // Doğum günü şarkısına aynı perdeden katılır.
       const n = Snd.birthdayAt(End.pt);
       this.solo(who, n, 0.26); this.act(who, m, n, 0.5); this.light(who, m);
       return true;
@@ -10382,7 +10670,7 @@ const Orkestra = {
     const k = 2.1 * Math.min(1, q.face * 2 + 0.01);
     ell(q.x, 560, 110, 14, 0, 'rgba(0,0,0,0.2)');
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.scale(q.s, q.s);
-    drawTieredCake(FRIENDS[End.host].party, false, t, false, Story.cake && Story.cake.cream ? Story.cake : null);
+    End.drawDessert(t);
     ctx.translate(0, 14); ctx.scale(k, k); drawCakeFace(t, Math.sin(t * 4), 0, 0, 0.6 + Math.abs(Math.sin(t * 8)) * 0.4);
     ctx.restore();
   },
@@ -10666,20 +10954,26 @@ const FINALE = {
 };
 Orkestra.partyStart();
 
-// ---------------- Bitiş: doğum günü partisi
+// ---------------- Bitiş: davetiyedeki etkinlik, ikram, anılar ve orkestra
 const PARTY_SPOTS = [450, 570, 690, 810], PARTY_Y = 650, PARTY_SC = 0.62;
 const PARTY_CAR = { x: 250, y: 610, s: 0.8 }, CAKE = { x: 1000, y: 400 }, HOST = { x: 1170, y: 640, s: 0.7 }, JAR = { x: 64, y: 232 };
 // süs ipinin x'teki yüksekliği (iki yay) ve ondaki 12 ampulün yeri
 const ropeY = (x, t) => { const seg = x > 640 ? 1 : 0; return 62 + Math.sin((x - seg * 640) / 640 * Math.PI) * 39 + Math.sin(t * 2 + seg) * 3; };
 const bulbX = k => Math.floor(k / 6) * 640 + 55 + k % 6 * 100;
 const End = {
+  get birthday() { return this.event === BIRTHDAY; },
+  get playingEvent() { return !this.birthday && !this.served; },
+  get guideX() { return 560 + (this.event.guideX || 0); },
   enter() {
     Object.assign(this, { t: 0, pt: 0, phase: 'arrive', later: [], shown: 0, starPulse: 0, stars: Drive.stars || 0,
-      carX: -250, skidded: false, candles: true, nagged: false, quietT: 0, songD: 6, balloons: [], balT: 0, idleT: 0, closed: false,
+      carX: -250, skidded: false, served: false, actionAt: -1, extraAt: -1, nagged: false, quietT: 0, songD: 6, balloons: [], balT: 0, idleT: 0, closed: false,
       keyT: 0, voice: new Narrator(), hostJy: 0, hostJv: 0, beat: -1, hostSliceT: undefined, closeQueued: false, closeSaid: false, bus: undefined,
       sang: false, gagN: 0, gagT: undefined, eggs: [], hostMud: false, pinkT: 0, puddleT: 0, cntA: 1, poured: 0, banked: 0, pourT: 0.6, jarPulse: 0, reveal: null, badge: -1 });
     this.cam = null; // { x, y, k }: sahnenin (x, y) noktası ortada, k kat büyük; göstergeler dışında kalır
-    this.host = (Drive.party && Drive.party.bday) || ANIMALS[partyN % ANIMALS.length];
+    const party = Drive.party || nextParty();
+    this.host = party.host;
+    this.event = party.event;
+    this.candles = this.birthday;
     const src = Drive.tower && Drive.tower.length ? Drive.tower : ANIMALS.filter(k => k !== this.host).map(k => newRider(k));
     this.guests = src.map((r, i) => ({ no: i, kind: r.kind, look: JSON.parse(JSON.stringify(r.look)), mem: Object.assign({}, r.mem),
       state: 'ride', x: 0, y: 0, x0: 0, y0: 0, vx: 0, vy: 0, st: 0, T: 0.6, home: { x: PARTY_SPOTS[i % 4], y: PARTY_Y },
@@ -10704,9 +10998,13 @@ const End = {
     Music.play('party');
     confetti(40);
     Story.partyStart();
-    // yarışın son cümlesi bitmeden başlamaz; o arada pastaya geçildiyse söylenmez
-    this.later.push({ t: 0.3, f: () => this.voice.say('Partiye geldik!', 2, { ttl: 1.5, ok: () => this.phase === 'arrive' || this.phase === 'out' }) });
-    this.later.push({ t: 0.9, f: () => { if (this.phase === 'arrive' || this.phase === 'out') comic('PARTİ!', 640, 300, '#ff6fb5', 80); } });
+    // Yarışın son cümlesi bitmeden başlamaz. O arada oyuna geçildiyse söylenmez.
+    this.later.push({ t: 0.3, f: () => this.voice.say(this.event.sayHere, 2, { ttl: 1.5, ok: () => this.phase === 'arrive' || this.phase === 'out' }) });
+    this.later.push({ t: 0.9, f: () => {
+      if (this.phase !== 'arrive' && this.phase !== 'out') return;
+      if (this.birthday) comic('PARTİ!', 640, 300, '#ff6fb5', 80);
+      else comic(this.event.title, 560, 204, '#fff6b8', 54);
+    } });
   },
   // sahneden çıkınca (🔁/🔧/Enter) şarkı ve fanfar yeni sahnenin üstünde çalmasın
   exit() {
@@ -10778,6 +11076,21 @@ const End = {
   },
   sfxBus() { if (!this.bus) this.bus = Snd.bus(); return this.bus; },
   riding() { return this.guests.filter(g => g.state === 'ride'); },
+  serve() {
+    this.served = true;
+    this.guests.forEach((g, i) => { g.sliceT = -i * 0.15; });
+    this.hostSliceT = -this.guests.length * 0.15;
+    Story.call(Raccoon, 'serve', this.guests.length + 1); // yalnız ikram sırasında oradaysa
+  },
+  // İlk dokunuş gösteriyi başlatır. Sonrakiler yalnızca oynatır, süreyi başa sarmaz.
+  playEvent(x = 560, y = 330) {
+    if (this.phase === 'cake') { this.setPhase('blow'); return; }
+    const sang = Story.call(Orkestra, 'touch', 'can', x, y);
+    if (this.t - this.extraAt < 0.2) return;
+    this.extraAt = this.t;
+    if (!sang) this.event.sound();
+  },
+  // Cake, Fındık, Çizgiş ve orkestra bu akışı paylaşır. cake: davet, blow: hareket, song: gösteri.
   setPhase(p) {
     this.phase = p; this.pt = 0;
     // 🔁/🔧 ancak pasta, şarkı ve ilk anı bitince çıkar: yanlışlıkla dokunup partiyi kaçırmasın
@@ -10787,20 +11100,24 @@ const End = {
       this.riding().reverse().forEach((g, k) => { g.launchAt = k * 0.15; });
       this.voice.say('Hoş geldiniz!', 2, { ttl: 1.5, ok: () => this.phase === 'out' || this.phase === 'cake' });
     } else if (p === 'cake') {
-      this.voice.say('Pastaya dokun, mumları söndür!', 2, { ttl: 2.5, ok: () => this.phase === 'cake' });
+      this.voice.say(this.event.sayAct, 2, { ttl: 4, ok: () => this.phase === 'cake' });
     } else if (p === 'blow') {
       // şarkının üstünde ses olmasın: konuşan susar, sıradakiler atılır
       Voice.stop(); this.voice.drop();
-      this.candles = false; Snd.blow(); Music.stop();
-      blowCandles(true);
+      if (this.birthday) {
+        this.candles = false; Snd.blow(); Music.stop(); blowCandles(true);
+      } else {
+        this.actionAt = this.t; this.event.sound();
+        if (Story.cake && Story.cake.crystal) Story.call(Cake, 'fireworks');
+      }
     } else if (p === 'song') {
-      this.songD = Snd.birthday(this.sfxBus());
-      this.guests.forEach((g, i) => { g.sliceT = -i * 0.15; });
-      this.hostSliceT = -this.guests.length * 0.15;
+      if (this.birthday) { this.songD = Snd.birthday(this.sfxBus()); this.serve(); }
+      else this.songD = 4.6;
     } else if (p === 'cheer') {
-      this.voice.say(FRIENDS[this.host].sayIyi, 2, { now: true });
+      if (!this.birthday) this.serve();
+      this.voice.say(this.birthday ? FRIENDS[this.host].sayIyi : 'Yuppii!', 2, { now: true });
       confetti(80); Snd.fanfare(this.sfxBus());
-      Music.play('party');
+      if (this.birthday) Music.play('party');
     } else if (p === 'thanks') {
       let best = null;
       for (const g of this.guests) if (!best || g.pri < best.pri) best = g;
@@ -10856,7 +11173,7 @@ const End = {
   close(spoken) {
     if (this.closed) return;
     this.closed = true; this.again.pulse = true;
-    if (!spoken) this.voice.say('Harika bir parti oldu! Bir daha oynayalım mı?', 2, { ttl: 30 });
+    if (!spoken) this.voice.say(this.event.sayClose, 2, { ttl: 30 });
   },
   // ev sahibinin kendine özgü şakası (dokununca; partinin sonunda bir kez kendiliğinden)
   // sang: ev sahibi o an şarkının notasını söylüyor, üstüne bir de kendi sesini çıkarmaz
@@ -10890,8 +11207,10 @@ const End = {
   },
   cakeTap() {
     this.idleT = 0;
-    if (!this.candles) { this.candles = true; Snd.magic(); sparkle(CAKE.x, 300, 0.8, 10); return; }
-    this.candles = false; Snd.blow(); blowCandles(false);
+    if (this.birthday) {
+      if (!this.candles) { this.candles = true; Snd.magic(); sparkle(CAKE.x, 300, 0.8, 10); return; }
+      this.candles = false; Snd.blow(); blowCandles(false);
+    } else { Snd.pop(); sparkle(CAKE.x, CAKE.y, 0.7, 6); }
     const g = pick(this.guests.filter(q => q.state === 'land'));
     if (g) { g.sliceT = 0; g.cake = false; setTimeout(() => { if (scene === this) { Snd.tone(300, 0.08, { type: 'square', vol: 0.06, filter: 900 }); Snd.tone(260, 0.1, { type: 'square', vol: 0.06, filter: 900, delay: 0.14 }); this.hop(g); } }, 520); }
   },
@@ -10930,9 +11249,9 @@ const End = {
       for (const g of this.guests) if (g.state === 'ride' && pt >= g.launchAt && this.riding().slice(-1)[0] === g) this.launch(g);
       if (this.guests.every(g => g.state === 'land')) this.setPhase('cake');
     } else if (ph === 'cake') {
-      // yönergeden sonra biraz sessizlik (çocuk dokunabilsin), sonra hatırlatma, yine sessizlik, sonra mumlar kendiliğinden söner
+      // Yönerge ve hatırlatma arasında dokunmaya vakit ver. Dokunmasa da gösteri başlar.
       this.quietT = this.voice.busy() || this.voice.q.length ? 0 : this.quietT + dt;
-      if (!this.nagged && pt > 3.8 && this.quietT > 1.2) { this.nagged = true; this.quietT = 0; this.voice.say('Hadi, pastaya dokun!', 2, { ttl: 0.3, ok: () => this.phase === 'cake' }); }
+      if (!this.nagged && pt > 3.8 && this.quietT > 1.2) { this.nagged = true; this.quietT = 0; this.voice.say(this.event.sayHint, 2, { ttl: 0.3, ok: () => this.phase === 'cake' }); }
       if ((pt > 6 && this.nagged && this.quietT > 1) || pt > 11) this.setPhase('blow');
     } else if (ph === 'blow') { if (pt >= 0.6) this.setPhase('song'); }
     else if (ph === 'song') {
@@ -10955,7 +11274,7 @@ const End = {
       const busy = this.again.calm = this.garage.calm = !!Story.party('partyBusy'); // saklambaç ve ilk şarkı sürerken bekler
       if (this.closeQueued && !this.closeSaid && this.again.visible && !this.closed && !busy) {
         this.closeSaid = true;
-        this.later.push({ t: 1, f: () => this.voice.say('Harika bir parti oldu! Bir daha oynayalım mı?', 2, { ttl: 30, ok: () => !this.closed, f: () => this.close(true) }) });
+        this.later.push({ t: 1, f: () => this.voice.say(this.event.sayClose, 2, { ttl: 30, ok: () => !this.closed, f: () => this.close(true) }) });
       }
       if (!this.closed && this.idleT > 5 && this.again.visible && !busy) this.close();
     }
@@ -11045,8 +11364,23 @@ const End = {
       }
     }
   },
+  drawEvent(t) {
+    const a = this.actionAt < 0 ? 0 : t - this.actionAt;
+    const pulse = this.phase === 'cake' ? 1 + Math.sin(t * 5) * 0.035 : 1;
+    const extra = Math.min(1, (t - this.extraAt) / 0.72);
+    const k = extra < 1 ? Math.sin(Math.PI * extra) : 0;
+    ctx.save();
+    ctx.globalAlpha *= easeOut(clamp(t / 0.45, 0, 1));
+    if (this.phase === 'song') ctx.globalAlpha *= clamp((this.songD - this.pt) / 0.32, 0, 1);
+    if (this.phase === 'cake') glow(this.guideX, 330, 174 * pulse, '#fff8b6ee');
+    eventArt(560, 330, pulse, 0, () => this.event.play(t, a, k, extra));
+    ctx.restore();
+  },
+  drawDessert(t) {
+    const cake = Story.cake && Story.cake.cream ? Story.cake : null;
+    drawTieredCake(FRIENDS[this.host].party, this.birthday ? this.candles : null, t, false, cake);
+  },
   drawCake(t) {
-    const col = FRIENDS[this.host].party;
     ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.lineJoin = 'round';
     // piknik örtüsü
     ctx.save(); ctx.beginPath(); ctx.moveTo(880, 560); ctx.lineTo(1120, 560); ctx.lineTo(1150, 650); ctx.lineTo(850, 650); ctx.closePath(); ctx.clip();
@@ -11059,7 +11393,7 @@ const End = {
     // pasta (şarkı öncesi nabız gibi atar)
     const pulse = this.phase === 'cake' ? 1 + Math.sin(t * 6) * 0.04 : 1;
     ctx.save(); ctx.translate(CAKE.x, 468); ctx.scale(pulse, pulse);
-    if (!Story.read(Orkestra, 'dancer', null)) drawTieredCake(col, this.candles, t, false, Story.cake && Story.cake.cream ? Story.cake : null);
+    if (!Story.read(Orkestra, 'dancer', null)) this.drawDessert(t);
     ctx.restore();
   },
   drawHost(t) {
@@ -11097,7 +11431,7 @@ const End = {
       ctx.save(); ctx.translate(815 + d, 415); ctx.scale(1, 1 + Math.sin(t * 40 + d) * 0.2);
       ink('M-20 0 Q-26 40 0 80 Q26 40 20 0Z', '#ff7a1f', OUT, 4); ink('M-10 0 Q-13 24 0 46 Q13 24 10 0Z', '#ffe14d', null); ctx.restore();
     }
-    drawHostHouse(815, 418, t, this.host, Orkestra.song); ctx.restore();
+    drawHostHouse(815, 418, t, this.host, this.event, Orkestra.song); ctx.restore();
   },
   guestTop(g) { return -FRIENDS[g.kind].top * PARTY_SC; },
   // ev sahibine ya da tuttuğu balonlara dokunuldu mu
@@ -11107,39 +11441,67 @@ const End = {
     const pts = [heldBalloonPt(this.host, mood), { x: F.arm[0] - 8, y: F.top - 150 }, { x: F.arm[0] + 52, y: F.top - 180 }];
     return pts.some(q => Math.hypot(p.x - (HOST.x + q.x * s), p.y - (y0 + q.y * s)) < 45);
   },
+  onStage(p) {
+    return this.playingEvent && p.x >= 300 && p.x <= 1100 && p.y >= 105 && p.y <= 480;
+  },
+  // Hareketli şeklin gösteriyle kesiştiği yerde yalnızca dokunulan pikseli çiz.
+  paintedAt(p, draw) {
+    const main = ctx, depth = ctxDepth;
+    if (!this.hitPixel) {
+      this.hitPixel = czCanvas(1, 1, { willReadFrequently: true })[1];
+      // Story.safe içindeki çizimlerde de aynı save/restore sayacı çalışsın.
+      this.hitPixel.save = main.save; this.hitPixel.restore = main.restore;
+    }
+    try {
+      ctx = this.hitPixel;
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.save(); ctx.translate(0.5 - p.x, 0.5 - p.y);
+      draw();
+      return ctx.getImageData(0, 0, 1, 1).data[3] >= 128;
+    } finally {
+      while (ctxDepth > depth) ctx.restore();
+      ctx = main;
+    }
+  },
+  drawPartyCar(noHat = false) {
+    const cp = Cake.wheels && Story.call(Cake, 'pose', Cake.wheels, true); // araba da pastanın tadını alır
+    ctx.save(); ctx.translate(this.carX, PARTY_CAR.y); if (cp) Cake.stand(cp); Orkestra.stand('araba');
+    drawCar(car, 0, 0, PARTY_CAR.s, { t: this.t, noHat }); ctx.restore();
+  },
+  drawLanded(g, pass) {
+    const t = this.t, beat = this.phase === 'song' ? Math.abs(Math.sin(this.pt * Math.PI / 0.24)) * 14 : 0;
+    const step = clamp(g.stepT / 0.3, 0, 1) * clamp((2.2 - g.stepT) / 0.3 + 1, 0, 1);
+    const sc = PARTY_SC * (1 + step * 0.1);
+    if (pass === 'skip') ell(g.x, g.y + step * 22 + 2, 50, 10, 0, 'rgba(0,0,0,0.2)');
+    ctx.save(); ctx.translate(g.x + step * 10, g.y + step * 22 - g.hop - beat); Orkestra.stand(g.kind); ctx.scale(-sc * (g.turn || 1), sc);
+    const tp = Story.call(Cake, 'pose', g), mood = tp && tp.mood || g.mood; // tadım: duruşu ve yüzü pastadan
+    if (tp) Cake.stand(tp);
+    const [sway, tilt] = Story.call(Orkestra, 'dance', g) || [0, 0]; ctx.translate(0, sway); ctx.rotate(tilt); // bandoda: dansı ve çalgısı
+    drawFriend(g.kind, t + g.home.x, g.look, g.sing > 0 ? 'yay' : mood, 'idle', 4, true,
+      { cake: g.cake && mood === 'idle', balloon: pass, arms: Story.call(Orkestra, 'arms', g) });
+    if (pass === 'skip') Story.call(Orkestra, 'drawInst', g, t);
+    if (pass === 'skip' && (g.stache || tp)) Story.call(Cake, 'face', FRIENDS[g.kind], g);
+    ctx.restore();
+  },
   draw() {
-    const t = this.t, th = THEMES[Drive.theme] || THEMES.gunduz;
+    const t = this.t, theme = this.event.id === 'yildiz' ? 'gece' : Drive.theme;
     const cam = this.cam;
     if (cam) { ctx.save(); ctx.translate(W / 2 - cam.x * cam.k, H / 2 - cam.y * cam.k); ctx.scale(cam.k, cam.k); }
-    drawWorld(GARDEN, t, Drive.theme, Object.assign({ garden: true, extra: () => this.drawHouse(t) }, Story.call(Orkestra, 'far', t)));
-    this.drawLawn(t, th);
+    drawWorld(GARDEN, t, theme, Object.assign({ garden: true, extra: () => this.drawHouse(t) }, Story.call(Orkestra, 'far', t)));
+    this.drawLawn(t, THEMES[theme] || THEMES.gunduz);
     // bahçede uçuşan kelebekler
-    if (Drive.theme !== 'gece' && Drive.theme !== 'kar') for (let i = 0; i < 3; i++) {
+    if (theme !== 'gece' && theme !== 'kar') for (let i = 0; i < 3; i++) {
       const u = t * (0.13 + i * 0.03) + i * 2.1;
       drawButterfly(640 + Math.sin(u) * 560 + Math.sin(u * 3.3) * 40, 470 + Math.sin(u * 2.1 + i) * 50 + Math.sin(t * 6 + i) * 6, t + i, ['#ff6fb5', '#ffd23f', '#9775fa'][i]);
     }
     Story.party('partyDraw', 'far', t);
     this.drawBunting(t);
-    this.drawCake(t);
+    if (this.playingEvent) this.drawEvent(t); else this.drawCake(t);
     Story.party('partyDraw', 'back', t);
     // misafirler (yerdekiler), yüzleri pastaya dönük
-    const beat = this.phase === 'song' ? Math.abs(Math.sin(this.pt * Math.PI / 0.24)) * 14 : 0;
     const landed = this.guests.filter(g => g.state === 'land').sort((a, b) => a.y - b.y);
     // önce herkesin balonu (aynalı oldukları için balon soldaki arkadaşın başının üstüne düşer, arkasında kalsın)
-    for (const pass of ['only', 'skip']) for (const g of landed) {
-      const step = clamp(g.stepT / 0.3, 0, 1) * clamp((2.2 - g.stepT) / 0.3 + 1, 0, 1);
-      const sc = PARTY_SC * (1 + step * 0.1);
-      if (pass === 'skip') ell(g.x, g.y + step * 22 + 2, 50, 10, 0, 'rgba(0,0,0,0.2)');
-      ctx.save(); ctx.translate(g.x + step * 10, g.y + step * 22 - g.hop - beat); Orkestra.stand(g.kind); ctx.scale(-sc * (g.turn || 1), sc);
-      const tp = Story.call(Cake, 'pose', g), mood = tp && tp.mood || g.mood; // tadım: duruşu ve yüzü pastadan
-      if (tp) Cake.stand(tp);
-      const [sway, tilt] = Story.call(Orkestra, 'dance', g) || [0, 0]; ctx.translate(0, sway); ctx.rotate(tilt); // bandoda: dansı ve çalgısı
-      drawFriend(g.kind, t + g.home.x, g.look, g.sing > 0 ? 'yay' : mood, 'idle', 4, true,
-        { cake: g.cake && mood === 'idle', balloon: pass, arms: Story.call(Orkestra, 'arms', g) });
-      if (pass === 'skip') Story.call(Orkestra, 'drawInst', g, t);
-      if (pass === 'skip' && (g.stache || tp)) Story.call(Cake, 'face', FRIENDS[g.kind], g);
-      ctx.restore();
-    }
+    for (const pass of ['only', 'skip']) for (const g of landed) this.drawLanded(g, pass);
     if (this.puddleT > 0) { const a = clamp(this.puddleT, 0, 1); ctx.globalAlpha = a; ctx.lineWidth = 4; ctx.strokeStyle = OUT; ell(HOST.x - 20, HOST.y + 4, 110, 18, 0, '#74c0fc', true); ell(HOST.x - 50, HOST.y, 40, 5, 0, 'rgba(255,255,255,0.6)'); ctx.globalAlpha = 1; }
     this.drawHost(t);
     for (const e of this.eggs || []) { // yumurta → çatlar → civciv zıplar
@@ -11156,9 +11518,7 @@ const End = {
     const ride = this.riding();
     ride.forEach((g, i) => { g.ly = towerH(ride, i); g.jy = car.hatLift * (0.5 + 0.3 * i) * 0.6; g.mood = this.phase === 'arrive' ? 'yay' : 'idle'; });
     ell(this.carX, PARTY_CAR.y + 2, 130, 16, 0, 'rgba(0,0,0,0.25)');
-    const cp = Cake.wheels && Story.call(Cake, 'pose', Cake.wheels, true); // araba da pastanın tadını alır
-    ctx.save(); ctx.translate(this.carX, PARTY_CAR.y); if (cp) Cake.stand(cp); Orkestra.stand('araba');
-    drawCar(car, 0, 0, PARTY_CAR.s, { t, noHat: ride.length > 0 }); ctx.restore();
+    this.drawPartyCar(ride.length > 0);
     drawTower(car, this.carX, PARTY_CAR.y, PARTY_CAR.s, ride, { t });
     // havada takla atanlar
     for (const g of this.guests) if (g.state === 'fly') {
@@ -11194,10 +11554,13 @@ const End = {
     if (this.banked > 0) text('+' + this.banked, JAR.x, JAR.y + 26, 34, '#ffd93b', { stroke: OUT, lw: 8 });
     this.again.draw(t); this.garage.draw(t);
     this.drawJarHUD(t);
-    // ipuçları: pastayı göster, anlatacak arkadaşın üstünde 💬
+    // ipuçları: etkinliği göster, anlatacak arkadaşın üstünde 💬
     if (this.phase === 'cake') {
       const sc = Story.cake, off = Math.abs(Math.sin(t * 4)) * 22; // tepesinde oyuncak ya da taç varsa el yandan gösterir
-      ctx.save(); if (sc && (sc.toy || sc.crown)) { ctx.translate(1128 + off, 330); ctx.rotate(Math.PI / 2); } else ctx.translate(CAKE.x, 230 + off);
+      ctx.save();
+      if (!this.birthday) ctx.translate(this.guideX, 176 + off);
+      else if (sc && (sc.toy || sc.crown)) { ctx.translate(1128 + off, 330); ctx.rotate(Math.PI / 2); }
+      else ctx.translate(CAKE.x, 230 + off);
       emoji('👇', 0, 0, 84); ctx.restore();
     }
     for (const g of landed) if (g.picT > 0) {
@@ -11226,9 +11589,13 @@ const End = {
   guestAt(p) {
     let best = null, bd = 1e9;
     const bub = this.phase === 'thanks' || this.phase === 'free';
+    const overShow = this.onStage(p);
     const tools = this.guests.map(g => Story.call(Orkestra, 'toolDist', g, p)), onTool = tools.some(d => d < 1e9);
     for (const g of this.guests) {
       if (g.state !== 'land') continue;
+      if (overShow && Math.abs(p.x - g.x) < 120 && p.y > g.y - g.hop - 220) {
+        if (this.paintedAt(p, () => this.drawLanded(g, 'skip'))) return g;
+      }
       const d = Math.hypot(p.x - g.x, p.y - (g.y - this.guestTop(g) * 0.5));
       if (d < Math.max(70, this.guestTop(g) * 0.6) && d < bd) { bd = d; best = g; }
       if (bub && !g.heard) {
@@ -11262,7 +11629,12 @@ const End = {
     const c = this.cam; if (c) p = Object.assign({}, p, { x: (p.x - W / 2) / c.k + c.x, y: (p.y - H / 2) / c.k + c.y });
     if (this.phase === 'tat' && Story.party('partyClick', p)) return;
     if (this.phase !== 'tat' && !Orkestra.fin && Story.call(Yapis, 'partyClick', p)) return; // pastanın önünde oturuyor: ona basan ondan ses alır
-    if (this.phase === 'cake' && (Math.hypot(p.x - CAKE.x, p.y - CAKE.y) < 120 || p.x > 760)) { this.setPhase('blow'); return; }
+    if (this.phase === 'cake') {
+      // İşaret eden el en önde, Fındık arkasından uçarken de çalışır.
+      const hit = this.birthday ? Math.hypot(p.x - CAKE.x, p.y - CAKE.y) < 120 || p.x > 760
+        : Math.hypot(p.x - this.guideX, p.y - 187) < 64;
+      if (hit) { this.setPhase('blow'); return; }
+    }
     if (Story.call(Orkestra, 'grab', p)) return; // çalgıyı kapan Fındık, finalde uçuşanlar
     // arkadaşlar (ve 💬) önlerinden geçen balondan önce gelir. Her dokunuş bir nota: kendi sesi olmayan şeyler çan çalar
     const g = this.guestAt(p), ding = (x, y) => { if (scene === this) Story.call(Orkestra, 'touch', 'can', x, y); };
@@ -11274,13 +11646,17 @@ const End = {
       this.cakeTap(); ding(CAKE.x, 260); return;
     }
     for (const b of this.balloons) if (Math.hypot(p.x - b.x, p.y - b.y) < 50) { this.popBalloon(b); ding(b.x, b.y); return; }
+    // Ön plandaki arkadaşlara ve balonlara öncelik ver.
+    if (this.onStage(p) && (p.x > this.carX + 210 || !this.paintedAt(p, () => this.drawPartyCar()))) {
+      this.playEvent(p.x, p.y); return;
+    }
     this.honkCar();
   },
   key(e) {
     if (e.repeat) return;
     const k = e.key, ph = this.phase;
     if (ph === 'arrive' || ph === 'out') { this.skip(); return; }
-    if (ph === 'cake') { this.setPhase('blow'); return; }
+    if (ph === 'cake' || this.playingEvent) { this.playEvent(); return; }
     if (k === ' ') { this.honkCar(); return; }
     if (ph === 'free') {
       if (k === 'Enter') { if (this.again.visible && !this.reveal) go(Drive); return; }
@@ -11435,9 +11811,10 @@ window.__game = { get scene() { return scene; }, Title, Garage, WheelStudio, Dri
   },
   // n misafirli, rastgele görünüşlü bir partiye atla
   party(n = 4) {
-    const bday = ANIMALS[partyN % ANIMALS.length], guests = ANIMALS.filter(k => k !== bday).slice(0, n);
-    Drive.party = { bday, guests };
-    Drive.tower = guests.map(k => { const r = newRider(k); r.look.hat = Math.random() < 0.5 ? pick(MAGIC_HATS) : 2;
+    Drive.party = nextParty();
+    if (Story.cake) Story.cake.birthday = Drive.party.event === BIRTHDAY;
+    Drive.party.guests = Drive.party.guests.slice(0, n);
+    Drive.tower = Drive.party.guests.map(k => { const r = newRider(k); r.look.hat = Math.random() < 0.5 ? pick(MAGIC_HATS) : 2;
       if (Math.random() < 0.5) r.look.mud.push({ u: 0.2, v: 0, r: 18 }); if (Math.random() < 0.5) r.look.balloon = '#ff6fb5';
       r.mem = { hat: r.look.hat !== 2, mud: r.look.mud.length > 0, balloon: !!r.look.balloon, ramp: true, wash: Math.random() < 0.5, fell: k === 'tavuk' }; return r; });
     go(End);
