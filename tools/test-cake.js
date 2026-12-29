@@ -490,6 +490,12 @@ const GROUPS = {
           q.start = End.phase === 'blow' && !End.candles;
           q.wait = End.t - t;
           until(() => End.phase === 'song' && End.pt > 1, 3);
+          if (mode === 'izle' && i) {
+            // Saati sabit tut. Elden, parıltıdan veya nabızdan bağımsız olarak nesnenin kendisi hareket etmeli.
+            const pose = (a, k = 0) => print(() => eventArt(560, 330, 1, 0,
+              () => event.play(4, a, k, k ? 0.5 : 1)), 220, 100, 920, 420);
+            q.frames = [pose(0), pose(4), pose(4, 1)];
+          }
           q.mid = picture();
           q.served = End.served;
           const start = End.actionAt;
@@ -545,6 +551,8 @@ const GROUPS = {
       const tag = q.mode + ' ' + q.id, b = q.id === 'dogum', idle = q.mode === 'izle';
       check(tag + ' davet ve varış aynı, sıra bir ilerledi', q.id === ids[j % 6] && q.invite === q.files[0] && q.skip && q.arrived && q.friends && q.n === j + 1, q);
       check(tag + ' resim ve hareket', q.card && q.before && q.mid && q.before !== q.mid, q);
+      if (idle && !b) check(tag + ' nesne hareket eder ve ek dokunuşa tepki verir',
+        q.frames.every(Boolean) && new Set(q.frames).size === 3, q.frames);
       if (q.mode === 'dokun' && !b) check(tag + ' gösteride balon bir yıldız verir', q.popped && q.balloonStar, q);
       check(tag + ' dokunma, tuş veya kendiliğinden', q.held && q.start && (idle ? q.read && q.wait >= 6 && q.wait < 11.1 : q.wait === 0 && (b || q.extra)), q);
       check(tag + ' yalnız doğum gününde mum ve şarkı', q.lit === b && q.songs === +b && q.birthday === b && (b || (!q.notes && !q.tune && !q.wrong.length)), q);

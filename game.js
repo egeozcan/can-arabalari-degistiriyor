@@ -7510,7 +7510,10 @@ function czPicture(pic, t) {
   } else if (pic === 'pasta') {
     const cream = (Story.cake && Story.cake.cream && CREAMS[Story.cake.cream][0]) || '#ff9ccf';
     zig(cream, 9, -52, 52, 30, 50, 21); zig('#fff0c9', 9, -38, 38, 4, 26, 17); zig(cream, 9, -24, 24, -20, 0, 11);
-    for (const q of [-14, 0, 14]) { pen('#3d9bff', 4, 2, i => [q, -26 - i * 14]); knot('#ff9f1c', 3, q, -48, 5, 12); }
+    for (const q of [-14, 0, 14]) {
+      if (End.birthday) { pen('#3d9bff', 4, 2, i => [q, -26 - i * 14]); knot('#ff9f1c', 3, q, -48, 5, 12); }
+      else { pen('#45ac52', 4, 2, i => [q + i * 4, -35 - i * 5]); knot('#f54265', 4, q, -31, 6, 14); }
+    }
   } else {
     zig(paint, 9, -58, 58, -6, 18, 49); zig('#ff9f1c', 4, 50, 72, -50, -34, 7); dot(8, -20, 4); dot(22, -20, 4);
     pen(paint, 7, 15, i => [Math.cos(Math.PI + i / 14 * Math.PI) * 34, -8 + Math.sin(Math.PI + i / 14 * Math.PI) * 32]); // çatı
