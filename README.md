@@ -90,7 +90,7 @@ Yıldızlar tek tek **kavanoza** dökülür. Kavanoz dolunca (30 yıldız) yeni 
 - Şarkıdan önceki dokunuşlar da ses çıkarır ve ipteki ampulleri söyleyenin rengine boyar. Hiç dokunmayan çocuğa bando şarkıyı kendisi çalar. Klavyede boşluk arabadır; herkes anısını anlattıktan sonra her harf hep aynı arkadaştır.
 - Şarkı çalarken yanlışlıkla Çizgiş'in kâğıdına değen parmak onu yalnızca sallar; hemen bir daha dokununca yeni sayfa açılır. 🏁 ilk selama kadar küçük ve sakin durur ama hep çalışır.
 
-Oyun konuşur! Tarayıcıda Türkçe metin okuma sesi varsa oyun önce onu kullanır. Türkçe ses yoksa veya konuşma başlatılamazsa `voice/` klasöründeki hazır kayıtları çalar. İlk kayıtlar fal.ai üzerinden ElevenLabs v4 ile, etkinlikler için eklenen 16 Türkçe kayıt ise OpenAI Sound ile üretildi. Her arkadaşın kendi ses tonu var (Benek kalın, Gıdık ince…); biri konuşurken müzik kısılır. 🔊 ile ses kapatılabilir (yanlışlıkla olmasın diye iki dokunuş ister).
+Oyun konuşur! Tarayıcıda Türkçe metin okuma sesi varsa oyun önce onu kullanır. Türkçe ses yoksa veya konuşma başlatılamazsa `voice/` klasöründeki hazır kayıtları çalar. İlk kayıtlar fal.ai üzerinden ElevenLabs v4 ile, etkinlikler için 16 ve Çizgiş ile Yapış için 4 Türkçe kayıt OpenAI Sound ile üretildi. Her arkadaşın kendi ses tonu var (Benek kalın, Gıdık ince…); biri konuşurken müzik kısılır. 🔊 ile ses kapatılabilir (yanlışlıkla olmasın diye iki dokunuş ister).
 
 ### Sınama
 ```

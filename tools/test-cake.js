@@ -462,6 +462,24 @@ const GROUPS = {
         return ink > 500 ? sum : 0;
       };
       const picture = () => print(() => End.birthday ? End.drawCake(End.t) : End.drawEvent(End.t), 220, 100, 920, 420);
+      // Aynı rozetin boş hâlini çıkar. Arka plan, kurdele ve renk farkları resim yerine geçmesin.
+      const invitation = () => {
+        const { party } = Drive, { event } = party;
+        const badge = () => {
+          ctx.clearRect(0, 0, 1280, 720); Drive.drawInvite(Drive.t);
+          return ctx.getImageData(568, 203, 144, 125).data;
+        };
+        const full = badge();
+        party.event = { ...event, icon() {} };
+        const empty = badge();
+        party.event = event;
+        let pixels = 0, shape = 0;
+        for (let k = 0; k < full.length; k += 4) {
+          const d = Math.abs(full[k] - empty[k]) + Math.abs(full[k + 1] - empty[k + 1]) + Math.abs(full[k + 2] - empty[k + 2]);
+          if (d > 48) { pixels++; shape += k; }
+        }
+        return pixels > 1000 ? shape : 0;
+      };
       let songs = 0, notes = 0;
       const sing = Snd.birthday, note = Snd.birthdayAt;
       Snd.init = () => {}; // gerçek ses aygıtını açmadan klavye ve dokunma dinleyicilerini kullan
@@ -478,7 +496,7 @@ const GROUPS = {
           q.files = [event.sayInvite || G.FRIENDS[host].sayBday, event.sayAct, event.sayHint, event.sayAll, event.sayHere, event.sayClose];
           T.said.length = 0;
           for (let n = 0; n < 60; n++) T.step();
-          q.card = print(() => Drive.drawInvite(Drive.t), 568, 203, 144, 125);
+          q.card = invitation();
           if (mode === 'dokun') tap(640, 250);
           if (mode === 'tus') key(' ');
           q.skip = mode === 'izle' ? !Drive.inviteSkip : Drive.inviteSkip;
@@ -487,6 +505,14 @@ const GROUPS = {
           q.n = JSON.parse(localStorage.getItem('cade-party')).n;
           q.lit = End.candles;
           q.before = picture();
+          if (mode === 'dokun' && event.id === 'bahce') {
+            const benek = End.guests.find(g => g.kind === 'inek');
+            benek.look.hat = 1;
+            tap(benek.x, benek.y - 44);
+            for (let n = 0; n < 18; n++) T.step();
+            tap(benek.x + 52, 472); // tacı sulama kabının önüne sıçradı
+            q.hat = benek.hop > 80 && End.phase === 'cake';
+          }
           const t = End.t;
           key('Enter', true);
           if (mode === 'dokun' && i) {
@@ -595,6 +621,7 @@ const GROUPS = {
       const tag = q.mode + ' ' + q.id, b = q.id === 'dogum', idle = q.mode === 'izle';
       check(tag + ' davet ve varış aynı, sıra bir ilerledi', q.id === ids[j % 6] && q.invite === q.files[0] && q.skip && q.arrived && q.friends && q.n === j + 1, q);
       if (q.mode === 'dokun' && !b) check(tag + ' araba kornası gösteriyi başlatmaz', q.car, q.car);
+      if (q.mode === 'dokun' && q.id === 'bahce') check('zıplayan arkadaşın tacı gösteriyi başlatmaz', q.hat, q.hat);
       if (q.mode === 'dokun' && q.id === 'piknik') {
         check('zıplayan Benek’in gözüne dokununca Benek ses verir', q.jump, q.jump);
         check('büyüyen ördek arabanın gözünden korna çalar', q.bigCar, q.bigCar);

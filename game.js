@@ -11589,7 +11589,7 @@ const End = {
   guestAt(p) {
     let best = null, bd = 1e9;
     const bub = this.phase === 'thanks' || this.phase === 'free';
-    const overShow = this.phase === 'song' && this.onStage(p);
+    const overShow = this.onStage(p);
     const tools = this.guests.map(g => Story.call(Orkestra, 'toolDist', g, p)), onTool = tools.some(d => d < 1e9);
     for (const g of this.guests) {
       if (g.state !== 'land') continue;
