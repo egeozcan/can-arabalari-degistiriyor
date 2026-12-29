@@ -11437,6 +11437,14 @@ const End = {
     const pts = [heldBalloonPt(this.host, mood), { x: F.arm[0] - 8, y: F.top - 150 }, { x: F.arm[0] + 52, y: F.top - 180 }];
     return pts.some(q => Math.hypot(p.x - (HOST.x + q.x * s), p.y - (y0 + q.y * s)) < 45);
   },
+  // Gösterinin sol alt köşesi arabayla komşu. Yüzün ve şapkanın yüksekliği araca göre değişir.
+  eventAt(p) {
+    if (p.x < 300 || p.x > 1100 || p.y < 105 || p.y > 480) return false;
+    if (p.x > this.carX + 140) return true;
+    const eye = carAnchor(car, this.carX, PARTY_CAR.y, PARTY_CAR.s, 'eye');
+    const top = carTop(car, this.carX, PARTY_CAR.y, PARTY_CAR.s);
+    return p.y < eye.y - 36 && (Math.abs(p.x - top.x) > 54 || p.y < top.y - 12);
+  },
   draw() {
     const t = this.t, theme = this.event.id === 'yildiz' ? 'gece' : Drive.theme;
     const cam = this.cam;
@@ -11612,10 +11620,8 @@ const End = {
       this.cakeTap(); ding(CAKE.x, 260); return;
     }
     for (const b of this.balloons) if (Math.hypot(p.x - b.x, p.y - b.y) < 50) { this.popBalloon(b); ding(b.x, b.y); return; }
-    // Ön plandaki arkadaşlara ve balonlara öncelik ver. Sol altta büyük araçların yüzüne de yer bırak.
-    if (this.playingEvent && p.x > (p.y > 350 ? 370 : 300) && p.x < 1100 && p.y > 105 && p.y < 480) {
-      this.playEvent(p.x, p.y); return;
-    }
+    // Ön plandaki arkadaşlara ve balonlara öncelik ver.
+    if (this.playingEvent && this.eventAt(p)) { this.playEvent(p.x, p.y); return; }
     this.honkCar();
   },
   key(e) {
@@ -11778,6 +11784,7 @@ window.__game = { get scene() { return scene; }, Title, Garage, WheelStudio, Dri
   // n misafirli, rastgele görünüşlü bir partiye atla
   party(n = 4) {
     Drive.party = nextParty();
+    if (Story.cake) Story.cake.birthday = Drive.party.event === BIRTHDAY;
     Drive.party.guests = Drive.party.guests.slice(0, n);
     Drive.tower = Drive.party.guests.map(k => { const r = newRider(k); r.look.hat = Math.random() < 0.5 ? pick(MAGIC_HATS) : 2;
       if (Math.random() < 0.5) r.look.mud.push({ u: 0.2, v: 0, r: 18 }); if (Math.random() < 0.5) r.look.balloon = '#ff6fb5';

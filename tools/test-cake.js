@@ -436,6 +436,12 @@ const GROUPS = {
         for (const type of ['pointerdown', 'pointerup']) cv.dispatchEvent(new PointerEvent(type,
           { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
       };
+      const tapAboveCar = (x, y) => {
+        const { body, wheels, hat } = G.car;
+        Object.assign(G.car, { body: 0, wheels: 0, hat: 0, honkT: 0 });
+        tap(x, y);
+        Object.assign(G.car, { body, wheels, hat });
+      };
       const until = (done, max, each = () => {}) => {
         for (let i = 0; i < max * 60; i++) {
           if (done()) return;
@@ -493,7 +499,10 @@ const GROUPS = {
             Object.assign(G.car, { body, wheels, honkT: 0 });
           }
           q.held = End.phase === 'cake';
-          if (mode === 'dokun') tap(i ? 560 + (event.guideX || 0) : 1000, i ? 185 : 390); // gösteren el de hedef
+          if (mode === 'dokun') {
+            if (event.id === 'yelken') tapAboveCar(366, 360); // teknenin sol kenarı
+            else tap(i ? End.guideX : 1000, i ? 185 : 390); // gösteren el de hedef
+          }
           if (mode === 'tus') key(['Enter', ' ', 'a'][i % 3]);
           if (mode === 'izle') until(() => End.phase !== 'cake', 12);
           q.start = End.phase === 'blow' && !End.candles;
@@ -523,6 +532,11 @@ const GROUPS = {
           if (mode !== 'izle') {
             for (let n = 0; n < 24; n++) { mode === 'dokun' ? tap(560, 330) : key('Enter'); T.step(n % 5 === 0); }
             q.extra = End.actionAt === start && End.extraAt >= start && !End.again.visible;
+          }
+          if (mode === 'dokun' && event.id === 'piknik') {
+            until(() => End.t - start >= 4.2, 4);
+            tapAboveCar(360, 402); // ilk tabaktaki çileğin sol kenarı
+            q.berry = End.extraAt === End.t && !G.car.honkT;
           }
           until(() => End.phase === 'cheer', 9);
           if (q.starsBefore !== undefined) q.balloonStar = End.stars === q.starsBefore + 1;
@@ -564,6 +578,7 @@ const GROUPS = {
       const tag = q.mode + ' ' + q.id, b = q.id === 'dogum', idle = q.mode === 'izle';
       check(tag + ' davet ve varış aynı, sıra bir ilerledi', q.id === ids[j % 6] && q.invite === q.files[0] && q.skip && q.arrived && q.friends && q.n === j + 1, q);
       if (q.mode === 'dokun' && !b) check(tag + ' araba kornası gösteriyi başlatmaz', q.car, q.car);
+      if (q.mode === 'dokun' && q.id === 'piknik') check('çileğin kenarı da zıplatır', q.berry, q.berry);
       check(tag + ' resim ve hareket', q.card && q.before && q.mid && q.before !== q.mid, q);
       if (idle && !b) check(tag + ' nesne hareket eder ve ek dokunuşa tepki verir',
         q.frames.every(Boolean) && new Set(q.frames).size === 3, q.frames);
@@ -621,6 +636,13 @@ const GROUPS = {
     await page.evaluate(() => __game.go(__game.End));
     const wrap = await resume();
     check('sayaç sarınca iki sıra da doğru', wrap.join() === 'yelken,inek', wrap);
+    await resume('{"n":5,"v":1}');
+    const shortcut = await page.evaluate(() => {
+      const { End, Story } = __game;
+      __game.go(End); __game.party(); // yıldız gecesinden sonraki doğum gününe atla
+      return [End.event.id, End.candles, Story.cake.birthday];
+    });
+    check('bitiş kısayolunda ikram da yeni davete uyar', shortcut.join() === 'dogum,true,true', shortcut);
     const blocked = await open(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('kapalı'); } }); });
     const seq = await blocked.evaluate(() => {
       const { Drive, End, ANIMALS } = __game, cycle = [];
