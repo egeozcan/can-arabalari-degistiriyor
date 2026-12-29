@@ -406,14 +406,14 @@ const GROUPS = {
       for (const k of ['yilan', 'kedi', 'copadam', 'daginik', 'nokta']) {
         T.clean(); T.put(k); T.race(2, { layout: 1 }, () => Drive.dist > 1500); T.run(1); const b = __game.czBody(Doodle.me); out.left.push([k, Doodle.x - b.w * Doodle.k / 2, Doodle.x + b.w * Doodle.k / 2, Math.round(b.w * Doodle.k)]);
       }
-      const r0 = Doodle.me.r; T.race(2, { layout: 1 }, () => T.seek('banana') && Drive.offRider && Drive.offRider.st > 0.6); out.banana = [r0, !!Drive.offRider, Doodle.x, Doodle.hover, Doodle.cushion(0.6)];
-      // eskiler yol kenarında: durak, kapı, gösteri, macera ve tepsilerden uzakta
-      for (let i = 0; i < 24; i++) {
-        T.clean(); T.put('kedi', 'yilan', 'harf', 'gunes', 'direk'); __game.race(4 + i % 6, { layout: 1 + i % 6 }); const l = LAYOUT(Story.layout), xs = Doodle.fans.map(q => q.x);
-        out.fans.push([Doodle.fans.length, xs.every((x, j) => xs.every((y, m) => j === m || Math.abs(x - y) > 2000)), xs.every(x => l.stops.every(q => Math.abs(q - x) >= 480) && (x < Story.epX - 500 || x > Story.epX + 1700)), !Doodle.fans.some(q => q.d === Doodle.me)]);
+      const r0 = Doodle.me.r; T.race(2, { surpriz: ['banana'] }, () => T.seek('banana') && Drive.offRider && Drive.offRider.st > 0.6); out.banana = [r0, !!Drive.offRider, Doodle.x, Doodle.hover, Doodle.cushion(0.6)];
+      // eskiler yol kenarında: hep bekleyen bir arkadaşın yanında, aynı anda en çok biri; oyunların, tepsilerin ve maceranın yanında değil
+      for (let i = 0; i < 12; i++) {
+        T.clean(); T.put('kedi', 'yilan', 'harf', 'gunes', 'direk'); let most = 0, alone = true;
+        T.race(4 + i % 6, {}, () => { const on = Doodle.fans.filter(q => q.sx > 0 && q.sx < 1280 && Drive.startT <= 0); most = Math.max(most, on.length); if (on.some(q => Story.act.k !== 'f' && q.sx > 700)) alone = false; return Drive.finished; });
+        out.fans.push([Doodle.fans.length, Doodle.fans.every(q => q.o.type === 'stop' && Math.abs(q.x - q.o.x) < 300), most <= 1 && alone, !Doodle.fans.some(q => q.d === Doodle.me)]);
       }
-      function LAYOUT(n) { return __game.LAYOUTS[n]; }
-      T.clean(); T.put('kedi', 'harf'); T.race(2, { layout: 1 }, () => Doodle.fans[0].sx < 700); const f = Doodle.fans[0], add = Drive.addStar; let stars = 0; Drive.addStar = (x, y) => { if (y === 340) stars++; }; Drive.doHonk(); const paid = stars; T.until(() => f.sx < 450); T.step(true); Drive.click({ x: f.sx, y: 366 }); out.cheer = [paid, stars, f.hv]; Drive.addStar = add;
+      T.clean(); T.put('kedi', 'harf'); T.race(2, { layout: 1 }, () => Doodle.fans.length && Doodle.fans[0].sx < 700); const f = Doodle.fans[0], add = Drive.addStar; let stars = 0; Drive.addStar = (x, y) => { if (y === 340) stars++; }; Drive.doHonk(); const paid = stars; T.until(() => f.sx < 450); T.step(true); Drive.click({ x: f.sx, y: 366 }); out.cheer = [paid, stars, f.hv]; Drive.addStar = add;
       // hata: Çizgiş ölür, tutulan sahne ve yarış sürer
       const u = Doodle.update, err = console.error; console.error = () => {}; T.race(4, { ep: 'A' }, () => Story.hold); Doodle.update = () => { throw new Error('deneme'); }; T.step(true); Doodle.update = u; console.error = err;
       out.dead = [Doodle.dead, Doodle.on, Story.hold, Raccoon.dead]; T.until(() => __game.scene !== Drive, 200); out.party = __game.scene === __game.End; return out;
@@ -441,17 +441,17 @@ const GROUPS = {
       }
       T.clean(); T.put('nokta'); T.race(2, { layout: 1 }, () => Drive.dist > 700); Drive.lane = 0; T.run(1); for (const dx of [-38, 38]) { Doodle.act = null; T.run(1); Doodle.act = null; const c = on(); Drive.click({ x: c.x + dx, y: c.y }); out.top.push(!!Doodle.act); } return out; // en üst şeritte yukarısı yok: parmağa göre geniş
     }), p3.evaluate(() => { // ilk kendi Çizgiş'i, ilk rampadan sonra bir kez el sallar
-      const { Doodle, Drive, Story } = __game, out = {}, wave = (ramp, f = () => {}) => { let n = 0, was = false; T.race(2, { layout: 1 }, () => { if (ramp) T.seek('ramp'); f(); const on = Doodle.waveT > 0; if (on && !was) { n++; out.at = Drive.t; out.hold = Story.hold; } was = on; if (on) Drive.draw(); return false; }, 60); return n; };
+      const { Doodle, Drive, Story } = __game, out = {}, wave = (ramp, f = () => {}) => { let n = 0, was = false; T.race(2, { layout: 1 }, () => { if (ramp) T.seek('ramp'); f(); const on = Doodle.waveT > 0; if (on && !was) { n++; out.at = Drive.t; out.hold = Story.hold; } was = on; if (on) Drive.draw(); return false; }, 90); return n; };
       T.clean(); out.potato = wave(true); T.clean(); T.put('kedi'); out.first = wave(true); out.when = out.at; out.saved = JSON.parse(localStorage.getItem('cade-cizgis')).waved; Doodle.load(); out.second = wave(true); T.clean(); T.put('kedi'); out.passive = wave(false);
       T.clean(); T.put('kedi'); let poked = false; out.poked = wave(true, () => { if (!poked && Drive.dist > 600) { poked = true; Drive.click({ x: Doodle.x, y: Doodle.y - Doodle.z - Doodle.hover - 34 }); } });
       // ses "Rokete bas" derken 👆 Çizgiş'i göstermez; bitişte arabanın arkasına toslar
-      out.hints = [0, 0, 0]; for (let i = 0; i < 6; i++) { T.clean(); T.put('kedi'); Drive.gasHinted = false; let gas = 0, hand = 0; T.race(2, {}, () => { const a = Drive.gasHintT > 0, b = Doodle.waveT > 0; gas += a; hand += b; out.hints[2] += a && b; return false; }); out.hints[0] += gas > 0; out.hints[1] += hand > 0; if (Doodle.bonk) out.bonk = (out.bonk || 0) + 1; }
+      out.hints = [0, 0, 0]; for (let i = 0; i < 6; i++) { T.clean(); T.put('kedi'); let gas = 0, hand = 0; T.race(4, {}, () => { const a = !!Story.act && Story.act.k === 'z', b = Doodle.waveT > 0; gas += a; hand += b; out.hints[2] += a && b; return false; }); out.hints[0] += gas > 0; out.hints[1] += hand > 0; if (Doodle.bonk) out.bonk = (out.bonk || 0) + 1; }
       return out;
     })]);
     for (const [k, a, b, wide] of r.left) check(`${k} yolda: ▲’nın sağında, kulenin solunda`, a >= 138 && b < 250, [a, b, wide]);
     check('geniş yılan yolda ~100 px', r.left[0][3] > 92, r.left[0]);
     check('muzdan düşen arkadaşın altına koşar', r.banana[0] === 1 && r.banana[1] && r.banana[2] < 170 && r.banana[3] < 20 && r.banana[4] === 40, r.banana);
-    check('yol kenarındakiler: iki üç eski, seyrek, duraklardan ve maceradan uzakta', r.fans.every(q => q[0] >= 2 && q[1] && q[2] && q[3]), r.fans);
+    check('yol kenarındakiler: iki üç eski, teker teker, hep bir arkadaşın yanında', r.fans.every(q => q[0] >= 2 && q[1] && q[2] && q[3]), r.fans);
     check('korna ve dokunuş onları sevindirir, bir kez yıldız', r.cheer.join() === '1,1,520', r.cheer);
     check('hata: yalnız Çizgiş durur, sahne ve yarış sürer', r.dead.join() === 'true,false,true,false' && r.party, [r.dead, r.party]);
     for (const k of ['tirtil', 'uzun', 'top', 'minik']) {
