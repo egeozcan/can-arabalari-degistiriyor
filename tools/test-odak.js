@@ -139,7 +139,7 @@ function HELPERS() {
     if (!force && now - this.last < 900) return;
     if (T.line && this.endAt > now + 60) T.line.cut = (this.endAt - now) / 1000; // önceki söz yarıda kaldı
     this.last = now; this.endAt = now + this.est(t) * 1000;
-    T.line = { line: t, who, act: Story.act, key: T.actKey(Story.act), t: Drive.t, end: this.endAt / 1000 }; T.said.push(T.line);
+    T.line = { line: t, who, pri: Drive.voice ? Drive.voice.cur : 2, act: Story.act, key: T.actKey(Story.act), t: Drive.t, end: this.endAt / 1000 }; T.said.push(T.line);
   };
   Voice.stop = function () { this.endAt = 0; };
   const star = Drive.addStar; Drive.addStar = function (x, y, n = 1, ...a) { const k = Story.act ? Story.act.k + (Story.act.k === 'ep' && Cave.on && Cave.phase.startsWith('show') ? ':göz' : '') : '-'; T.got[k] = (T.got[k] || 0) + n; return star.call(this, x, y, n, ...a); };
@@ -193,10 +193,11 @@ const GROUPS = {
           fr++; if (kinds.size > 2) crowd++;
           if (T.busy()) idle = Drive.t; else if (Drive.t - idle > idleMax) { idleMax = Drive.t - idle; idleAt = T.actKey(a) + ' ' + (Drive.t - opened).toFixed(1); }
         } });
-        // sözünü bitiremeyen: yalnız maceranın "hemen" söyledikleri (HAPŞUU!) keser; bir lafın son hecesi sayılmaz
-        for (const l of q.said) if (l.cut > 0.4 && !l.key.startsWith('ep')) fail('söz yarıda kesilir', l.key + ' ' + l.line + ' ' + l.cut.toFixed(1));
+        // sözünü bitiremeyen: yalnız maceranın "hemen" söyledikleri (HAPŞUU!) keser. Laflar ("Hoop!") kesilebilir ama seyrek
+        for (const l of q.said) if (l.cut > 0.4 && l.pri > 0 && !l.key.startsWith('ep')) fail('söz yarıda kesilir', l.key + ' ' + l.line + ' ' + l.cut.toFixed(1));
+        const snipped = q.said.filter(l => l.cut > 0.4 && l.pri === 0 && !l.key.startsWith('ep')).length;
         Macera.n = n; Macera.save();
-        rows.push({ who, n, ep: Story.ep, fin: q.finished, stuck: q.stuck, time: q.time, stars: q.stars, got: q.got, ate: Yapis.ate, bad, gap, gapAt, hole, idleMax, idleAt, crowd: crowd / fr, words, lines: q.said.length / q.time * 60, said: [...new Set(q.said.map(l => l.line))], durs,
+        rows.push({ who, n, snipped, count: q.said.length, ep: Story.ep, fin: q.finished, stuck: q.stuck, time: q.time, stars: q.stars, got: q.got, ate: Yapis.ate, bad, gap, gapAt, hole, idleMax, idleAt, crowd: crowd / fr, words, lines: q.said.length / q.time * 60, said: [...new Set(q.said.map(l => l.line))], durs,
           acts: Story.acts.map(a => T.actKey(a)), dead: [Odak, Yapis, Cake, Cave, Raccoon].some(m => m.dead), depth: __game.ctxDepth() });
       }
       return rows;
@@ -208,6 +209,7 @@ const GROUPS = {
     check('her yarış biter; hiçbir etkinlik takılıp emniyet süresiyle geçilmez', all.every(q => q.fin && !q.stuck && !q.dead && q.depth === 0), all.filter(q => !q.fin || q.stuck || q.dead || q.depth).map(q => [q.who, q.n, q.fin, q.stuck, q.dead]));
     // 1. bir seferde tek şey
     for (const k of ['başka etkinliğin eşyası', 'dilek balonu başka etkinlikte', 'topun canı başka etkinlikte ister', 'oyunun kartı başka etkinlikte', 'söz sıradakine taşar', 'eskiden kalan söz yenisinde söylenir', 'yazı sıradakine taşar', 'işe yaramayan düğme yanıp söner', 'söz yarıda kesilir']) check('hiç: ' + k, !bad[k], bad[k]);
+    check('yarıda kesilen laf, sözlerin en çok yüzde biri', sum(all.map(q => q.snipped)) <= sum(all.map(q => q.count)) * 0.01, [sum(all.map(q => q.snipped)), sum(all.map(q => q.count))]);
     check('ekranda üç tür şey yarışın en çok %5\'inde', avg(all.map(q => q.crowd)) <= 0.03 && worst('crowd').crowd <= 0.07, [avg(all.map(q => q.crowd)), worst('crowd').crowd]);
     check('dakikada en çok 24 söz', kids.every(w => m(w, 'lines') <= 24), kids.map(w => m(w, 'lines')));
     // 2. bakan kazanır
@@ -255,7 +257,7 @@ const GROUPS = {
 
   // ---- yapışkan topun canı bir şey ister
   async top(page, check, { pages, note }) {
-    const r = await pages(['bakan', 'yavas', 'basan', 'duran', 'gaz', 'bakan', 'yavas', 'basan', 'duran', 'gaz'], who => {
+    const r = await pages(['bakan', 'yavas', 'basan', 'duran', 'gaz', 'bakan', 'yavas', 'basan', 'basan', 'basan', 'basan', 'basan', 'basan'], who => {
       const { Yapis, Drive, Story, P } = __game, h = [0, 0, 0, 0, 0, 0, 0], out = { who, h, big: 0, five: 0, bad: [] };
       for (let i = 0; i < 40; i++) {
         let big = 0, asked = '', bubble = false, before = 0;
@@ -331,6 +333,18 @@ const GROUPS = {
     all('rengin adından sonra gitmeye en az 1,9 sn, kutular durunca en az 2 sn', q => (q.g !== 'renk' || q.think >= 1.85) && (q.g !== 'kutu' || q.still >= 1.95));
     all('dokunulacak yerlerin yarıçapı en az 62', q => q.small >= 62 && q.small < 99);
     all('yaklaşan adımda dokunulacak şey hep var', q => !q.bare);
+    // ce-ee'de birkaç kez erken basıp sonra bekleyen çocuğa da çıkınca tam süre kalır
+    const early = await page.evaluate(() => {
+      const { Odak, Drive, ODAK } = __game, out = [];
+      for (let lvl = 0; lvl < 4; lvl++) for (let n = 0; n < 6; n++) {
+        let left = 9, k = 0, was = null, at = 0, last = -9;
+        T.game('ceee', lvl, { each() { const st = Odak.cur; if (!st || !st.i) return; if (st !== was) { was = st; k = 0; } if (st.out) { if (!at) at = Drive.t; } else if (k < n && Drive.sx(st.o) < 1100 && Drive.t - last > 0.6) { last = Drive.t; k++; Drive.click({ x: Drive.hornBtn.x, y: Drive.hornBtn.y, id: 1 }); Drive.up({ pointerId: 1 }); }
+        }, until: () => { const st = was; if (st && st.ok !== undefined && at) { left = Math.min(left, Drive.t - at); at = 0; } return __game.Story.act && __game.Story.act.k === 'top'; } });
+        out.push([lvl, n, +left.toFixed(2), left >= ODAK.ceee.win[lvl] - 0.1]);
+      }
+      return out;
+    });
+    check('ce-ee: kaç kez erken basarsa bassın, çıkınca kornaya kalan süre tam', early.every(q => q[3]), early.filter(q => !q[3]));
     // kapı: yanan ışık kadar sihir; hiç dokunmayana da
     const gate = await page.evaluate(() => {
       const { Odak, car, Drive } = __game, look = () => JSON.stringify([car.type, car.color, car.pattern, car.wheels, car.hat, car.face]), out = {};

@@ -8191,12 +8191,14 @@ const GAMES = {
       if (O.trot > 0 && dx < 800) { const was = O.trot; O.trot -= dt; o.x += Drive.speed * dt; dx = o.x - cx; if (Math.floor(was * 2.5) !== Math.floor(O.trot * 2.5)) Snd.hop(); }
       st.shy = Math.max(0, st.shy - dt);
       if (dx > C.hop + 40) o.y += (LANES[Drive.lane] - o.y) * Math.min(1, dt * 5); // çocuk nereye giderse önüne geçer
+      const roll = () => { const d = Drive.speed * dt; o.x += d; if (O.gate && st.i === O.n - 1) { O.gate.x += d; O.a.x1 += d; } dx = o.x - cx; }; // çalı arabayla birlikte yuvarlanır
       if (st.out) {
-        st.outT += dt; if (dx < 960) Drive.hornBtn.pulse = true;
+        st.outT += dt; if (st.i && dx < C.hop + (C.win[O.lvl] - st.outT) * C.v) roll(); // geç çıktıysa da kornaya kalan süre tam olsun
+        if (dx < 960) Drive.hornBtn.pulse = true;
         if (!st.said && dx < 960) { st.said = true; animalSound(o.kind); comic(ANIMAL_TXT[o.kind], Drive.sx(o) - 40, o.y - 190, '#fff', 54); }
       } else {
         for (const d of [860, 740].slice(0, Math.min(2, O.lvl))) if (dx < d && !(st.shook & d)) { st.shook |= d; o.sq = 0.7; Snd.noise(0.2, { freq: 2600, vol: 0.12 }); } // yalancı hışırtı
-        if (dx <= at && st.hold < C.hold) { const d = Drive.speed * dt; st.hold += dt; o.x += d; if (O.gate && st.i === O.n - 1) { O.gate.x += d; O.a.x1 += d; } dx = o.x - cx; } // çalı arabayla birlikte yuvarlanır
+        if (dx <= at && st.hold < C.hold) { st.hold += dt; roll(); }
         if (dx <= at + 6 && O.quiet >= C.quiet) {
           st.out = st.said = true; o.sq = -0.6; Snd.squeak(); comic('CE-EE!', Drive.sx(o), o.y - 190, '#ffe14d', 72);
           Drive.voice.say('Ce-ee!', 2, { ttl: 0.4, who: o.kind });
@@ -10462,7 +10464,7 @@ const Drive = {
   drawKeys(t) {
     const a = Story.act;
     if (touchUsed || !a || this.finished || this.startT > 0 || a.k === 'f' || a.k === 's' || a.t > 7 || Story.hold || (Story.race > 3 && !(a.k === 'g' && Odak.fresh))) return;
-    const use = Story.use, w = use === 'L' ? 104 : 96, x = 640 - w / 2, y = a.k === 'g' ? 186 : 84, k = clamp(a.t * 5, 0, 1) * clamp((7 - a.t) * 4, 0, 1);
+    const use = Story.use, w = use === 'L' ? 104 : 96, C = ODAK.card, x = a.k === 'g' ? C.x - C.w / 2 - 14 - w : 640 - w / 2, y = a.k === 'g' ? C.y - 21 : 84, k = clamp(a.t * 5, 0, 1) * clamp((7 - a.t) * 4, 0, 1);
     const key = (x0, w0, f) => { const down = Math.max(0, Math.sin(t * 5 + x0)) * 4; box(x0, y + down, w0, 42, 10, '#fff', OUT, 4); f(x0 + w0 / 2, y + 22 + down); };
     ctx.save(); ctx.globalAlpha = k;
     if (use === 'L') { key(x, 48, (q, r) => text('▲', q, r, 26, OUT)); key(x + 56, 48, (q, r) => text('▼', q, r, 26, OUT)); }
