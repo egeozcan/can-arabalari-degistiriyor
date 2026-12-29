@@ -11441,18 +11441,47 @@ const End = {
     const pts = [heldBalloonPt(this.host, mood), { x: F.arm[0] - 8, y: F.top - 150 }, { x: F.arm[0] + 52, y: F.top - 180 }];
     return pts.some(q => Math.hypot(p.x - (HOST.x + q.x * s), p.y - (y0 + q.y * s)) < 45);
   },
-  // Köşede çilekle şapka yan yana gelebilir. Yalnız oraya dokunulunca arabanın o pikselini çiz.
-  eventAt(p) {
-    if (p.x < 300 || p.x > 1100 || p.y < 105 || p.y > 480) return false;
-    if (p.x > this.carX + 160 || p.y < 240) return true;
-    if (!this.carPixel) this.carPixel = czCanvas(1, 1, { willReadFrequently: true })[1];
-    const main = ctx;
+  onStage(p) {
+    return this.playingEvent && p.x >= 300 && p.x <= 1100 && p.y >= 105 && p.y <= 480;
+  },
+  // Hareketli şeklin gösteriyle kesiştiği yerde yalnızca dokunulan pikseli çiz.
+  paintedAt(p, draw) {
+    const main = ctx, depth = ctxDepth;
+    if (!this.hitPixel) {
+      this.hitPixel = czCanvas(1, 1, { willReadFrequently: true })[1];
+      // Story.safe içindeki çizimlerde de aynı save/restore sayacı çalışsın.
+      this.hitPixel.save = main.save; this.hitPixel.restore = main.restore;
+    }
     try {
-      ctx = this.carPixel;
+      ctx = this.hitPixel;
       ctx.clearRect(0, 0, 1, 1);
-      drawCar(car, this.carX - p.x + 0.5, PARTY_CAR.y - p.y + 0.5, PARTY_CAR.s, { t: this.t });
-      return ctx.getImageData(0, 0, 1, 1).data[3] < 128;
-    } finally { ctx = main; }
+      ctx.save(); ctx.translate(0.5 - p.x, 0.5 - p.y);
+      draw();
+      return ctx.getImageData(0, 0, 1, 1).data[3] >= 128;
+    } finally {
+      while (ctxDepth > depth) ctx.restore();
+      ctx = main;
+    }
+  },
+  drawPartyCar(noHat = false) {
+    const cp = Cake.wheels && Story.call(Cake, 'pose', Cake.wheels, true); // araba da pastanın tadını alır
+    ctx.save(); ctx.translate(this.carX, PARTY_CAR.y); if (cp) Cake.stand(cp); Orkestra.stand('araba');
+    drawCar(car, 0, 0, PARTY_CAR.s, { t: this.t, noHat }); ctx.restore();
+  },
+  drawLanded(g, pass) {
+    const t = this.t, beat = this.phase === 'song' ? Math.abs(Math.sin(this.pt * Math.PI / 0.24)) * 14 : 0;
+    const step = clamp(g.stepT / 0.3, 0, 1) * clamp((2.2 - g.stepT) / 0.3 + 1, 0, 1);
+    const sc = PARTY_SC * (1 + step * 0.1);
+    if (pass === 'skip') ell(g.x, g.y + step * 22 + 2, 50, 10, 0, 'rgba(0,0,0,0.2)');
+    ctx.save(); ctx.translate(g.x + step * 10, g.y + step * 22 - g.hop - beat); Orkestra.stand(g.kind); ctx.scale(-sc * (g.turn || 1), sc);
+    const tp = Story.call(Cake, 'pose', g), mood = tp && tp.mood || g.mood; // tadım: duruşu ve yüzü pastadan
+    if (tp) Cake.stand(tp);
+    const [sway, tilt] = Story.call(Orkestra, 'dance', g) || [0, 0]; ctx.translate(0, sway); ctx.rotate(tilt); // bandoda: dansı ve çalgısı
+    drawFriend(g.kind, t + g.home.x, g.look, g.sing > 0 ? 'yay' : mood, 'idle', 4, true,
+      { cake: g.cake && mood === 'idle', balloon: pass, arms: Story.call(Orkestra, 'arms', g) });
+    if (pass === 'skip') Story.call(Orkestra, 'drawInst', g, t);
+    if (pass === 'skip' && (g.stache || tp)) Story.call(Cake, 'face', FRIENDS[g.kind], g);
+    ctx.restore();
   },
   draw() {
     const t = this.t, theme = this.event.id === 'yildiz' ? 'gece' : Drive.theme;
@@ -11470,23 +11499,9 @@ const End = {
     if (this.playingEvent) this.drawEvent(t); else this.drawCake(t);
     Story.party('partyDraw', 'back', t);
     // misafirler (yerdekiler), yüzleri pastaya dönük
-    const beat = this.phase === 'song' ? Math.abs(Math.sin(this.pt * Math.PI / 0.24)) * 14 : 0;
     const landed = this.guests.filter(g => g.state === 'land').sort((a, b) => a.y - b.y);
     // önce herkesin balonu (aynalı oldukları için balon soldaki arkadaşın başının üstüne düşer, arkasında kalsın)
-    for (const pass of ['only', 'skip']) for (const g of landed) {
-      const step = clamp(g.stepT / 0.3, 0, 1) * clamp((2.2 - g.stepT) / 0.3 + 1, 0, 1);
-      const sc = PARTY_SC * (1 + step * 0.1);
-      if (pass === 'skip') ell(g.x, g.y + step * 22 + 2, 50, 10, 0, 'rgba(0,0,0,0.2)');
-      ctx.save(); ctx.translate(g.x + step * 10, g.y + step * 22 - g.hop - beat); Orkestra.stand(g.kind); ctx.scale(-sc * (g.turn || 1), sc);
-      const tp = Story.call(Cake, 'pose', g), mood = tp && tp.mood || g.mood; // tadım: duruşu ve yüzü pastadan
-      if (tp) Cake.stand(tp);
-      const [sway, tilt] = Story.call(Orkestra, 'dance', g) || [0, 0]; ctx.translate(0, sway); ctx.rotate(tilt); // bandoda: dansı ve çalgısı
-      drawFriend(g.kind, t + g.home.x, g.look, g.sing > 0 ? 'yay' : mood, 'idle', 4, true,
-        { cake: g.cake && mood === 'idle', balloon: pass, arms: Story.call(Orkestra, 'arms', g) });
-      if (pass === 'skip') Story.call(Orkestra, 'drawInst', g, t);
-      if (pass === 'skip' && (g.stache || tp)) Story.call(Cake, 'face', FRIENDS[g.kind], g);
-      ctx.restore();
-    }
+    for (const pass of ['only', 'skip']) for (const g of landed) this.drawLanded(g, pass);
     if (this.puddleT > 0) { const a = clamp(this.puddleT, 0, 1); ctx.globalAlpha = a; ctx.lineWidth = 4; ctx.strokeStyle = OUT; ell(HOST.x - 20, HOST.y + 4, 110, 18, 0, '#74c0fc', true); ell(HOST.x - 50, HOST.y, 40, 5, 0, 'rgba(255,255,255,0.6)'); ctx.globalAlpha = 1; }
     this.drawHost(t);
     for (const e of this.eggs || []) { // yumurta → çatlar → civciv zıplar
@@ -11503,9 +11518,7 @@ const End = {
     const ride = this.riding();
     ride.forEach((g, i) => { g.ly = towerH(ride, i); g.jy = car.hatLift * (0.5 + 0.3 * i) * 0.6; g.mood = this.phase === 'arrive' ? 'yay' : 'idle'; });
     ell(this.carX, PARTY_CAR.y + 2, 130, 16, 0, 'rgba(0,0,0,0.25)');
-    const cp = Cake.wheels && Story.call(Cake, 'pose', Cake.wheels, true); // araba da pastanın tadını alır
-    ctx.save(); ctx.translate(this.carX, PARTY_CAR.y); if (cp) Cake.stand(cp); Orkestra.stand('araba');
-    drawCar(car, 0, 0, PARTY_CAR.s, { t, noHat: ride.length > 0 }); ctx.restore();
+    this.drawPartyCar(ride.length > 0);
     drawTower(car, this.carX, PARTY_CAR.y, PARTY_CAR.s, ride, { t });
     // havada takla atanlar
     for (const g of this.guests) if (g.state === 'fly') {
@@ -11576,9 +11589,13 @@ const End = {
   guestAt(p) {
     let best = null, bd = 1e9;
     const bub = this.phase === 'thanks' || this.phase === 'free';
+    const overShow = this.phase === 'song' && this.onStage(p);
     const tools = this.guests.map(g => Story.call(Orkestra, 'toolDist', g, p)), onTool = tools.some(d => d < 1e9);
     for (const g of this.guests) {
       if (g.state !== 'land') continue;
+      if (overShow && Math.abs(p.x - g.x) < 120 && p.y > g.y - g.hop - 220) {
+        if (this.paintedAt(p, () => this.drawLanded(g, 'skip'))) return g;
+      }
       const d = Math.hypot(p.x - g.x, p.y - (g.y - this.guestTop(g) * 0.5));
       if (d < Math.max(70, this.guestTop(g) * 0.6) && d < bd) { bd = d; best = g; }
       if (bub && !g.heard) {
@@ -11630,7 +11647,9 @@ const End = {
     }
     for (const b of this.balloons) if (Math.hypot(p.x - b.x, p.y - b.y) < 50) { this.popBalloon(b); ding(b.x, b.y); return; }
     // Ön plandaki arkadaşlara ve balonlara öncelik ver.
-    if (this.playingEvent && this.eventAt(p)) { this.playEvent(p.x, p.y); return; }
+    if (this.onStage(p) && (p.x > this.carX + 210 || !this.paintedAt(p, () => this.drawPartyCar()))) {
+      this.playEvent(p.x, p.y); return;
+    }
     this.honkCar();
   },
   key(e) {

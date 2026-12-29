@@ -507,6 +507,14 @@ const GROUPS = {
           if (mode === 'izle') until(() => End.phase !== 'cake', 12);
           q.start = End.phase === 'blow' && !End.candles;
           q.wait = End.t - t;
+          if (mode === 'dokun' && event.id === 'piknik') {
+            const benek = End.guests.find(g => g.kind === 'inek');
+            until(() => End.phase === 'song', 2);
+            End.hop(benek); // arkadaşların sırası her yarışta değişebilir
+            until(() => End.pt > 0.34, 1);
+            tap(benek.x + 55, 477); // sıçrayışın tepesinde Benek’in gözü
+            q.jump = Orkestra.who === 'inek' && End.extraAt < 0;
+          }
           until(() => End.phase === 'song' && End.pt > 1, 3);
           if (mode === 'izle' && i) {
             // Saati sabit tut. Elden, parıltıdan veya nabızdan bağımsız olarak nesnenin kendisi hareket etmeli.
@@ -534,6 +542,15 @@ const GROUPS = {
             q.extra = End.actionAt === start && End.extraAt >= start && !End.again.visible;
           }
           if (mode === 'dokun' && event.id === 'piknik') {
+            // Art arda üç dokunuşta araba şişer. Büyüyen ördeğin gözü de kornayı çalar.
+            const duck = { body: 5, wheels: 1, hat: 0 };
+            for (let k = 0; k < 3; k++) {
+              for (let n = 0; n < 7; n++) T.step();
+              tapAboveCar(246, 541, duck);
+            }
+            for (let n = 0; n < 50; n++) T.step();
+            tapAboveCar(342, 425, duck);
+            q.bigCar = Orkestra.flop?.who === 'araba' && G.car.honkT > 0 && End.extraAt !== End.t;
             until(() => End.t - start >= 4.2, 4);
             tapAboveCar(360, 402, { body: 5, wheels: 1, hat: 1 }); // tacın yanındaki çileğin sol kenarı
             q.berry = End.extraAt === End.t && !G.car.honkT;
@@ -578,7 +595,11 @@ const GROUPS = {
       const tag = q.mode + ' ' + q.id, b = q.id === 'dogum', idle = q.mode === 'izle';
       check(tag + ' davet ve varış aynı, sıra bir ilerledi', q.id === ids[j % 6] && q.invite === q.files[0] && q.skip && q.arrived && q.friends && q.n === j + 1, q);
       if (q.mode === 'dokun' && !b) check(tag + ' araba kornası gösteriyi başlatmaz', q.car, q.car);
-      if (q.mode === 'dokun' && q.id === 'piknik') check('çileğin kenarı da zıplatır', q.berry, q.berry);
+      if (q.mode === 'dokun' && q.id === 'piknik') {
+        check('zıplayan Benek’in gözüne dokununca Benek ses verir', q.jump, q.jump);
+        check('büyüyen ördek arabanın gözünden korna çalar', q.bigCar, q.bigCar);
+        check('çileğin kenarı da zıplatır', q.berry, q.berry);
+      }
       check(tag + ' resim ve hareket', q.card && q.before && q.mid && q.before !== q.mid, q);
       if (idle && !b) check(tag + ' nesne hareket eder ve ek dokunuşa tepki verir',
         q.frames.every(Boolean) && new Set(q.frames).size === 3, q.frames);
