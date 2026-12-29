@@ -4317,7 +4317,7 @@ const Story = {
     let best = null, bd = Infinity;
     for (const o of this.targets) { const d = Math.hypot(p.x - o.x, p.y - o.y); if (d < o.r && d < bd) { bd = d; best = o; } }
     if (!best) return false;
-    this.input('tap');
+    if (!best.still) this.input('tap'); // still: göstergeye dokunmak yolda bir şey yapmak sayılmaz
     if (best.lane !== undefined) { if (best.lane !== Drive.lane) Drive.goLane(best.lane); else { Snd.click(); sparkle(p.x, p.y, 0.4, 4); } }
     if (best.f) this.safe(() => best.f(p), undefined, best.mod);
     return true;
@@ -8198,7 +8198,7 @@ const GAMES = {
         if (dx < 960) Drive.hornBtn.pulse = true;
         if (!st.said && dx < 960) { st.said = true; animalSound(o.kind); comic(ANIMAL_TXT[o.kind], Drive.sx(o) - 40, o.y - 190, '#fff', 54); }
       } else {
-        for (const d of [860, 740].slice(0, Math.min(2, O.lvl))) if (dx < d && !(st.shook & d)) { st.shook |= d; o.sq = 0.7; Snd.noise(0.2, { freq: 2600, vol: 0.12 }); } // yalancı hışırtı
+        if (st.shook < Math.min(2, O.lvl) && dx < [860, 740][st.shook]) { st.shook++; o.sq = 0.7; Snd.noise(0.2, { freq: 2600, vol: 0.12 }); } // yalancı hışırtı
         if (dx <= at && st.hold < C.hold) { st.hold += dt; roll(); }
         if (dx <= at + 6 && O.quiet >= C.quiet) {
           st.out = st.said = true; o.sq = -0.6; Snd.squeak(); comic('CE-EE!', Drive.sx(o), o.y - 190, '#ffe14d', 72);
@@ -8226,23 +8226,25 @@ const GAMES = {
 };
 
 const Odak = {
-  on: false, dead: false, level: undefined, nth: 0,
+  on: false, dead: false, level: undefined, nth: 0, played: [],
   // bu yarışın n oyunu. Yeniler teker teker, yazıldığı sırayla; hepsi görülünce en uzun süredir oynanmayan. Kutular Fındık'ın çalmadığı yarışta
   deal(n, f) {
     const order = ['balon', 'camur', 'kutu', 'rampa', 'ceee', 'iz', 'renk', 'muz'], seen = Macera.dealt('oyun').filter(g => order.includes(g));
-    const out = [].concat(f.oyun || []).slice(0, n); this.level = f.level; this.nth = 0;
+    const out = [].concat(f.oyun || []).slice(0, n); this.level = f.level; this.nth = 0; this.played = [];
     while (out.length < n) {
       const can = order.filter(g => !out.includes(g) && (g !== 'kutu' || Story.ep === 'B'));
       out.push(can.find(g => !Macera.times('oyun-' + g)) || can.sort((a, b) => seen.indexOf(a) - seen.indexOf(b))[0]);
     }
     return out;
   },
+  // yarış bitti: oynananlar görüldü. Yarıda bırakılan yarışta sayılmaz, bir dahaki sefere yine onlar gelir
+  count() { for (const g of this.played.splice(0)) { Macera.seen.oyun = Macera.dealt('oyun').filter(q => q !== g).concat(g); Macera.tick('oyun-' + g); } },
   toyOf(g) { return g ? GAMES[g].toy : ''; },
   start() { this.clear(); this.on = true; },
   stop() { if (this.a) Story.capV = 0; this.clear(); this.on = false; },
   clear() {
     Object.assign(this, { a: null, game: '', G: null, v: ODAK.v, lvl: 0, n: 0, steps: [], lit: 0, run: 0, glow: [0, 0, 0, 0], miss: false, gate: null, fresh: false, wash: false,
-      t: 0, cardT: 0, demo: 0, glad: 0, bub: 0, nod: 0, huh: 0, quiet: 0, trot: 0, wanted: -1, hot: null, boxes: null, tur: null, kinds: null, dino: null, ride: null, peel: null });
+      t: 0, cardT: 0, demo: 0, glad: 0, bub: 0, nod: 0, tap: 0, film: false, huh: 0, quiet: 0, trot: 0, wanted: -1, hot: null, boxes: null, tur: null, kinds: null, dino: null, ride: null, peel: null });
   },
   // sıradaki adım: arabanın daha geçmediği ilki
   get cur() { return this.steps.find(s => s.ok === undefined); },
@@ -8251,12 +8253,12 @@ const Odak = {
 
   // ---- yola döşer
   lay(a, x) {
-    const cx = Drive.dist + CARX, G = GAMES[a.game], key = 'oyun-' + a.game, fresh = !Macera.times(key), seen = Macera.dealt('oyun');
+    const cx = Drive.dist + CARX, G = GAMES[a.game], key = 'oyun-' + a.game, fresh = !Macera.times(key);
     this.clear();
     // ilk kez oynanan oyun birinci seviyeden zor başlamaz
     const lvl = this.level !== undefined ? this.level : Math.min(Macera[G.fam], fresh ? 1 : 3);
     Object.assign(this, { a, G, game: a.game, fresh, lvl, n: G.n || ODAK.n[lvl], v: G.v || ODAK.v, wash: this.nth++ > 0 });
-    Macera.seen.oyun = seen.filter(g => g !== a.game).concat(a.game); Macera.tick(key);
+    this.played.push(a.game);
     Story.capV = this.v;
     // sözü bitince de ilk adıma kadar zaman kalsın
     x += Math.max(0, Drive.speed - this.v) / 2.5;
@@ -8303,7 +8305,7 @@ const Odak = {
     if (!this.a) return;
     const cx = Drive.dist + CARX, { G, steps } = this;
     this.t += dt; this.demo += dt; for (const k of ['glad', 'huh']) this[k] = Math.max(0, this[k] - dt);
-    this.bub = Math.min(1, this.bub + dt * 4); this.nod = Math.max(0, this.nod - dt * 3);
+    this.bub = Math.min(1, this.bub + dt * 4); for (const k of ['nod', 'tap']) this[k] = Math.max(0, this[k] - dt * 3);
     // kart, kapı görününce ona yer açar
     this.cardT = clamp(this.cardT + (this.a.done || (!this.cur && this.gate && Drive.sx(this.gate) < W - 60) ? -dt : dt) * 4, 0, 1);
     if (this.a.done && !this.dino && !this.ride && !this.peel && !this.hot) return;
@@ -8396,6 +8398,8 @@ const Odak = {
   // dokunulan şeyin şeridine geçilir; birikintiye, kabuğa dokununca onlar titrer, aradaki yıldız göz kırpar
   aim() {
     const T = (o, dy, extra) => { const x = Drive.sx(o); if (!o.done && x > CARX + 60 && x < W + 30) Story.target(Object.assign({ x, y: LANES[o.lane] + (o.dy || 0) + dy, r: 64, mod: this }, extra)); };
+    if (this.cardT > 0.5) for (const i of [-1.5, -0.5, 0.5, 1.5]) Story.target({ x: ODAK.card.x + i * 95, y: ODAK.card.y, r: 68, mod: this, still: true, f: () => { this.film = true; this.demo = Math.min(this.demo, ODAK.card.demo); this.tap = 1; Snd.bubble(); } }); // karta dokun: film bir kez daha
+    if (this.hot) { const o = this.hot, x = Drive.sx(o); for (const [dy, r] of [[-225, 90], [-150, 62]]) Story.target({ x, y: LANES[1] + o.dy + dy, r, mod: this, f: p => { o.dy -= 34; Snd.whee(); sparkle(p.x, p.y, 0.6, 8); } }); } // sıcak hava balonu hoplar
     if (this.game === 'ceee') { const st = this.cur; if (st) T(st.o, -60, { r: 84, f: () => Drive.doHonk() }); return; }
     if (this.game === 'kutu') { for (const o of this.boxes) if (!o.open) T(o, -50, { lane: o.lane }); return; }
     if (this.game === 'renk' && this.cur) for (const [q, r] of [[ODAK.renk.host, 62], [ODAK.renk.ask, 76]]) Story.target({ x: q.x, y: q.y, r, mod: this, f: () => this.askAgain() });
@@ -8513,8 +8517,8 @@ const Odak = {
   drawHud(t) {
     if (!this.a || this.cardT <= 0) return;
     const C = ODAK.card, k = easeOut(this.cardT), L = C.demo, first = !this.steps.length || this.steps[0].ok === undefined;
-    const play = this.demo < (first || this.miss ? L * 2 : 0), u = play ? (this.demo / L) % 1 : 0.45, pw = this.n > 3 ? 112 : 142;
-    ctx.save(); ctx.translate(0, (1 - k) * -200);
+    const play = this.demo < (first || this.miss || this.film ? L * 2 : 0), u = play ? (this.demo / L) % 1 : 0.45, pw = this.n > 3 ? 112 : 142;
+    ctx.save(); ctx.translate(0, (1 - k) * -200 + Math.sin(this.tap * Math.PI) * 9);
     box(C.x - C.w / 2, C.y - C.h / 2, C.w, C.h, 24, '#fffcef', OUT, 5);
     // film
     ctx.save(); ctx.translate(C.x - C.w / 2 + 9 + pw / 2, C.y); ctx.beginPath(); rr(-pw / 2, -39, pw, 78, 16); ctx.clip();
@@ -8763,7 +8767,7 @@ const Yapis = {
     if (!this.asked && dx < 900) { this.asked = true; this.askT = 1; Snd.yum(); Drive.voice.say(WISH_SAY[this.want].say, 2, { ttl: 3, who: 'yapis' }); } // canı bir şey ister
     if (dx < 760 && this.lane !== Drive.lane) { if (dx > 250 && this.hop <= 0) { this.hop = 1; Snd.hop(); } this.lane = Drive.lane; }
     this.by += (LANES[this.lane] - this.by) * Math.min(1, dt * 9);
-    if (sx < W + 40) Story.target({ x: sx, y: this.by - 40, r: 80, lane: this.lane, mod: this });
+    if (sx < W + 40) { Story.target({ x: sx, y: this.by - 40, r: 80, lane: this.lane, mod: this }); this.askTarget(sx, this.by - 110); }
     if (dx < 175 && this.late < 2 && Drive.riders.some(r => r.state !== 'seat')) { this.late += dt; this.x += Drive.speed * dt; }
     else if (dx < 150) this.join();
   },
@@ -8983,6 +8987,7 @@ const Yapis = {
       if (o.type === 'balloons') Story.target({ x, y: LANES[o.lane] - 210 * laneScale(LANES[o.lane]), r: 62, lane: o.lane, mod: this }); // ipin ucundakiler
     }
     Story.target({ x: this.bx(), y: this.cy(), r: this.r * 0.75, f: () => this.poke(), mod: this });
+    if (this.wanting) this.askTarget(this.bx() + this.r * 0.4, this.cy() - this.r - 24);
   },
 
   // ---- bitiş: top ipini bırakır, kendi yuvarlanır, çarpar. p: çocuğun topladığı kadar büyük bir patlama
@@ -9131,9 +9136,15 @@ const Yapis = {
     this.drawWant(x, this.by - 100 - h * 0.4, t, 1);
   },
   // canının istediği: yoldakinin aynısı, düşünce balonunda. Yedikçe altındaki noktalar dolar
+  wantAt(x, y) { return { x: clamp(x + 74, 60, W - 60), y: Math.max(150, y - 40) }; },
+  get wanting() { return this.mode === 'roll' && !this.dev && !this.turnT && Drive.dist + CARX < this.sauce; },
+  // ona dokununca ne istediğini yineler
+  askTarget(x, y) {
+    Story.target(Object.assign(this.wantAt(x, y), { r: 62, mod: this, f: () => { this.askT = 1; if (!Drive.voice.busy()) Drive.voice.say(WISH_SAY[this.want].say, 2, { ttl: 0.2, who: 'yapis' }); else Snd.bubble(); } }));
+  },
   drawWant(x, y, t, k) {
-    const s = k * (1 + Math.sin(this.askT * Math.PI) * 0.3), n = YAP.big;
-    ctx.save(); ctx.translate(clamp(x + 74, 60, W - 60), Math.max(150, y - 40)); ctx.scale(s, s); drawThought(0, 0, 46);
+    const s = k * (1 + Math.sin(this.askT * Math.PI) * 0.3), n = YAP.big, q = this.wantAt(x, y);
+    ctx.save(); ctx.translate(q.x, q.y); ctx.scale(s, s); drawThought(0, 0, 46);
     drawTopping(this.want, 0, -5, 27, t); ctx.lineWidth = 3; ctx.strokeStyle = OUT;
     for (let i = 0; i < n; i++) circ((i - (n - 1) / 2) * 15, 31, 5.5, i < this.ate ? '#ff4d79' : '#dfe4ef', true);
     ctx.restore();
@@ -9147,7 +9158,7 @@ const Yapis = {
     this.drawLoad(x, y, t);
     drawYapis(x, y, this.r, t, Object.assign(this.style(), end ? { sq: this.sq + Math.sin(this.T * 40) * 0.12 } : {})); // sonda titrer: şimdi patlayacak
     ctx.restore();
-    if (!end && !this.dev && !this.turnT && Drive.dist + CARX < this.sauce) this.drawWant(x + this.r * 0.4, y - this.r - 24, t, 0.86);
+    if (this.wanting) this.drawWant(x + this.r * 0.4, y - this.r - 24, t, 0.86);
     for (const o of Drive.objs) if (o.leapT !== undefined && !o.stuck) { // topa atlayanlar
       const u = clamp(o.leapT / 0.5, 0, 1);
       ctx.save(); ctx.translate(lerp(o.x0, x, u), lerp(LANES[o.lane], y - this.r, u) - Math.sin(u * Math.PI) * 150); ctx.rotate(u * TAU); ctx.scale(1.2, 1.2);
@@ -9792,7 +9803,7 @@ const Drive = {
       const fl = this.funLine('wash'); this.react('wash');
       this.voice.say(fl ? fl.line : had ? 'Tertemiz oldu!' : 'Köpük köpük!', fl ? 2 : 1, fl || { ttl: 1.5 });
     } else if (o.type === 'finish') {
-      this.finished = true; this.finT = 0;
+      this.finished = true; this.finT = 0; Odak.count();
       for (const r of this.riders) if (r.state !== 'seat') this.board(r, true); // kimse geride kalmaz
       // bitişte sıradakiler düşer (laflar, olaylar partiye taşmasın); son binenin "Ben …!"i kalır (önce o söylenir),
       // ardından tek bir son cümle: "Herkes bindi!" (hâlâ sıradaysa ya da son binenle şimdi tamamlandıysa), yoksa yapışkan topun finali

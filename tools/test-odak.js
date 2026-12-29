@@ -101,7 +101,7 @@ function HELPERS() {
       duran: () => () => {}, // hiç dokunmayan
       gaz: () => () => { G.keys.ArrowRight = true; }, // 🚀 hep basılı
       dokunan: () => T.kid(0.6, 0.5, (b, w) => { // düğmeye değil, yoldaki şeyin kendisine dokunur
-        const g = Story.targets.filter(q => q.x > CARX + 60 && q.x < W && (w.honk ? q.f && q.mod === Odak : q.lane === w.lane)).sort((p, q) => p.x - q.x)[0]; if (g) click(g);
+        const g = Story.targets.filter(q => q.x > CARX + 60 && q.x < W && (w.honk ? q.f && q.mod === Odak && !q.still : q.lane === w.lane)).sort((p, q) => p.x - q.x)[0]; if (g) click(g);
       }),
       klavye: () => T.kid(0.6, 0.5, b => {
         const key = b === Drive.upBtn ? 'ArrowUp' : b === Drive.dnBtn ? 'ArrowDown' : b === Drive.hornBtn ? ' ' : 'ArrowRight';
@@ -377,6 +377,43 @@ const GROUPS = {
       return out;
     });
     check('renk: ev sahibine ya da balonuna dokununca araba kımıldamaz, renk yeniden görünür, söz kesilmez', tap.every(q => q.taps >= 3 && !q.moved && !q.dark && !q.late), tap.filter(q => q.taps < 3 || q.moved || q.dark || q.late));
+    // kart da topun düşünce balonu da birer resimdir: dokununca araba kımıldamaz, saklanan hayvan ürkmez
+    const cards = await pages(GAME_KEYS, g => {
+      const { Odak, Drive, ODAK, Story } = __game, q = { g, taps: 0, moved: 0, shy: 0, film: 0 }; let next = 0;
+      for (const lvl of [0, 3]) T.game(g, lvl, { who: 'duran', each() {
+        if (Drive.t < next && Drive.t > next - 1 || !Odak.a || Odak.a.done || Odak.cardT < 1) return; next = Drive.t + 0.4;
+        const lane = Drive.lane, x = ODAK.card.x + (q.taps * 53 % 361) - 180, y = ODAK.card.y + (q.taps * 31 % 85) - 42, quiet = Odak.quiet; q.taps++;
+        Drive.click({ x, y, id: 1 }); Drive.up({ pointerId: 1 }); if (Drive.lane !== lane) q.moved++; if (Odak.quiet < quiet) q.shy++; if (Odak.film) q.film++;
+      } });
+      return q;
+    });
+    check('hedef kartına dokununca araba kımıldamaz, film yinelenir', cards.every(q => q.taps > 10 && !q.moved && !q.shy && q.film === q.taps), cards);
+    const hot = await page.evaluate(() => {
+      const { Odak, Drive } = __game, q = { taps: 0, moved: 0, lit: 0 }; let next = 0;
+      for (let lvl = 0; lvl < 4; lvl++) for (const dy of [-280, -225, -150]) { next = 0; T.game('iz', lvl, { who: 'bakan', each() {
+        const o = Odak.hot; if (!o || !Odak.cur || Drive.t < next || Drive.sx(o) > 1200) return; next = Drive.t + 0.7;
+        const lane = Drive.lane; q.taps++; Drive.click({ x: Drive.sx(o), y: LANES[1] + o.dy + dy, id: 1 }); Drive.up({ pointerId: 1 }); if (Drive.lane !== lane) q.moved++;
+      } }); q.lit += Odak.lit / Odak.n / 12; }
+      return q;
+    });
+    check('sıcak hava balonuna dokununca araba kımıldamaz, oyun da bozulmaz', hot.taps > 60 && !hot.moved && hot.lit > 0.95, hot);
+    const want = await page.evaluate(() => {
+      const { Yapis, Drive, Story } = __game, q = { wait: 0, roll: 0, moved: 0, near: 0 }; let next = 0;
+      for (let i = 0; i < 6; i++) { next = 0; T.race(3 + i, { who: 'duran', acts: 'f top', each() {
+        if (Drive.t < next || !Story.act || Story.act.k !== 'top' || !(Yapis.mode === 'wait' ? Yapis.asked && Drive.sx(Yapis) < W - 200 : Yapis.wanting)) return; next = Drive.t + 0.5;
+        const wait = Yapis.mode === 'wait', at = wait ? Yapis.wantAt(Drive.sx(Yapis), Yapis.by - 110) : Yapis.wantAt(Yapis.bx() + Yapis.r * 0.4, Yapis.cy() - Yapis.r - 24), lane = Drive.lane;
+        if (Story.targets.some(o => o.lane !== undefined && o.lane !== lane && Math.hypot(o.x - at.x, o.y - at.y) < 40)) { q.near++; return; } // tam arkasında yoldaki bir şey: ona dokunmuş sayılır
+        q[wait ? 'wait' : 'roll']++; Drive.click({ x: at.x, y: at.y, id: 1 }); Drive.up({ pointerId: 1 }); if (Drive.lane !== lane) q.moved++;
+      } }); }
+      return q;
+    });
+    check('topun düşünce balonuna dokununca araba kımıldamaz', want.wait >= 5 && want.roll >= 20 && !want.moved, want);
+    const rustle = await page.evaluate(() => {
+      const { Odak } = __game, out = [];
+      for (let lvl = 0; lvl < 4; lvl++) for (const who of ['bakan', 'duran']) { const n = {}; T.game('ceee', lvl, { who, each() { if (Odak.game === 'ceee') for (const st of Odak.steps) if (st.i) { const k = st.i; n[k] = n[k] || { c: 0, sq: 0 }; if (st.o.sq > 0.65 && n[k].sq <= 0.65 && !st.out) n[k].c++; n[k].sq = st.o.sq; } } }); out.push([lvl, who, Object.values(n).map(q => q.c).join()]); }
+      return out;
+    });
+    check('ce-ee: çalı 0, 1, 2, 2 kez yalandan hışırdar', rustle.every(([lvl, , c]) => c === [0, 1, 2, 2].slice(lvl, lvl + 1).concat([0, 1, 2, 2][lvl]).join()), rustle);
     const pops = await page.evaluate(() => {
       const { Odak, Drive } = __game, out = [];
       for (let lvl = 0; lvl < 4; lvl++) for (const who of ['bakan', 'duran']) { let up = 0, end = 0; T.game('kutu', lvl, { who, each() { if (Odak.game !== 'kutu' || !Odak.steps[0] || Odak.steps[0].ok === undefined || Odak.steps.length > 1 || end) return; if (!up) up = Drive.t; if (!Odak.boxes.some(o => o.open)) end = Drive.t; } }); out.push([lvl, who, +(end - up).toFixed(2)]); }
@@ -403,9 +440,9 @@ const GROUPS = {
   async seviye(page, check) {
     const r = await page.evaluate(() => {
       const { Macera, Odak, GAMES } = __game, out = { up: [], down: [], first: {}, steps: {} };
-      Macera.reset(); for (let i = 0; i < 5; i++) { T.game('balon', undefined, { who: 'bakan' }); out.up.push(Macera.aim); }
-      for (let i = 0; i < 5; i++) { T.game('balon', undefined, { who: 'duran' }); out.down.push(Macera.aim); }
-      for (const g in GAMES) { Macera.reset(); for (const k of ['aim', 'gap', 'look', 'wait']) Macera[k] = 3; T.game(g, undefined, { who: 'duran' }); out.first[g] = Odak.lvl; T.game(g, undefined, { who: 'duran' }); out.steps[g] = Odak.lvl; }
+      Macera.reset(); for (let i = 0; i < 5; i++) { T.game('balon', undefined, { who: 'bakan' }); Odak.count(); out.up.push(Macera.aim); }
+      for (let i = 0; i < 5; i++) { T.game('balon', undefined, { who: 'duran' }); Odak.count(); out.down.push(Macera.aim); }
+      for (const g in GAMES) { Macera.reset(); for (const k of ['aim', 'gap', 'look', 'wait']) Macera[k] = 3; T.game(g, undefined, { who: 'duran' }); out.first[g] = Odak.lvl; Odak.count(); T.game(g, undefined, { who: 'duran' }); out.steps[g] = Odak.lvl; }
       Macera.save(); const keep = [Macera.aim, Macera.times('oyun-balon')]; Macera.load(); out.saved = keep.join() === [Macera.aim, Macera.times('oyun-balon')].join();
       return out;
     });
@@ -413,6 +450,14 @@ const GROUPS = {
     check('yakamayınca basamak basamak iner', r.down.every((v, i) => i === 0 || v <= r.down[i - 1]) && r.down.at(-1) < 3, r.down);
     check('ilk kez oynanan oyun birinci seviyeden zor başlamaz', Object.values(r.first).every(v => v <= 1), r.first);
     check('kaydedilir', r.saved, r.saved);
+    check('ikinci kez oynanan oyun çocuğun kendi seviyesinden başlar (bir basamak indiği yerden)', Object.values(r.steps).every(v => v === 2), r.steps);
+    // yarıda bırakılan yarışın oyunları görülmüş sayılmaz: yeniden başlayınca yine onlar gelir
+    const quit = await page.evaluate(() => {
+      const { Macera, Story } = __game, games = () => Story.acts.filter(a => a.game).map(a => a.game).join(), out = []; Macera.reset();
+      for (let i = 0; i < 3; i++) { T.race(1, { who: 'bakan', until: () => Story.act && Story.act.k === 'ep' }); out.push(games()); }
+      T.race(1, { who: 'bakan' }); out.push(games()); T.race(2, { who: 'bakan', until: () => true }); return { out, next: games(), n: Macera.times('oyun-balon') };
+    });
+    check('yarıda bırakılan yarış yeni oyunları harcamaz', quit.out.every(q => q === 'balon,camur') && quit.next === 'kutu' && quit.n === 1, quit);
   },
 
   // ---- sağlamlık: oyun yarıda bozulsa da yarış sürer; çizimler; yarıda çıkmak; bozuk kayıt
