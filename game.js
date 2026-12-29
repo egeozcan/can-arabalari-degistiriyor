@@ -7950,7 +7950,7 @@ const ODAK = {
   heard: 1.7, hint: 1, fly: 0.6, reach: 42, near: 46, // söz bitince ilk adıma kadar · kıpırdamayana ok bu kadar sonra yanar · ışığa uçuş · çarpma payı
   drift: [860, 600], rain: 690, row: 80, // balonlar arabaya bu kadar kala yan şeride süzülür · yıldızlar bu kadar ileriye yağar, araları
   seen: 900, // hedef bu kadar ilerideyken pırıldar
-  renk: { word: 1.5, go: [1.9, 1.4, 1.4, 1.4], shut: 1, swap: [960, 740] }, // rengin adı en çok, sonra gitme süresi; düşünce balonu ne zaman kapanır
+  renk: { word: 1.5, go: [1.9, 1.4, 1.4, 1.4], shut: 0.5, swap: [960, 740] }, // rengin adı en çok, sonra gitme süresi; düşünce balonu sözden ne kadar sonra kapanır
   kutu: { v: 355, x: 1060, in: [1, 0.6], hide: 0.9, swap: [[1, 0.7], [2, 0.55], [3, 0.55], [4, 0.45]], rest: 0.4 }, // kaç kez, kaçar sn yer değiştirirler
   ceee: { v: 300, hop: 135, quiet: 1, hold: 1.5, win: [1.55, 1.55, 1.4, 1.2] }, // sessizlik · çalı en çok bu kadar bekler · çıkınca kornaya kalan süre
   card: { x: 640, y: 128, w: 380, h: 96, demo: 1.6 },
@@ -8084,18 +8084,19 @@ const GAMES = {
   renk: { fam: 'look', toy: 'paint', n: 3, free: false,
     gap: O => ODAK.renk.word / Math.min(1, VOICE_OF[Story.host].play) + ODAK.renk.go[O.lvl],
     put(O, st) {
-      const near = O.lvl % 2 === 1, pool = [0, 1, 2, 3, 4, 5, 6], far = (a, b) => !CLOSE_COLS.some(p => p.includes(a) && p.includes(b)), ok = c => c !== car.color && c !== O.wanted;
-      const want = pick(near ? CLOSE_COLS.slice(0, 3).flat().filter(ok) : pool.filter(ok)), cols = [want]; // near: ikisi birbirine yakın
-      if (near) cols.push(CLOSE_COLS.slice(0, 3).find(p => p.includes(want)).find(c => c !== want));
+      const near = O.lvl % 2 === 1, pool = [0, 1, 2, 3, 4, 5, 6], far = (a, b) => !CLOSE_COLS.some(p => p.includes(a) && p.includes(b)), ok = c => c !== car.color && c !== O.wanted, pairs = CLOSE_COLS.slice(0, 3).filter(p => !p.includes(car.color)); // arabanın kendi rengi hiç gelmez: patlayınca bir şey değişmezdi
+      const want = pick((near ? pairs.flat() : pool).filter(ok)), cols = [want]; // near: ikisi birbirine yakın
+      if (near) cols.push(pairs.find(p => p.includes(want)).find(c => c !== want));
       for (const c of shuffle(pool)) if (cols.length < 3 && c !== car.color && cols.every(q => q !== c && far(q, c))) cols.push(c);
-      for (const c of shuffle(pool)) if (cols.length < 3 && !cols.includes(c)) cols.push(c);
+      for (const c of shuffle(pool)) if (cols.length < 3 && c !== car.color && !cols.includes(c)) cols.push(c);
       const rest = shuffle([0, 1, 2].filter(l => l !== st.lane)), lanes = [st.lane, ...rest];
       O.wanted = want; st.want = want; st.o = cols.map((ci, i) => O.thing('paint', st.x, lanes[i], { ci }));
       if (O.lvl > 2) st.from = pick(rest); // istenen, ötekiyle bir kez yer değiştirir
-      st.shutAt = ODAK.renk.word + ODAK.renk.shut; O.bub = 0;
-      Drive.voice.say(COLORS[want][1] + '!', 2, { ttl: 2, who: Story.host });
+      st.shutAt = ODAK.renk.word / Math.min(1, VOICE_OF[Story.host].play) + ODAK.renk.shut; O.bub = 0;
+      Drive.voice.say(COLORS[want][1] + '!', 2, { ttl: 2, who: Story.host, f: () => { st.told = 0; } });
     },
     move(O, st, dx, dt) {
+      if (st.told !== undefined) st.told += dt; // balon söz söylenince saymaya başlar
       for (const o of st.o) if (o.puff !== undefined && o.puff < 1) { const was = o.puff; o.puff += dt; if (was < 0 && o.puff >= 0) Snd.squeak(); }
       if (st.from === undefined) return;
       const u = smooth((ODAK.renk.swap[0] - dx) / (ODAK.renk.swap[0] - ODAK.renk.swap[1])), a = st.o[0], b = st.o.find(o => o.lane === st.from);
@@ -8477,10 +8478,11 @@ const Odak = {
     if (d.k === 'fell' && d.mud) for (const [a, c, r] of [[-14, -50, 8], [12, -30, 11], [2, -78, 7]]) circ(a * s, c * s, r * s, '#7a4a1e');
     ctx.restore();
   },
-  // ev sahibi rengi düşünür; ikinci seviyeden sonra balonu sözden az sonra kapanır
+  // ev sahibi rengi düşünür; ikinci seviyeden sonra balonu sözden az sonra kapanır: çocuk rengi aklında tutar
+  mind(st) { return this.lvl > 1 && st.told > st.shutAt ? 1 - smooth((st.told - st.shutAt) / 0.25) : 1; },
   drawHostAsks(t) {
     const st = this.cur; if (!st) return;
-    const open = this.lvl > 1 ? 1 - smooth((st.t - st.shutAt) / 0.25) : 1, k = Math.min(easeOut(this.cardT), 1), b = easeOut(this.bub) * open, y = 246 + Math.sin(t * 3) * 4;
+    const k = Math.min(easeOut(this.cardT), 1), b = easeOut(this.bub) * this.mind(st), y = 246 + Math.sin(t * 3) * 4;
     ctx.save(); ctx.translate(540, 266); ctx.scale(k, k); drawFriendHead(Story.host, 0, 0, 44, t, this.glad > 0 ? 'yay' : 'wave', '#fff3bf'); ctx.restore();
     if (b < 0.03) return;
     ctx.save(); ctx.translate(672, y); ctx.scale(b, b); drawThought(0, 0, 58); ctx.translate(0, -2); ctx.scale(1.25, 1.2); drawBalloon(0, 0, COLORS[st.want][0], 4); ctx.restore();
@@ -10464,7 +10466,7 @@ const Drive = {
   drawKeys(t) {
     const a = Story.act;
     if (touchUsed || !a || this.finished || this.startT > 0 || a.k === 'f' || a.k === 's' || a.t > 7 || Story.hold || (Story.race > 3 && !(a.k === 'g' && Odak.fresh))) return;
-    const use = Story.use, w = use === 'L' ? 104 : 96, C = ODAK.card, x = a.k === 'g' ? C.x - C.w / 2 - 14 - w : 640 - w / 2, y = a.k === 'g' ? C.y - 21 : 84, k = clamp(a.t * 5, 0, 1) * clamp((7 - a.t) * 4, 0, 1);
+    const use = Story.use, w = use === 'L' ? 104 : 96, C = ODAK.card, x = C.x - C.w / 2 - 14 - w, y = C.y - 21, k = clamp(a.t * 5, 0, 1) * clamp((7 - a.t) * 4, 0, 1);
     const key = (x0, w0, f) => { const down = Math.max(0, Math.sin(t * 5 + x0)) * 4; box(x0, y + down, w0, 42, 10, '#fff', OUT, 4); f(x0 + w0 / 2, y + 22 + down); };
     ctx.save(); ctx.globalAlpha = k;
     if (use === 'L') { key(x, 48, (q, r) => text('▲', q, r, 26, OUT)); key(x + 56, 48, (q, r) => text('▼', q, r, 26, OUT)); }

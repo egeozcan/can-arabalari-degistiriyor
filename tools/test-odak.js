@@ -345,6 +345,23 @@ const GROUPS = {
       return out;
     });
     check('ce-ee: kaç kez erken basarsa bassın, çıkınca kornaya kalan süre tam', early.every(q => q[3]), early.filter(q => !q[3]));
+    // renk: arabanın kendi rengi hiç gelmez; üçüncü seviyeden (2) başlayarak balon sözden sonra kapanır, çocuk rengi aklında tutar
+    const mind = await page.evaluate(() => {
+      const { Odak, car } = __game, out = [];
+      for (let lvl = 0; lvl < 4; lvl++) {
+        const q = { lvl, own: 0, dup: 0, steps: 0, seen: 99, hid: 99, shut: 0 }; let was = null, open = 0, shut = 0;
+        const close = () => { if (was) { q.steps++; q.seen = Math.min(q.seen, open); q.hid = Math.min(q.hid, shut); q.shut = Math.max(q.shut, shut); } };
+        for (let i = 0; i < 16; i++) { was = null; T.game('renk', lvl, { who: 'bakan', each() {
+          const st = Odak.game === 'renk' ? Odak.cur : null;
+          if (st !== was) { close(); was = st; open = shut = 0; if (st) { if (st.o.some(o => o.ci === car.color)) q.own++; if (new Set(st.o.map(o => o.ci)).size < 3) q.dup++; } }
+          if (st) { const m = Odak.mind(st) * Odak.bub; if (m > 0.9) open += T.dt; else if (m < 0.1 && open) shut += T.dt; }
+        } }); }
+        out.push(q);
+      }
+      return out;
+    });
+    check('renk: üç ayrı renk, hiçbiri arabanın o anki rengi değil', mind.every(q => q.steps >= 40 && !q.own && !q.dup), mind);
+    check('renk: ilk iki seviyede balon hep açık; sonra en az 1,7 sn görünür, patlamadan en az yarım saniye önce kapanır', mind.every(q => q.seen >= 1.7 && (q.lvl < 2 ? !q.shut : q.hid >= 0.5)), mind);
     // kapı: yanan ışık kadar sihir; hiç dokunmayana da
     const gate = await page.evaluate(() => {
       const { Odak, car, Drive } = __game, look = () => JSON.stringify([car.type, car.color, car.pattern, car.wheels, car.hat, car.face]), out = {};
