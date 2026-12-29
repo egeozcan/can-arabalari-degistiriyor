@@ -34,11 +34,13 @@ ya da `index.html` dosyasını tarayıcıda açın. Kurulum yok, internet gerekm
 - **Yolda** arabanın arkasında bir kaleme binip ipe tutunarak uçar; rampada ya da dokununca numarasını yapar: geniş olan kâğıt uçak gibi süzülür, uzun olan bacaklarını yola uzatıp sırık gibi yürür, minik olan üç kez seker, ötekiler çift takla atıp GÜM diye iner. Kornaya karşılık öter, çamurlanır, yıkanır, muzdan düşen arkadaşı tutar. Eski Çizgişler yol kenarında zıplayıp seni alkışlar.
 - **Partide** gizli gizli bir şey çizer, sonra başının üstüne kaldırır: "Seni çizdim!"
 
-**2. Yol — Yarış!** Önce bir davetiye gelir: bugün beş arkadaştan birinin doğum günü! (🐮 Benek, 🦆 Paytak, 🐔 Gıdık, 🐷 Pembiş, 🐑 Pamuk sırayla parti verir; sıra oyunu kapatıp açınca da devam eder.) Davetiyeye dokunmak ya da bir tuşa basmak onu geçer. Sonra ışık yanar ve araba kendi gider.
+**2. Yol — Yarış!** Önce resimli bir davetiye gelir. Bugün nereye gidiyoruz? Ev sahibi tacını takmış, dört arkadaşın da seni bekliyor. Dokunarak ya da bir tuşa basarak davetiyeyi geçebilirsin. Beklersen kendiliğinden kapanır, ışık yanar ve araba yola çıkar.
+
+Altı etkinlik sırayla gelir. 🐮 Benek, 🦆 Paytak, 🐔 Gıdık, 🐷 Pembiş ve 🐑 Pamuk da sırayla ev sahibi olur. Oyun her varışta sırayı tarayıcıya kaydeder. Oyunu kapatıp açsan da kaldığın yerden devam edersin. Yarı yolda garaja dönersen aynı davetiye seni bekler.
 - ⬆️ ⬇️ şerit değiştir (soldaki mavi oklar, ya da arabanın üstüne/altına dokun; tavandaki ya da düşüp koşan arkadaşa dokununca o kıkırdar)
 - **Boşluk** / sağ üstteki 📯 korna çalar — yoldaki hayvanlar kenara çekilip el sallar ve yıldız verir
 - ➡️ basılı tut ya da sağ alttaki 🚀'ya bas: daha hızlı (tek dokunuş kısa bir hız patlaması verir) · ⬅️ basılı tut: daha yavaş
-- Gökyüzüne dokununca yol kenarındaki yel değirmeni, gölet, dondurmacı, salıncak tepki verir. Her yarışta bir sürpriz gösteri olur: yıldız yağdıran sıcak hava balonu ya da yolu kesen hayvan geçidi. Bitişe yaklaşınca doğum günü olan arkadaşın balonlu evi görünür.
+- Gökyüzüne dokununca yol kenarındaki yel değirmeni, gölet, dondurmacı, salıncak tepki verir. Her yarışta bir sürpriz gösteri olur: yıldız yağdıran sıcak hava balonu ya da yolu kesen hayvan geçidi. Bitişe yaklaşınca ev sahibinin balonlu evini ara. Çatısında davetiyedeki resim var!
 - Yolda: ⭐ yıldızlar, 🎁 sihirli kutular (arabayı değiştirir!), boya birikintileri (renk değişir), çamur, muz kabuğu, rampalar (takla!), balonlar, turbo, 🌈 sihirli kapı (her şey değişir!), araba yıkama, 🎂 pasta tepsileri, inek/ördek/tavuk/domuz/koyun…
 - Her yarış farklı bir manzarada: gündüz, gün batımı, gece, karlı yol.
 - Kaybetmek yok — her çarpışma komik bir şeye dönüşür.
@@ -52,9 +54,9 @@ ya da `index.html` dosyasını tarayıcıda açın. Kurulum yok, internet gerekm
 
 Binen arkadaşlar arabanın tavanında **üst üste bir kule** olur (sol üstteki yuvalar da yanar), garajdaki şapkayı en üstteki takar. Kule yolda her şeye tepki verir: rampada hepsi havaya dağılıp "YUPPİ!" der, şerit değişince jöle gibi sallanır, turboda rüzgârda geriye yatarlar, çamur ve boya üstlerine de bulaşır, yıkamada kıkırdarlar, sihirli kapıda yeni şapkalar takarlar, balonlardan birini alırlar. Muz kabuğuna basınca kuleden biri düşer (Gıdık arabadaysa hep o!), sersem sersem zıplar, koşup kulenin tepesine geri biner: "Geri geldim!" Her arkadaşın kendine özel bir anı da var (Benek uçmayı, Pembiş çamuru, Paytak suyu sever…). Korna yoldaki diğer hayvanlara "merhaba" demektir: kenara çekilip el sallarlar. Son düzlükte üç şeridi de kaplayan bir çamur ya da boya birikintisi var; arkadaşlar partiye mutlaka rengârenk varır.
 
-**🎂 Büyük Pasta Macerası!** Her yarışta doğum günü pastası da yolculuğa çıkar (sağ üstte durur) ve başına bir iş gelir. Yeni düğme yok: şerit değiştir, korna çal, dokun, 🚀. Her yarış bir yenilik getirir; oyun çocuğun nasıl oynadığına bakıp kendiliğinden biraz kolaylaşır ya da zorlaşır. Hiçbir şey kaybedilmez, hiçbir şey yapmayan çocuk da hikâyenin hepsini görür.
-- **Pastayı sen yap!** Aç pasta göstergeden zıplar, yola üç tepsi gelir: çikolata, pembe, mavi, muz, gökkuşağı ya da çamur krema! Dördüncü yarıştan sonra üstünü de sen seçersin: çilek, biber, mısır, sakız, çorap, limon. Beşinciden sonra ev sahibi düşünce balonunda ne istediğini gösterir; başka bir şey seçmek yanlış değil, "SÜRPRİZ!". Partide herkes pastayı tadar ve süsün tadı ortaya çıkar: biberden alev püskürtür, sakızdan balon gibi uçar, mısırdan patlar, çoraptan burnunu tutar…
-- **Pasta hırsızı Fındık:** Bir rakun yukarıdan sarkıp göstergedeki pastayı kapar ve kaykayıyla kaçar. Pati izlerini izle, onun şeridine geç, TOS! Üç çarpışmada torbası patlar, araba değişir, pasta geri gelir. Adını ve neden aldığını da söyler ("Ben Fındık! Partiye geleyim mi?") ve balonuyla arkadan partiye gelir. Bazen pastayı süpürge yutar, bazen de Fındık'ın bir sürprizi vardır.
+**🎂 Büyük Pasta Macerası!** Her yarışta arkadaşlarla paylaşacağın pasta da yolculuğa çıkar (sağ üstte durur) ve başına bir iş gelir. Yeni düğme yok: şerit değiştir, korna çal, dokun, 🚀. Her yarış bir yenilik getirir; oyun çocuğun nasıl oynadığına bakıp kendiliğinden biraz kolaylaşır ya da zorlaşır. Hiçbir şey kaybedilmez, hiçbir şey yapmayan çocuk da hikâyenin hepsini görür.
+- **Pastayı sen yap!** Aç pasta göstergeden zıplar, yola üç tepsi gelir: çikolata, pembe, mavi, muz, gökkuşağı ya da çamur krema! Dördüncü yarıştan sonra üstünü de sen seçersin: çilek, biber, mısır, sakız, çorap, limon. Beşinciden sonra ev sahibi düşünce balonunda ne istediğini gösterir; başka bir şey seçmek yanlış değil, "SÜRPRİZ!". Gösteriden sonra herkes pastayı tadar ve süsün tadı ortaya çıkar: biberden alev püskürtür, sakızdan balon gibi uçar, mısırdan patlar, çoraptan burnunu tutar…
+- **Pasta hırsızı Fındık:** Bir rakun yukarıdan sarkıp göstergedeki pastayı kapar ve kaykayıyla kaçar. Pati izlerini izle, onun şeridine geç, TOS! Üç çarpışmada torbası patlar, araba değişir, pasta geri gelir. O da gelmek ister. Balonuyla arkandan yetişir. Bazen pastayı süpürge yutar, bazen de Fındık'ın bir sürprizi vardır.
 - **Uyuyan Dev:** Tepelerin ardında bir dev horlar. Araba esneyen ağzından içeri girer. Karanlıkta parlayan gözler kimin? Korna çal ya da farınla bul! Sonra herkes devin küçük dilindeki aynalı topun altında dans eder, müzik durunca heykel olur. Dev gıdıklanır: "HAAA… HAPŞUUU!" Araba uçarak çıkar, hem de bambaşka bir araba olarak.
 - Bazı yarışlarda ikisi birleşir: Fındık pastayla devin ağzına kaçar.
 
@@ -63,9 +65,22 @@ Binen arkadaşlar arabanın tavanında **üst üste bir kule** olur (sol üsttek
 - 🚀 **TOS!** Top sakızını uzata uzata ileri fırlar, uzaktakileri toplayıp geri gelir. 📯 (ya da topun yüzüne dokunmak) üstündekileri sırayla öttürür: möö, dınn, vak; yoldaki hayvanlar da koşup topa kendileri atlar. Çabuk çabuk dokunan çocuk onları tek tek çalar.
 - **Araba da yapışır!** İkinci yarışta, sonra da bazı yarışlarda araba, kule ve Çizgiş topla birlikte koca bir tur atar; altta yamyassı olup üstte geri açılırlar.
 - Önünde bekleyen bir arkadaş varsa yamyassı olur ki arkadaş görünsün. Manzaraya göre başka renktir: sakız, karamel, ay ışığı, kartopu. Dördüncü yarıştan başlayarak yolda bir de parlak **konuk** bekler (devin karanlığındaki gözlerin sahiplerinden biri, oyuncak dinozor ya da tren); kaçırılsa da arkadan koşup atlar, partiye gelir.
-- **Bitişte** top kendi başına yuvarlanır: sakız gibi patlayıp herkesi boyar, labutları devirir ya da ağları havalandırır. Üstündeki her şey yola saçılır, şapkalar arkadaşların başına konar; saçılanlara dokununca zıplar, öterler. Yapış yine minicik kalır, zıplaya zıplaya partiye gelir, pastanın önüne oturur; dokununca yuttuklarından birini çıkarıp geri yutar.
+- **Bitişte** top kendi başına yuvarlanır: sakız gibi patlayıp herkesi boyar, labutları devirir ya da ağları havalandırır. Üstündeki her şey yola saçılır, şapkalar arkadaşların başına konar; saçılanlara dokununca zıplar, öterler. Yapış yine minicik kalır, zıplaya zıplaya arkadaşlarının yanına gelir, onların önüne oturur; dokununca yuttuklarından birini çıkarıp geri yutar.
 
-**3. Doğum günü partisi** — Araba bahçedeki partiye gelir, arkadaşlar kuleden takla atarak iner (dokunmak ya da bir tuş inişi hızlandırır). 👇 pastayı gösterir: pastaya dokun (ya da bir tuşa bas), mumlar sönsün, "İyi ki doğdun" şarkısı çalsın (şarkı sırasında kimse konuşmaz, herkes dans eder ve pasta dilimi alır). Sonra bir arkadaş bu yolculukta en çok neye güldüğünü anlatır ("Muzdan düştüm, çok güldüm!"); üstünde 💬 olanlara dokununca onlar da anlatır. Fındık geldiyse bazı partilerde saklambaç oynar: sallanan kuyruğa dokun! Anlatırken başının üstünde anısının resmi çıkar. Gökyüzüne yükselen balonları patlatmak yıldız kazandırır; pastaya yeniden dokununca mumlar yanar, bir daha dokununca bir dilim bir arkadaşa uçar. Ev sahibinin kendine özgü bir şakası var (Benek pastanın üstünden atlar, Paytak su sıçratır, Gıdık yumurtlar ve civciv çıkar, Pembiş çamura göbekler, Pamuk pamuk şekere döner); bir kez kendiliğinden olur, ev sahibine dokununca yine olur. Sonra yıldızlar tek tek **kavanoza** dökülür; kavanoz (30 yıldız) dolunca yeni bir **çıkartma** çıkar ve 🔧 düğmesine yapışır (garajdaki panoda durur, oyun kapanınca da kaybolmaz). En sonda 🏁 (tekrar yarış) ve kendi arabanın resmi olan garaj düğmesi çıkar; bunlar parti, şarkı ve çıkartma bitmeden görünmez. Enter da ancak o zaman yeni yarışı başlatır.
+**3. Bitiş — Bugün ne yapıyoruz?** Arkadaşlar kuleden takla atarak iner. Dokunmak ya da bir tuşa basmak inişi hızlandırır. Sonra 👇 işaretinin gösterdiği yere dokun ya da tek tuşa bas (örneğin boşluk). Beklersen gösteri kendiliğinden başlar.
+
+- 🎂 **Doğum günü** — Pastanın mumları söner, doğum günü şarkısı çalar. Herkes dans eder ve bir dilim alır.
+- 🪁 **Uçurtma şenliği** — Makaradan ip açılır, uçurtma havalanır. Bir daha dokununca rüzgâr onu savurur.
+- 🧺 **Piknik** — Sepetin kapağı açılır, meyveler zıplayarak tabaklara yerleşir. Tekrar dokun, bir daha zıplasınlar!
+- 🌼 **Çiçek bahçesi** — İbrik eğilir, suladığın filizler uzar ve çiçek açar. Bir daha dokununca çiçekler dans eder.
+- ⛵ **Yelken günü** — Yelken şişer, tekne göletin üstünden iskeleye süzülür. Tekrar dokununca su sıçratır.
+- 🌠 **Yıldız gecesi** — Gökteki noktalar ışıkla birleşir, kocaman bir yıldız çizer. Bir daha dokununca bir yıldız kayar.
+
+Herkes yolda hazırladığın pastadan tadar. Sonra bir arkadaş yolculukta en çok neye güldüğünü anlatır, başının üstünde anısının resmi çıkar. 💬 olanlara dokununca onlar da anlatır. Fındık geldiyse bazen saklambaç oynar. Sallanan kuyruğa dokun! Ev sahibinin kendi şakası var. Benek pastanın üstünden atlar, Paytak su sıçratır, Gıdık yumurtlar ve civciv çıkar, Pembiş çamura göbekler, Pamuk pamuk şekere döner. Ev sahibine dokunursan bir daha yapar.
+
+Balonları patlatmak yıldız kazandırır. Pastaya dokununca bir dilim arkadaşına uçar. Doğum gününde önce mumları yeniden yakarsın, bir daha dokununca dilimi paylaşırsın.
+
+Yıldızlar tek tek **kavanoza** dökülür. Kavanoz dolunca (30 yıldız) yeni bir **çıkartma** açılır ve garajdaki panoda saklanır. İlk anı ve ödül gösterisi bitince 🏁 ile yeniden yarışabilir ya da kendi arabanın resmine dokunup garaja dönebilirsin. Bayrak görününce Enter da yeni bir yarış başlatır.
 
 **🎺 Çılgın Orkestra: kime dokunursan şarkıyı o söyler!** Anısını anlatan arkadaşın başının üstündeki resim büyür, çalgı olur ve eline düşer: muzdan trompet, çamurdan davul, balondan gitar… Herkes anlatınca bando tamamdır, bayrak ipinde bir şarkı belirir. Çocuk neye dokunursa şarkının sıradaki notasını onun sesi söyler: inek möö, araba kornasıyla düüt, ev sahibi, Çizgiş, Yapış, balon, pasta, gökyüzü… Çalgıya dokununca onu tutan söyler. **Yanlış nota yoktur**, acele de yoktur: çalmaya başlamış çocuk durup düşünürse bando sekiz saniye kadar bekler, sonra şarkıyı o sürdürür; çocuk istediği an yine katılır. Söyleyenin yüzü madalya olup ipe asılır, şarkı oradan görülür.
 
@@ -75,13 +90,14 @@ Binen arkadaşlar arabanın tavanında **üst üste bir kule** olur (sol üsttek
 - Şarkıdan önceki dokunuşlar da ses çıkarır ve ipteki ampulleri söyleyenin rengine boyar. Hiç dokunmayan çocuğa bando şarkıyı kendisi çalar. Klavyede boşluk arabadır; herkes anısını anlattıktan sonra her harf hep aynı arkadaştır.
 - Şarkı çalarken yanlışlıkla Çizgiş'in kâğıdına değen parmak onu yalnızca sallar; hemen bir daha dokununca yeni sayfa açılır. 🏁 ilk selama kadar küçük ve sakin durur ama hep çalışır.
 
-Oyun konuşur! Tarayıcıda Türkçe metin okuma sesi varsa oyun önce onu kullanır. Türkçe ses yoksa veya konuşma başlatılamazsa `voice/` klasöründeki hazır kayıtları çalar. Bu kayıtlar fal.ai üzerinden ElevenLabs v4 ile üretildi. Her arkadaşın kendi ses tonu var (Benek kalın, Gıdık ince…); biri konuşurken müzik kısılır. 🔊 ile ses kapatılabilir (yanlışlıkla olmasın diye iki dokunuş ister).
+Oyun konuşur! Tarayıcıda Türkçe metin okuma sesi varsa oyun önce onu kullanır. Türkçe ses yoksa veya konuşma başlatılamazsa `voice/` klasöründeki hazır kayıtları çalar. İlk kayıtlar fal.ai üzerinden ElevenLabs v4 ile, etkinlikler için eklenen 16 Türkçe kayıt ise OpenAI Sound ile üretildi. Her arkadaşın kendi ses tonu var (Benek kalın, Gıdık ince…); biri konuşurken müzik kısılır. 🔊 ile ses kapatılabilir (yanlışlıkla olmasın diye iki dokunuş ister).
 
 ### Sınama
 ```
 python3 -m http.server 8000             # depo kökünde
 node tools/test-cake.js                 # yol, pasta, hırsız, dev ve parti (Playwright gerekir)
 node tools/test-cake.js magara parti    # yalnızca bu gruplar
+node tools/test-cake.js etkinlik etkinlikKayit  # altı davetiye, gösteriler, girişler, ödüller ve kayıt sırası
 node tools/test-cizgis.js               # Çizgiş: kâğıt, avuç, klavye, garaj, yol, parti
 node tools/test-orkestra.js             # Çılgın Orkestra: seslerin perdesi ve gürlüğü, dokunuşlar, akış, finaller, ödünç çalgı
 node tools/test-yapis.js                # Yapış: topun yolu, büyümesi, tekmesi, korosu, arabanın dönüşü, bitişi, partisi
