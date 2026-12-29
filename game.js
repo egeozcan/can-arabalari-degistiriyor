@@ -5715,6 +5715,10 @@ const Raccoon = {
   // Orkestra: çalgı kapmaya gider (masadan kalkar; partide yoksa çıkagelir), sonra gelip masaya oturur
   leave() { if (!this.pty) this.pty = this.newGuest('off', false); this.pty.st = 'off'; },
   sit() { Object.assign(this.pty, { st: 'table', x: RAC_X, y: RAC_Y, hop: 0, sq: 0.6 }); },
+  serve(order) {
+    const q = this.pty;
+    if (q && (q.st === 'in' || q.st === 'table')) q.slice = -order * 0.15;
+  },
   // saklambaç sürerken 🏁'nın sözlü daveti ve yanıp sönmesi bekler (iki bulma ya da 6 sn)
   partyBusy() { const q = this.pty; return !!q && !q.free; },
   partyEnd() { const q = this.pty; if (q && !q.over) { q.over = true; End.stars += q.finds; } },
@@ -5732,7 +5736,6 @@ const Raccoon = {
         if (u >= 1) { q.st = 'table'; q.sq = 0.9; Snd.thud(); Snd.chitter(); poof(q.x, q.y - 10, 0.5); End.balloons.push({ x: q.x, y: q.y - 150, vy: 95, ph: 0, col: '#ff6fb5' }); }
       }
     } else if (q.st === 'table') {
-      if (End.served && q.slice < -5) q.slice = -(End.guests.length + 1) * 0.15; // son dilim onun
       if (q.slice > -5 && q.slice < 0.5) { q.slice += dt; if (q.slice >= 0.5) { Snd.pop(); this.jump(420); } }
       const b = Math.floor(End.pt / 0.72); if (ph === 'song' && b !== q.beat) { q.beat = b; if (b % 2) this.jump(300); }
       if (ph === 'tat') q.fxT = End.pt > ADV_T.tatAt.chew && End.pt < ADV_T.tatAt.host ? 0.1 : 0;
@@ -6657,12 +6660,17 @@ const Cave = {
   // ---- parti: yarıştaki mağara arkadaşları çitin üstünde dans eder
   partyStart() {
     const mine = [...this.met, ...this.old].filter(k => k !== 'findik');
-    // Gösterinin ortasında kalmasınlar. Çizim ve dokunma aynı konumu kullanır.
-    const spots = End.birthday ? [500, 630] : [112, 204];
-    this.guests = [...new Set(mine)].slice(0, 2).map((who, i) => ({ who, x: spots[i], y: [424, 432][i], hop: 0 }));
+    // Gösteriyi soldan izlerler, ikramda ortaya dönüp Çizgiş'in kâğıdına yer açarlar.
+    this.guests = [...new Set(mine)].slice(0, 2).map((who, i) => {
+      const home = [500, 630][i];
+      return { who, home, x: End.birthday ? home : [112, 204][i], y: [424, 432][i], hop: 0 };
+    });
   },
   partyUpdate(dt) {
-    for (const g of this.guests) g.hop = Math.max(0, g.hop - dt * 2);
+    for (const g of this.guests) {
+      if (End.served) g.x = Math.min(g.home, g.x + 320 * dt);
+      g.hop = Math.max(0, g.hop - dt * 2);
+    }
   },
   partyDraw(layer, t) {
     if (layer !== 'far') return;
@@ -10951,6 +10959,7 @@ const bulbX = k => Math.floor(k / 6) * 640 + 55 + k % 6 * 100;
 const End = {
   get birthday() { return this.event === BIRTHDAY; },
   get playingEvent() { return !this.birthday && !this.served; },
+  get guideX() { return 560 + (this.event.guideX || 0); },
   enter() {
     Object.assign(this, { t: 0, pt: 0, phase: 'arrive', later: [], shown: 0, starPulse: 0, stars: Drive.stars || 0,
       carX: -250, skidded: false, served: false, actionAt: -1, extraAt: -1, nagged: false, quietT: 0, songD: 6, balloons: [], balT: 0, idleT: 0, closed: false,
@@ -11067,6 +11076,7 @@ const End = {
     this.served = true;
     this.guests.forEach((g, i) => { g.sliceT = -i * 0.15; });
     this.hostSliceT = -this.guests.length * 0.15;
+    Story.call(Raccoon, 'serve', this.guests.length + 1); // yalnız ikram sırasında oradaysa
   },
   // İlk dokunuş gösteriyi başlatır. Sonrakiler yalnızca oynatır, süreyi başa sarmaz.
   playEvent(x = 560, y = 330) {
@@ -11358,7 +11368,7 @@ const End = {
     ctx.save();
     ctx.globalAlpha *= easeOut(clamp(t / 0.45, 0, 1));
     if (this.phase === 'song') ctx.globalAlpha *= clamp((this.songD - this.pt) / 0.32, 0, 1);
-    if (this.phase === 'cake') glow(560 + (this.event.guideX || 0), 330, 174 * pulse, '#fff8b6ee');
+    if (this.phase === 'cake') glow(this.guideX, 330, 174 * pulse, '#fff8b6ee');
     eventArt(560, 330, pulse, 0, () => this.event.play(t, a, k, extra));
     ctx.restore();
   },
@@ -11518,7 +11528,7 @@ const End = {
     if (this.phase === 'cake') {
       const sc = Story.cake, off = Math.abs(Math.sin(t * 4)) * 22; // tepesinde oyuncak ya da taç varsa el yandan gösterir
       ctx.save();
-      if (!this.birthday) ctx.translate(560 + (this.event.guideX || 0), 176 + off);
+      if (!this.birthday) ctx.translate(this.guideX, 176 + off);
       else if (sc && (sc.toy || sc.crown)) { ctx.translate(1128 + off, 330); ctx.rotate(Math.PI / 2); }
       else ctx.translate(CAKE.x, 230 + off);
       emoji('👇', 0, 0, 84); ctx.restore();
@@ -11585,10 +11595,12 @@ const End = {
     const c = this.cam; if (c) p = Object.assign({}, p, { x: (p.x - W / 2) / c.k + c.x, y: (p.y - H / 2) / c.k + c.y });
     if (this.phase === 'tat' && Story.party('partyClick', p)) return;
     if (this.phase !== 'tat' && !Orkestra.fin && Story.call(Yapis, 'partyClick', p)) return; // pastanın önünde oturuyor: ona basan ondan ses alır
-    // Eli ve hareketli nesnenin çevresini de kabul et. Önden geçen balonları patlatmak hâlâ mümkün.
-    const balloon = this.balloons.find(b => Math.hypot(p.x - b.x, p.y - b.y) < 50);
-    if (this.playingEvent && !balloon && p.x > 252 && p.x < 1100 && p.y > 105 && p.y < 480) { this.playEvent(p.x, p.y); return; }
-    if (this.birthday && this.phase === 'cake' && (Math.hypot(p.x - CAKE.x, p.y - CAKE.y) < 120 || p.x > 760)) { this.setPhase('blow'); return; }
+    if (this.phase === 'cake') {
+      // İşaret eden el en önde, Fındık arkasından uçarken de çalışır.
+      const hit = this.birthday ? Math.hypot(p.x - CAKE.x, p.y - CAKE.y) < 120 || p.x > 760
+        : Math.hypot(p.x - this.guideX, p.y - 187) < 64;
+      if (hit) { this.setPhase('blow'); return; }
+    }
     if (Story.call(Orkestra, 'grab', p)) return; // çalgıyı kapan Fındık, finalde uçuşanlar
     // arkadaşlar (ve 💬) önlerinden geçen balondan önce gelir. Her dokunuş bir nota: kendi sesi olmayan şeyler çan çalar
     const g = this.guestAt(p), ding = (x, y) => { if (scene === this) Story.call(Orkestra, 'touch', 'can', x, y); };
@@ -11599,7 +11611,11 @@ const End = {
     if ((this.phase === 'thanks' || this.phase === 'free') && !Story.read(Orkestra, 'dancer', null) && Math.abs(p.x - CAKE.x) < 120 && p.y > 250 && p.y < 480) {
       this.cakeTap(); ding(CAKE.x, 260); return;
     }
-    if (balloon) { this.popBalloon(balloon); ding(balloon.x, balloon.y); return; }
+    for (const b of this.balloons) if (Math.hypot(p.x - b.x, p.y - b.y) < 50) { this.popBalloon(b); ding(b.x, b.y); return; }
+    // Ön plandaki arkadaşlara ve balonlara öncelik ver. Sol altta büyük araçların yüzüne de yer bırak.
+    if (this.playingEvent && p.x > (p.y > 350 ? 370 : 300) && p.x < 1100 && p.y > 105 && p.y < 480) {
+      this.playEvent(p.x, p.y); return;
+    }
     this.honkCar();
   },
   key(e) {

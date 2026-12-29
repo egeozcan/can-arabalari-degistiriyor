@@ -483,6 +483,15 @@ const GROUPS = {
           q.before = picture();
           const t = End.t;
           key('Enter', true);
+          if (mode === 'dokun' && i) {
+            // En büyük tekerlekle ördeğin gözü gösteri yüksekliğine ulaşır.
+            const { body, wheels } = G.car;
+            Object.assign(G.car, { body: 5, wheels: 1, honkT: 0 });
+            const eye = carAnchor(G.car, End.carX, PARTY_CAR.y, PARTY_CAR.s, 'eye');
+            tap(eye.x, eye.y);
+            q.car = G.car.honkT > 0 && End.phase === 'cake';
+            Object.assign(G.car, { body, wheels, honkT: 0 });
+          }
           q.held = End.phase === 'cake';
           if (mode === 'dokun') tap(i ? 560 + (event.guideX || 0) : 1000, i ? 185 : 390); // gösteren el de hedef
           if (mode === 'tus') key(['Enter', ' ', 'a'][i % 3]);
@@ -492,9 +501,13 @@ const GROUPS = {
           until(() => End.phase === 'song' && End.pt > 1, 3);
           if (mode === 'izle' && i) {
             // Saati sabit tut. Elden, parıltıdan veya nabızdan bağımsız olarak nesnenin kendisi hareket etmeli.
-            const pose = (a, k = 0) => print(() => eventArt(560, 330, 1, 0,
-              () => event.play(4, a, k, k ? 0.5 : 1)), 220, 100, 920, 420);
-            q.frames = [pose(0), pose(4), pose(4, 1)];
+            const pose = (a, extra = false) => print(() => {
+              const stage = Object.create(End);
+              stage.actionAt = End.t - a;
+              stage.extraAt = extra ? End.t - 0.36 : -1;
+              stage.drawEvent(End.t);
+            }, 220, 100, 920, 420);
+            q.frames = [pose(0), pose(4), pose(4, true)];
           }
           q.mid = picture();
           q.served = End.served;
@@ -550,6 +563,7 @@ const GROUPS = {
     for (const [j, q] of r.rows.entries()) {
       const tag = q.mode + ' ' + q.id, b = q.id === 'dogum', idle = q.mode === 'izle';
       check(tag + ' davet ve varış aynı, sıra bir ilerledi', q.id === ids[j % 6] && q.invite === q.files[0] && q.skip && q.arrived && q.friends && q.n === j + 1, q);
+      if (q.mode === 'dokun' && !b) check(tag + ' araba kornası gösteriyi başlatmaz', q.car, q.car);
       check(tag + ' resim ve hareket', q.card && q.before && q.mid && q.before !== q.mid, q);
       if (idle && !b) check(tag + ' nesne hareket eder ve ek dokunuşa tepki verir',
         q.frames.every(Boolean) && new Set(q.frames).size === 3, q.frames);
@@ -894,7 +908,7 @@ const GROUPS = {
   // Uyuyan Dev: bütün çeşitler bütçede; çaba hep ödüllenir; araba bulutun tam altında değişir; dokunuşlar şerit değiştirmez
   async magara(page, check, { open }) {
     const p2 = await open(), part = (pg, half) => pg.evaluate(half => {
-      const G = window.__game, { Drive, Story, Cave, Macera, End, ADV_T } = G, out = { runs: [], hide: [], effort: [], taps: [], late: [], level: [], party: [] };
+      const G = window.__game, { Drive, Story, Cave, Macera, End, ADV_T } = G, out = { runs: [], hide: [], effort: [], taps: [], late: [], level: [], party: [], sheet: [] };
       const phase = (p, s = 0) => () => Cave.phase === p && Cave.bt >= s;
       const go = (n, ep, force, until, o = {}) => { Cave.force = force; return T.race(n, Object.assign({ ep, layout: ep === 'C' ? 2 : 1, who: 'passive', until }, o)); };
       const V = [{ awake: false, first: false, laugh: false, heykel: false }, { awake: true, first: false, laugh: true, heykel: true }, { awake: true, first: true, laugh: false, heykel: true }, { awake: false, first: true, laugh: true, heykel: false }];
@@ -929,6 +943,13 @@ const GROUPS = {
         go(8, ep, force); for (let i = 0; i < 60 * 40 && !(G.scene === End && End.phase === 'song'); i++) T.step(i % 9 === 0);
         const lines = End.guests.map(g => g.line), adv = End.guests.filter(g => g.pri < 10).length;
         const g = Cave.guests[0]; if (g) End.click({ x: g.x, y: g.y - 30 }); out.party.push([Cave.guests.length, adv, g ? g.hop > 0 : null, lines.includes(ep === 'B' && force.laugh ? 'Dev güldü, uçtuk!' : 'Dev hapşırdı, uçtuk!')]);
+        // Gösterinin yanındaki arkadaşlar, sonra Çizgiş'in büyük kâğıdının altında kalmamalı.
+        for (let i = 0; i < 60 * 90 && G.Doodle.p.show < 1; i++) T.step();
+        End.balloons.length = 0;
+        End.click(G.Doodle.picAt());
+        const sheet = G.Doodle.p.wob > 0 && g && !g.hop;
+        if (g) End.click({ x: g.x, y: g.y - 30 });
+        out.sheet.push([End.event.id, sheet, g && g.hop > 0]);
       }
       go(8, 'C', {}, phase('show2', 0.4)); out.thief = T.said.filter(q => q.line === 'Yakalandım!').map(q => q.who);
       return out;
@@ -947,6 +968,8 @@ const GROUPS = {
     check('heykel: duran Aferin! alır, kıpırdayan resmi çözer', r.heykelfalse.join() === 'true,true,true,0' && r.heykeltrue.join() === 'true,false,false,0', [r.heykelfalse, r.heykeltrue]);
     check('mağara seviyesi: bulan artar, bulamayan azalır', r.level[0] === 0 && r.level[1] === 2, r.level);
     check('parti: iki mağara arkadaşı, en çok iki anı', r.party[0][0] === 2 && r.party.every(q => q[1] === 2 && q[2] !== false && q[3]), r.party);
+    check('gösteriden sonra kâğıt ve mağara arkadaşı ayrı ayrı dokunulabilir',
+      r.sheet.some(([id]) => id !== 'dogum') && r.sheet.every(([, paper, pal]) => paper && pal), r.sheet);
     check('Yakalandım! Fındık’ın sesiyle', r.thief.join() === 'findik', r.thief);
   },
 };

@@ -465,8 +465,10 @@ const GROUPS = {
       const O = Orkestra, out = {}, begin = (ep, o) => { T.party(4, Object.assign({ ep, met: true, know: true, stars: 5 }, o)); T.until(() => O.loan && O.loan.st === 'cal'); O.loan.t = 0; T.run(0.3, 6); };
       const end = () => { const t = End.t; T.until(() => O.song && !O.loan, 20); T.run(0.3, 6); const g = End.guests.map(q => [!!q.inst, !!q.lent, Math.round(q.turn)].join()); return { sec: +(End.t - t).toFixed(1), g: [...new Set(g)].join(' '), fnd: Raccoon.pty.st + ' ' + Math.round(Raccoon.pty.x), said: T.said.filter(q => q.who === 'findik').map(q => q.line).slice(-1)[0] }; };
       begin('A'); T.tap(O.loan.x, O.loan.y - 45); out.caught = end();
+      out.ate = Raccoon.pty.slice >= 0.5;
       begin('A'); T.said = []; for (let i = 0; i < 3; i++) { T.tap(250 + i, 640); T.run(0.4, 6); } out.st = O.loan.st; out.fell = end();
       begin('B'); out.wait = end(); // masada değilken de gelir
+      out.lateSlice = Raccoon.pty.slice;
       begin('A'); T.tap(O.loan.x, O.loan.y - 45); end(); const n = T.notes.length; T.tap(955, 525); out.sings = T.notes[n] && T.notes[n].who; out.dead = [O.dead, Raccoon.dead];
       out.not = [[2, {}], [4, { met: false }], [4, { know: false }], [3, { met: true, know: true }]].map(([n, o]) => { T.party(n, Object.assign({ ep: 'B', stars: 5, know: true }, o)); T.until(() => O.song, 60); return O.loaned; });
       return out;
@@ -475,6 +477,7 @@ const GROUPS = {
     check('dokununca "Yakalandım!" der, geri verir, masaya oturur', home(r.caught) && r.caught.said === 'Yakalandım!' && r.caught.sec < 2, r.caught);
     check('üç dokunuştan sonra yerinden düşer, geri verir', r.st === 'dus' && home(r.fell) && r.fell.said === 'Eyvah!' && r.fell.sec < 3.2, [r.st, r.fell]);
     check('dokunulmazsa 5 sn’de kendisi geri verir', home(r.wait) && r.wait.sec > 4 && r.wait.sec < 7.5, r.wait);
+    check('yalnız ikramda bulunan Fındık dilim alır', r.ate && r.lateSlice < -5, [r.ate, r.lateSlice]);
     check('sonra o da söyler', r.sings === 'findik' && !r.dead.some(Boolean), [r.sings, r.dead]);
     check('tanışılmadan, ilk orkestrada, tek sayılı yarışta olmaz', r.not.join() === 'false,false,false,false', r.not);
   },
