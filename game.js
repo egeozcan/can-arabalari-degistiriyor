@@ -6660,15 +6660,15 @@ const Cave = {
   // ---- parti: yarıştaki mağara arkadaşları çitin üstünde dans eder
   partyStart() {
     const mine = [...this.met, ...this.old].filter(k => k !== 'findik');
-    // Gösteriyi soldan izlerler, ikramda ortaya dönüp Çizgiş'in kâğıdına yer açarlar.
+    // Gösteriyi iki yandan izlerler. İkramda ortaya dönüp kâğıda ve masaya yer açarlar.
     this.guests = [...new Set(mine)].slice(0, 2).map((who, i) => {
       const home = [500, 630][i];
-      return { who, home, x: End.birthday ? home : [112, 204][i], y: [424, 432][i], hop: 0 };
+      return { who, home, x: End.birthday ? home : [112, 1070][i], y: [424, 432][i], hop: 0 };
     });
   },
   partyUpdate(dt) {
     for (const g of this.guests) {
-      if (End.served) g.x = Math.min(g.home, g.x + 320 * dt);
+      if (End.served) g.x += clamp(g.home - g.x, -320 * dt, 320 * dt);
       g.hop = Math.max(0, g.hop - dt * 2);
     }
   },
@@ -6677,7 +6677,11 @@ const Cave = {
     const wild = ['song', 'cheer', 'free'].includes(End.phase);
     this.guests.forEach((g, i) => { const b = t * 128 / 60 + i * 0.5, p = CAVE_PALS[g.who]; ell(g.x, g.y + 2, 26, 5, 0, 'rgba(0,0,0,0.18)'); drawPal(g.who, g.x, g.y - Math.abs(Math.sin(b * Math.PI)) * (wild ? 14 : 5) - Math.sin(g.hop * Math.PI) * 40, 62 / (p.h * p.s), t, Math.sin(b * Math.PI) * (wild ? 0.14 : 0.05), 0, Math.floor(b / 2) % 2 ? -1 : 1); });
   },
-  partyClick(p) { for (const g of this.guests) if (Math.hypot(p.x - g.x, p.y - g.y + 30) < 48) { g.hop = 1; CAVE_PALS[g.who].snd(); sparkle(g.x, g.y - 40, 0.4, 5); return true; } return false; },
+  partyClick(p) {
+    const g = this.guests.find(g => Math.hypot(p.x - g.x, p.y - g.y + 30) < 48);
+    if (!g || End.balloons.some(b => Math.hypot(p.x - b.x, p.y - b.y) < 50)) return false;
+    g.hop = 1; CAVE_PALS[g.who].snd(); sparkle(g.x, g.y - 40, 0.4, 5); return true;
+  },
 };
 
 // ---------------- Çizgiş: çocuğun çizdiği karalama canlanır
@@ -11437,13 +11441,18 @@ const End = {
     const pts = [heldBalloonPt(this.host, mood), { x: F.arm[0] - 8, y: F.top - 150 }, { x: F.arm[0] + 52, y: F.top - 180 }];
     return pts.some(q => Math.hypot(p.x - (HOST.x + q.x * s), p.y - (y0 + q.y * s)) < 45);
   },
-  // Gösterinin sol alt köşesi arabayla komşu. Yüzün ve şapkanın yüksekliği araca göre değişir.
+  // Köşede çilekle şapka yan yana gelebilir. Yalnız oraya dokunulunca arabanın o pikselini çiz.
   eventAt(p) {
     if (p.x < 300 || p.x > 1100 || p.y < 105 || p.y > 480) return false;
-    if (p.x > this.carX + 140) return true;
-    const eye = carAnchor(car, this.carX, PARTY_CAR.y, PARTY_CAR.s, 'eye');
-    const top = carTop(car, this.carX, PARTY_CAR.y, PARTY_CAR.s);
-    return p.y < eye.y - 36 && (Math.abs(p.x - top.x) > 54 || p.y < top.y - 12);
+    if (p.x > this.carX + 160 || p.y < 240) return true;
+    if (!this.carPixel) this.carPixel = czCanvas(1, 1, { willReadFrequently: true })[1];
+    const main = ctx;
+    try {
+      ctx = this.carPixel;
+      ctx.clearRect(0, 0, 1, 1);
+      drawCar(car, this.carX - p.x + 0.5, PARTY_CAR.y - p.y + 0.5, PARTY_CAR.s, { t: this.t });
+      return ctx.getImageData(0, 0, 1, 1).data[3] < 128;
+    } finally { ctx = main; }
   },
   draw() {
     const t = this.t, theme = this.event.id === 'yildiz' ? 'gece' : Drive.theme;

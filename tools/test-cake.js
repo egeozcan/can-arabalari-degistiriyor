@@ -436,9 +436,9 @@ const GROUPS = {
         for (const type of ['pointerdown', 'pointerup']) cv.dispatchEvent(new PointerEvent(type,
           { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
       };
-      const tapAboveCar = (x, y) => {
+      const tapAboveCar = (x, y, look = { body: 0, wheels: 0, hat: 0 }) => {
         const { body, wheels, hat } = G.car;
-        Object.assign(G.car, { body: 0, wheels: 0, hat: 0, honkT: 0 });
+        Object.assign(G.car, look, { honkT: 0, hatLift: 0 });
         tap(x, y);
         Object.assign(G.car, { body, wheels, hat });
       };
@@ -535,7 +535,7 @@ const GROUPS = {
           }
           if (mode === 'dokun' && event.id === 'piknik') {
             until(() => End.t - start >= 4.2, 4);
-            tapAboveCar(360, 402); // ilk tabaktaki çileğin sol kenarı
+            tapAboveCar(360, 402, { body: 5, wheels: 1, hat: 1 }); // tacın yanındaki çileğin sol kenarı
             q.berry = End.extraAt === End.t && !G.car.honkT;
           }
           until(() => End.phase === 'cheer', 9);
@@ -930,7 +930,7 @@ const GROUPS = {
   // Uyuyan Dev: bütün çeşitler bütçede; çaba hep ödüllenir; araba bulutun tam altında değişir; dokunuşlar şerit değiştirmez
   async magara(page, check, { open }) {
     const p2 = await open(), part = (pg, half) => pg.evaluate(half => {
-      const G = window.__game, { Drive, Story, Cave, Macera, End, ADV_T } = G, out = { runs: [], hide: [], effort: [], taps: [], late: [], level: [], party: [], sheet: [] };
+      const G = window.__game, { Drive, Story, Cave, Macera, End, ADV_T } = G, out = { runs: [], hide: [], effort: [], taps: [], late: [], level: [], party: [], sheet: [], cone: [] };
       const phase = (p, s = 0) => () => Cave.phase === p && Cave.bt >= s;
       const go = (n, ep, force, until, o = {}) => { Cave.force = force; return T.race(n, Object.assign({ ep, layout: ep === 'C' ? 2 : 1, who: 'passive', until }, o)); };
       const V = [{ awake: false, first: false, laugh: false, heykel: false }, { awake: true, first: false, laugh: true, heykel: true }, { awake: true, first: true, laugh: false, heykel: true }, { awake: false, first: true, laugh: true, heykel: false }];
@@ -965,6 +965,14 @@ const GROUPS = {
         go(8, ep, force); for (let i = 0; i < 60 * 40 && !(G.scene === End && End.phase === 'song'); i++) T.step(i % 9 === 0);
         const lines = End.guests.map(g => g.line), adv = End.guests.filter(g => g.pri < 10).length;
         const g = Cave.guests[0]; if (g) End.click({ x: g.x, y: g.y - 30 }); out.party.push([Cave.guests.length, adv, g ? g.hop > 0 : null, lines.includes(ep === 'B' && force.laugh ? 'Dev güldü, uçtuk!' : 'Dev hapşırdı, uçtuk!')]);
+        if (!End.birthday && Cave.guests.length === 2) {
+          const other = Cave.guests[1];
+          Object.assign(G.car, { body: 4, wheels: 1, hat: 6 });
+          End.click({ x: 226, y: 388 }); // dondurma külahı
+          const clear = !other.hop;
+          End.click({ x: other.x, y: other.y - 30 });
+          out.cone.push(clear && other.hop > 0);
+        }
         // Gösterinin yanındaki arkadaşlar, sonra Çizgiş'in büyük kâğıdının altında kalmamalı.
         for (let i = 0; i < 60 * 90 && G.Doodle.p.show < 1; i++) T.step();
         End.balloons.length = 0;
@@ -990,6 +998,7 @@ const GROUPS = {
     check('heykel: duran Aferin! alır, kıpırdayan resmi çözer', r.heykelfalse.join() === 'true,true,true,0' && r.heykeltrue.join() === 'true,false,false,0', [r.heykelfalse, r.heykeltrue]);
     check('mağara seviyesi: bulan artar, bulamayan azalır', r.level[0] === 0 && r.level[1] === 2, r.level);
     check('parti: iki mağara arkadaşı, en çok iki anı', r.party[0][0] === 2 && r.party.every(q => q[1] === 2 && q[2] !== false && q[3]), r.party);
+    check('dondurma külahı ve ikinci mağara arkadaşı ayrı', r.cone.length && r.cone.every(Boolean), r.cone);
     check('gösteriden sonra kâğıt ve mağara arkadaşı ayrı ayrı dokunulabilir',
       r.sheet.some(([id]) => id !== 'dogum') && r.sheet.every(([, paper, pal]) => paper && pal), r.sheet);
     check('Yakalandım! Fındık’ın sesiyle', r.thief.join() === 'findik', r.thief);
