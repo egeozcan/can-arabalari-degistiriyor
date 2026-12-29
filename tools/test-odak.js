@@ -210,7 +210,7 @@ const GROUPS = {
     // 1. bir seferde tek şey
     for (const k of ['başka etkinliğin eşyası', 'dilek balonu başka etkinlikte', 'topun canı başka etkinlikte ister', 'oyunun kartı başka etkinlikte', 'söz sıradakine taşar', 'eskiden kalan söz yenisinde söylenir', 'yazı sıradakine taşar', 'işe yaramayan düğme yanıp söner', 'söz yarıda kesilir']) check('hiç: ' + k, !bad[k], bad[k]);
     check('yarıda kesilen laf, sözlerin en çok yüzde biri', sum(all.map(q => q.snipped)) <= sum(all.map(q => q.count)) * 0.01, [sum(all.map(q => q.snipped)), sum(all.map(q => q.count))]);
-    check('ekranda üç tür şey yarışın en çok %5\'inde', avg(all.map(q => q.crowd)) <= 0.03 && worst('crowd').crowd <= 0.07, [avg(all.map(q => q.crowd)), worst('crowd').crowd]);
+    check('ekranda üç tür şey yarışların ortalama en çok %3\'ünde, hiçbirinde %7\'yi geçmez', avg(all.map(q => q.crowd)) <= 0.03 && worst('crowd').crowd <= 0.07, [avg(all.map(q => q.crowd)), worst('crowd').crowd]);
     check('dakikada en çok 24 söz', kids.every(w => m(w, 'lines') <= 24), kids.map(w => m(w, 'lines')));
     // 2. bakan kazanır
     check('bakan, durandan en az 1,8 kat, basandan 1,25 kat yıldız toplar', m('bakan', 'stars') >= 1.8 * m('duran', 'stars') && m('bakan', 'stars') >= 1.25 * m('basan', 'stars'), kids.map(w => [w, m(w, 'stars')]));
@@ -303,7 +303,7 @@ const GROUPS = {
   // ---- dört yaşındakine göre: bedava ilk adım, vaktinde söz, uzun süre, büyük hedef
   async kucuk(page, check, { pages, note }) {
     const rows = await pages(GAME_KEYS, g => {
-      const { Odak, Story, Drive, GAMES, Snd } = __game, G = GAMES[g], out = { g, fam: G.fam, free: 0, far: 0, lead: 99, think: 99, still: 99, small: 99, bare: 0, card: 0, n: 0 };
+      const { Odak, Story, Drive, GAMES, Snd } = __game, G = GAMES[g], out = { g, fam: G.fam, free: 0, far: 0, lead: 99, think: 99, still: 99, small: 99, bare: 0, n: 0 };
       for (let i = 0; i < 24; i++) for (const who of ['duran', 'bakan']) {
         let put = 0, stop = 0; const hi = new Set(), score = {};
         T.game(g, 0, { who, each() {
@@ -317,7 +317,7 @@ const GROUPS = {
           // adım yaklaşırken dokunulacak şey de var
           if (st && g !== 'ceee' && g !== 'kutu' && st.x - Drive.dist - 300 < 800 && st.x - Drive.dist - 300 > 120 && !Story.targets.some(q => q.mod === Odak && q.lane === st.lane)) out.bare++;
         } });
-        out.n++; if (Odak.steps[0].ok) out.free++; if (T.comics && Odak.a.done) out.card++;
+        out.n++; if (Odak.steps[0].ok) out.free++;
         // sözün bittiği an ile onu kullanacağı son an arası: ilk adımı bedava olanda ikinci adım
         const first = G.fam === 'aim' || G.fam === 'gap' ? 1 : 0, cue = T.said.find(q => q.act && q.act.k === 'g' && (g === 'renk' || q.line === G.say));
         if (who === 'duran' && cue) { const cueEnd = cue.end - (performance.now() / 1000 - Drive.t); out.lead = Math.min(out.lead, score[first] - cueEnd); } else if (who === 'duran') out.lead = -1;
@@ -362,6 +362,27 @@ const GROUPS = {
     });
     check('renk: üç ayrı renk, hiçbiri arabanın o anki rengi değil', mind.every(q => q.steps >= 40 && !q.own && !q.dup), mind);
     check('renk: ilk iki seviyede balon hep açık; sonra en az 1,7 sn görünür, patlamadan en az yarım saniye önce kapanır', mind.every(q => q.seen >= 1.7 && (q.lvl < 2 ? !q.shut : q.hid >= 0.5)), mind);
+    // konuşan ev sahibine dokunan çocuk rengi yeniden görür, araba şeridinden çıkmaz
+    const tap = await page.evaluate(() => {
+      const { Odak, Drive, ODAK } = __game, out = [];
+      for (let lvl = 0; lvl < 4; lvl++) for (const k of ['host', 'ask']) for (const at of [0.4, 1.6, 2.3]) {
+        const q = { lvl, k, at, taps: 0, moved: 0, dark: 0, late: 0 }; let done = null, look = 0, lane = 0;
+        T.game('renk', lvl, { who: 'duran', each() {
+          const st = Odak.game === 'renk' ? Odak.cur : null; if (!st || st.told === undefined) return;
+          if (st !== done && st.told >= at) { done = st; look = 0.3; lane = Drive.lane; q.taps++; Drive.click({ x: ODAK.renk[k].x, y: ODAK.renk[k].y, id: 1 }); Drive.up({ pointerId: 1 }); if (Drive.lane !== lane) q.moved++; }
+          if (look > 0 && (look -= T.dt) <= 0 && Odak.mind(st) * Odak.bub < 0.9) q.dark++;
+        } });
+        const w = T.said.filter(l => l.act && l.act.k === 'g'); q.late = w.some(l => l.cut > 0.1) ? 1 : 0; out.push(q);
+      }
+      return out;
+    });
+    check('renk: ev sahibine ya da balonuna dokununca araba kımıldamaz, renk yeniden görünür, söz kesilmez', tap.every(q => q.taps >= 3 && !q.moved && !q.dark && !q.late), tap.filter(q => q.taps < 3 || q.moved || q.dark || q.late));
+    const pops = await page.evaluate(() => {
+      const { Odak, Drive } = __game, out = [];
+      for (let lvl = 0; lvl < 4; lvl++) for (const who of ['bakan', 'duran']) { let up = 0, end = 0; T.game('kutu', lvl, { who, each() { if (Odak.game !== 'kutu' || !Odak.steps[0] || Odak.steps[0].ok === undefined || Odak.steps.length > 1 || end) return; if (!up) up = Drive.t; if (!Odak.boxes.some(o => o.open)) end = Drive.t; } }); out.push([lvl, who, +(end - up).toFixed(2)]); }
+      return out;
+    });
+    check('kutu: Fındık\'ın sıçrayışı ilk turda da sonuna kadar görünür', pops.every(q => q[2] >= 1.05), pops);
     // kapı: yanan ışık kadar sihir; hiç dokunmayana da
     const gate = await page.evaluate(() => {
       const { Odak, car, Drive } = __game, look = () => JSON.stringify([car.type, car.color, car.pattern, car.wheels, car.hat, car.face]), out = {};

@@ -7950,8 +7950,8 @@ const ODAK = {
   heard: 1.7, hint: 1, fly: 0.6, reach: 42, near: 46, // söz bitince ilk adıma kadar · kıpırdamayana ok bu kadar sonra yanar · ışığa uçuş · çarpma payı
   drift: [860, 600], rain: 690, row: 80, // balonlar arabaya bu kadar kala yan şeride süzülür · yıldızlar bu kadar ileriye yağar, araları
   seen: 900, // hedef bu kadar ilerideyken pırıldar
-  renk: { word: 1.5, go: [1.9, 1.4, 1.4, 1.4], shut: 0.5, swap: [960, 740] }, // rengin adı en çok, sonra gitme süresi; düşünce balonu sözden ne kadar sonra kapanır
-  kutu: { v: 355, x: 1060, in: [1, 0.6], hide: 0.9, swap: [[1, 0.7], [2, 0.55], [3, 0.55], [4, 0.45]], rest: 0.4 }, // kaç kez, kaçar sn yer değiştirirler
+  renk: { word: 1.5, go: [1.9, 1.4, 1.4, 1.4], shut: 0.5, peek: 0.9, swap: [960, 740], host: { x: 540, y: 266 }, ask: { x: 672, y: 246 } }, // rengin adı en çok, sonra gitme süresi; düşünce balonu sözden ne kadar sonra kapanır, dokununca ne kadar açılır
+  kutu: { v: 355, x: 1060, in: [1, 0.6], hide: 0.9, swap: [[1, 0.7], [2, 0.55], [3, 0.55], [4, 0.45]], rest: 1.1 }, // kaç kez, kaçar sn yer değiştirirler · Fındık'ın sıçrayışı bitince yeni tur
   ceee: { v: 300, hop: 135, quiet: 1, hold: 1.5, win: [1.55, 1.55, 1.4, 1.2] }, // sessizlik · çalı en çok bu kadar bekler · çıkınca kornaya kalan süre
   card: { x: 640, y: 128, w: 380, h: 96, demo: 1.6 },
 };
@@ -8104,10 +8104,10 @@ const GAMES = {
     },
     test: (O, st, dx) => (dx <= 30 ? Drive.lane === st.lane : undefined),
     win(O, st, x, y) {
-      const col = O.splash(st, x, 30); Snd.tada(); Drive.react('paint', col); comic('ŞLAAAP!', x + 230, y - 180, col, 80);
+      const col = O.splash(st, x, 30); Snd.tada(); Drive.react('paint', col); comic('ŞLAAAP!', x + 230, Math.max(y - 180, 400), col, 80);
       for (let i = 0; i < 12; i++) addP({ kind: 'heart', x: 640 + rand(-90, 60), y: 260, vx: rand(-160, 160), vy: rand(-240, -80), g: 200, size: rand(10, 16), life: 1.1, col: pick(['#ff4d79', '#ff8fb8']) });
     },
-    lose(O, st, x, y) { const col = O.splash(st, x, 10); Snd.boing(); comic('SÜRPRİZ!', x + 230, y - 160, col, 56); },
+    lose(O, st, x, y) { const col = O.splash(st, x, 10); Snd.boing(); comic('SÜRPRİZ!', x + 230, Math.max(y - 160, 400), col, 56); },
     pic(u, t, y, hit) { for (const [d, c] of [[-31, '#ffd23f'], [0, '#3d8bff']]) if (d || !hit) { ctx.save(); ctx.translate(lerp(110, 4, u / 0.7), y + d + 14); ctx.scale(0.27, 0.27); drawPaintBalloon(c, t); ctx.restore(); } },
     over(u, hit) { ctx.lineWidth = 3; ctx.strokeStyle = OUT; circ(-50, -23, 13, '#fff', true); circ(-50, -23, 8, '#3d8bff'); if (hit) { heartPath(-28, -26, 9 * hit); ctx.fillStyle = '#ff4d79'; ctx.fill(); } } },
 
@@ -8242,7 +8242,7 @@ const Odak = {
   stop() { if (this.a) Story.capV = 0; this.clear(); this.on = false; },
   clear() {
     Object.assign(this, { a: null, game: '', G: null, v: ODAK.v, lvl: 0, n: 0, steps: [], lit: 0, run: 0, glow: [0, 0, 0, 0], miss: false, gate: null, fresh: false, wash: false,
-      t: 0, cardT: 0, demo: 0, glad: 0, bub: 0, huh: 0, quiet: 0, trot: 0, wanted: -1, hot: null, boxes: null, tur: null, kinds: null, dino: null, ride: null, peel: null });
+      t: 0, cardT: 0, demo: 0, glad: 0, bub: 0, nod: 0, huh: 0, quiet: 0, trot: 0, wanted: -1, hot: null, boxes: null, tur: null, kinds: null, dino: null, ride: null, peel: null });
   },
   // sıradaki adım: arabanın daha geçmediği ilki
   get cur() { return this.steps.find(s => s.ok === undefined); },
@@ -8303,7 +8303,7 @@ const Odak = {
     if (!this.a) return;
     const cx = Drive.dist + CARX, { G, steps } = this;
     this.t += dt; this.demo += dt; for (const k of ['glad', 'huh']) this[k] = Math.max(0, this[k] - dt);
-    this.bub = Math.min(1, this.bub + dt * 4);
+    this.bub = Math.min(1, this.bub + dt * 4); this.nod = Math.max(0, this.nod - dt * 3);
     // kart, kapı görününce ona yer açar
     this.cardT = clamp(this.cardT + (this.a.done || (!this.cur && this.gate && Drive.sx(this.gate) < W - 60) ? -dt : dt) * 4, 0, 1);
     if (this.a.done && !this.dino && !this.ride && !this.peel && !this.hot) return;
@@ -8398,6 +8398,7 @@ const Odak = {
     const T = (o, dy, extra) => { const x = Drive.sx(o); if (!o.done && x > CARX + 60 && x < W + 30) Story.target(Object.assign({ x, y: LANES[o.lane] + (o.dy || 0) + dy, r: 64, mod: this }, extra)); };
     if (this.game === 'ceee') { const st = this.cur; if (st) T(st.o, -60, { r: 84, f: () => Drive.doHonk() }); return; }
     if (this.game === 'kutu') { for (const o of this.boxes) if (!o.open) T(o, -50, { lane: o.lane }); return; }
+    if (this.game === 'renk' && this.cur) for (const [q, r] of [[ODAK.renk.host, 62], [ODAK.renk.ask, 76]]) Story.target({ x: q.x, y: q.y, r, mod: this, f: () => this.askAgain() });
     for (const st of this.steps) if (st.ok === undefined) {
       if (st.peels) { T(st.o, -30, { lane: st.lane }); for (const o of st.peels) T(o, -14, { f: () => { o.wob = 1; st.o.tw = 1; Snd.tone(380, 0.15, { type: 'sine', vol: 0.12, slide: 260 }); } }); }
       else if (this.game === 'balon') T(st.o, -62, { lane: st.lane });
@@ -8478,14 +8479,20 @@ const Odak = {
     if (d.k === 'fell' && d.mud) for (const [a, c, r] of [[-14, -50, 8], [12, -30, 11], [2, -78, 7]]) circ(a * s, c * s, r * s, '#7a4a1e');
     ctx.restore();
   },
+  // ev sahibine ya da düşünce balonuna dokununca renk yeniden görünür; sözü de, balona varmadan bitecekse yinelenir (sıradaki rengin adını geciktirmesin)
+  askAgain() {
+    const st = this.cur, w = COLORS[st.want][1] + '!'; this.nod = 1;
+    if (st.told > st.shutAt - ODAK.renk.peek) { if (st.told > st.shutAt) this.bub = 0; st.told = st.shutAt - ODAK.renk.peek; }
+    if (!Drive.voice.busy() && Voice.est(w) < (st.x - Drive.dist - CARX) / this.v) Drive.voice.say(w, 2, { ttl: 0.2, who: Story.host }); else Snd.bubble();
+  },
   // ev sahibi rengi düşünür; ikinci seviyeden sonra balonu sözden az sonra kapanır: çocuk rengi aklında tutar
   mind(st) { return this.lvl > 1 && st.told > st.shutAt ? 1 - smooth((st.told - st.shutAt) / 0.25) : 1; },
   drawHostAsks(t) {
     const st = this.cur; if (!st) return;
-    const k = Math.min(easeOut(this.cardT), 1), b = easeOut(this.bub) * this.mind(st), y = 246 + Math.sin(t * 3) * 4;
-    ctx.save(); ctx.translate(540, 266); ctx.scale(k, k); drawFriendHead(Story.host, 0, 0, 44, t, this.glad > 0 ? 'yay' : 'wave', '#fff3bf'); ctx.restore();
+    const k = Math.min(easeOut(this.cardT), 1), b = easeOut(this.bub) * this.mind(st), { host: h, ask: q } = ODAK.renk, y = q.y + Math.sin(t * 3) * 4;
+    ctx.save(); ctx.translate(h.x, h.y - Math.sin(this.nod * Math.PI) * 18); ctx.scale(k, k); drawFriendHead(Story.host, 0, 0, 44, t, this.glad > 0 ? 'yay' : 'wave', '#fff3bf'); ctx.restore();
     if (b < 0.03) return;
-    ctx.save(); ctx.translate(672, y); ctx.scale(b, b); drawThought(0, 0, 58); ctx.translate(0, -2); ctx.scale(1.25, 1.2); drawBalloon(0, 0, COLORS[st.want][0], 4); ctx.restore();
+    ctx.save(); ctx.translate(q.x, y); ctx.scale(b, b); drawThought(0, 0, 58); ctx.translate(0, -2); ctx.scale(1.25, 1.2); drawBalloon(0, 0, COLORS[st.want][0], 4); ctx.restore();
   },
   // karttaki i. ışığın yeri
   lampAt(i) { const C = ODAK.card, gap = this.n > 3 ? 46 : 50; return { x: C.x + C.w / 2 - 66 - (this.n - 1 - i) * gap - 22, y: C.y + 6 }; },
@@ -8873,7 +8880,7 @@ const Yapis = {
       const u = -d / (150 * ls);
       if (u > 0 && u < 1 && this.vz <= 0) this.z = 64 * ls * u; else if (u >= 1 && u < 2 && !o.jumped) { o.jumped = true; this.vz = 980; }
     } else if (Math.abs(d) <= YAP.grab + this.r * 0.5 && this.z <= 130) {
-      // istediğine zamanında gidilir, tekmeyle alınmaz: geç dalınırsa ya da top fırlamışken üstünden hoplar
+      // istediğine zamanında gidilir, tekmeyle alınmaz: geç dalınırsa ya da top fırlamışken üstünden hoplar (arabaya değerse yine de atlar)
       if (o.wish && (this.off > 90 || d < YAP.grab + this.r * 0.5 - YAP.late)) { if (!o.hopT) { o.hopT = 1e-6; Snd.squeak(); } return; }
       if (o.type === 'thing' || o.type === 'animal') this.stick(o, this.thingOf(o));
       else if (o.type === 'star') { Drive.addStar(sx, gy - 40); this.stick(o, { k: 'star', i: 0 }); }

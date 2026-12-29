@@ -60,7 +60,7 @@ Binen arkadaşlar arabanın tavanında **üst üste bir kule** olur (sol üsttek
 - 🌟 **Yıldız yağmuru:** sıcak hava balonunun peşinden git, döktüğü yıldızları topla.
 - 🛫 **Rampalar:** üst üste iki tane, çifte takla. Kaçırdığından oyuncak dinozor uçar.
 - 💦 **Çamur** ve 🍌 **muz:** iki yanındakilere değmeden aradan geç. Çamur fıskiye olur, kabuk en üstteki arkadaşın başına şapka.
-- 🎨 **Hangi renk?** Ev sahibi bir renk düşünür ve söyler. O balonu patlat, araba o renge boyansın.
+- 🎨 **Hangi renk?** Ev sahibi bir renk düşünür ve söyler. O balonu patlat, araba o renge boyansın. Unutursan ona dokun, bir daha gösterir.
 - 🎁 **Fındık nerede?** Fındık bir kutuya girer, kutular yer değiştirir. Gözünü ayırma!
 - 🤫 **Ce-ee!** Çalının ardında utangaç bir hayvan var. Sessizce bekle; başını çıkarınca korna çal!
 
