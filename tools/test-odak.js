@@ -181,7 +181,7 @@ const GROUPS = {
           if (a) {
             const road = Drive.objs.filter(o => o.type === 'star' && !o.done && o.h < 100 && o.x > Drive.dist + 300), its = Drive.objs.filter(o => o.type !== 'star' && o.act === a && (o.type !== 'stop' || o.state === 'wait') && o.type !== 'hotair').map(o => o.x), x0 = Math.min(...its), x1 = Math.max(...its);
             if (road.some(o => o.x > x0 - 150 && o.x < x1 + 100)) fail('yıldız yolu etkinliğin içine girer', T.actKey(a));
-            if (road.length && (Story.hold || (a.k === 'g' && Odak.cur && road.some(o => o.x > x0)) || (Cake.wish && !Cake.wish.done && road.some(o => o.x > opened0 + 700)))) fail('yıldız yolu etkinliğin içine girer', T.actKey(a) + ' sürerken');
+            if ((Story.hold && Drive.objs.some(o => o.type === 'star' && !o.done && Drive.sx(o) > 300 && Drive.sx(o) < 1280)) || road.length && ((a.k === 'g' && Odak.cur && road.some(o => o.x > x0)) || (Cake.wish && !Cake.wish.done && road.some(o => o.x > opened0 + 700)))) fail('yıldız yolu etkinliğin içine girer', T.actKey(a) + ' sürerken');
             for (const o of road) if (!born.has(o)) { born.set(o, a); laid++; if (Drive.sx(o) < 1300 && Drive.t > 0.1 + start) fail('yıldız ekranda belirir', T.actKey(a) + ' ' + Math.round(Drive.sx(o))); }
           }
           if (Cake.wish && a.k !== 'B' && !Cake.wish.done && Story.rows.B && !Story.rows.B.over) fail('dilek balonu başka etkinlikte', T.actKey(a));
@@ -248,7 +248,8 @@ const GROUPS = {
   // ---- yıldız yolu: etkinliklerin arasında; arkadaşa götürür, kimseyi sürprizinden etmez
   async yildiz(page, check, { pages, note }) {
     const r = await pages(['bakan', 'yavas', 'duran', 'gaz'], who => {
-      const { Drive, Story } = __game, out = { who, toys: 0, miss: [], rows: 0, led: 0, far: 0, air: 0, frozen: 0, held: 0, start: [] };
+      const { Drive, Story } = __game, out = { who, toys: 0, miss: [], rows: 0, led: 0, far: 0, air: 0, frozen: 0, held: 0, boxed: 0, start: [] };
+      const ahead = () => Drive.objs.some(o => o.type === 'star' && !o.done && Drive.sx(o) > 300 && Drive.sx(o) < 1280);
       const row = () => Drive.objs.filter(o => o.type === 'star' && o.h < 100), end = k => () => Story.ai === k && Story.act.t > 0.5;
       for (let i = 0; i < 36; i++) { // sürpriz: yıldızları izleyen de izlemeyen de ona rastlar
         const toy = ['banana', 'ramp', 'boost', 'gift', 'mud', 'paint', 'balloons', 'animal', 'wash'][i % 9];
@@ -263,8 +264,16 @@ const GROUPS = {
       }
       for (let i = 0; i < 24; i++) { // ekrana girer girmez dokunulan arkadaşın ardından hırsız: önündeki yıldızlar tutulan yolda asılı kalmaz (en hızlısı: ses yok, söz beklenmez)
         T.race(6, { who, ep: 'A', opening: 1, oyun: 'balon', acts: 'f g f ep f top', each() { __game.Voice.endAt = 0; Drive.voice.q.length = 0; const o = Story.act && Story.act.o; if (o && o.state === 'wait' && Drive.sx(o) < 1240) Drive.pickup(o, 'tap'); }, until: () => Story.hold });
-        out.held += Story.hold; out.frozen += row().some(o => !o.done && Drive.sx(o) > 300 && Drive.sx(o) < 1280);
+        out.held += Story.hold; out.frozen += ahead();
       }
+      for (let i = 0; i < 12; i++) { // rampanın yanından geçen çocuğun kaçırdığı havadaki yıldızlar da
+        T.race(6, { who, ep: 'A', opening: 1, acts: 'f s ep f top', surpriz: 'ramp', each() { const o = Story.act && Story.act.k === 's' && Drive.objs.find(q => q.type === 'ramp'); if (o && Drive.sx(o) < 700) Drive.lane = o.lane ? 0 : 1; }, until: () => Story.hold });
+        out.held += Story.hold; out.frozen += ahead();
+      }
+      for (let i = 0; i < 24; i++) T.race(6, { who, ep: 'B', oyun: 'kutu', acts: 'f g top', each() { // kutular son yıldızın üstüne yuvarlanmaz
+        __game.Voice.endAt = 0; Drive.voice.q.length = 0; if (Story.act && Story.act.k === 'f' && Drive.stopWaiting) Drive.doHonk();
+        const b = __game.Odak.boxes; if (b && row().some(s => !s.done && b.some(q => q.lane === s.lane && Math.abs(q.x - s.x) < 70 && Drive.sx(q) < 1280))) out.boxed++;
+      }, until: () => Story.act && Story.act.k === 'g' && Story.act.t > 3 });
       for (let i = 0; i < 3; i++) { __game.race(4); out.start.push(row().filter(o => Drive.sx(o) < 1240 && o.lane === Drive.lane).length); }
       return out;
     });
@@ -272,7 +281,8 @@ const GROUPS = {
     check('yıldız yolu kimseyi sürprizinden etmez', r.every(q => q.miss.length <= q.toys * 0.03), r.map(q => [q.who, q.miss.join(' ')]));
     check('rampadan uçan havadaki yıldızları toplar', r.every(q => q.air >= 8), r.map(q => [q.who, q.air]));
     check('yol bekleyen arkadaşa götürür: çoğunda onun şeridinde biter, hiç bir şeritten uzakta kalmaz', r.every(q => q.rows >= 20 && q.led >= q.rows * 0.6 && !q.far), r.map(q => [q.who, q.rows, q.led, q.far]));
-    check('macera başlarken yolda yıldız asılı kalmaz', r.every(q => q.held === 24 && !q.frozen), r.map(q => [q.who, q.held, q.frozen]));
+    check('macera başlarken yolda yıldız asılı kalmaz', r.every(q => q.held === 36 && !q.frozen), r.map(q => [q.who, q.held, q.frozen]));
+    check('kutular yıldızların üstüne yuvarlanmaz', r.every(q => !q.boxed), r.map(q => [q.who, q.boxed]));
     check('daha ışık yanmadan arabanın önünde beş yıldız', r.every(q => q.start.every(n => n === 5)), r.map(q => q.start));
     const tap = await page.evaluate(() => { // yıldıza dokununca onun şeridine geçilir
       const { Drive, Story, LANES } = __game, out = [];

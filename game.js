@@ -4221,7 +4221,7 @@ const Story = {
     else if (a.k === 'z') { a.x1 = cx + 440 * 2.6; voice.say('Rokete bas, hızlan!', 2, { ttl: 2 }); this.later(1.5, () => this.cheerGas(a)); }
     else if (a.k === 'ep') {
       this.epX = cx + (this.ep === 'B' ? (this.early ? ADV_T.riseEarly : ADV_T.rise) : this.mid ? 0 : 60);
-      if (this.trail.end > cx) this.epX = Math.max(this.epX, this.trail.end + 60); // yol tutulurken yıldızlar ekranda asılı kalmasın
+      for (const o of Drive.objs) if (o.type === 'star' && !o.done && o.x > cx) this.epX = Math.max(this.epX, o.x + 60); // yol tutulurken yıldızlar (rampanın havadakileri de) ekranda asılı kalmasın
       if (this.ep === 'B') this.riseGiant();
     } else if (a.k === 'top') {
       this.call(Yapis, 'lay', a, x);
@@ -8153,7 +8153,7 @@ const GAMES = {
 
   // Fındık hangi kutuda: üç kutu arabanın önünde yuvarlanırken yer değiştirir, sonra durur
   kutu: { fam: 'look', toy: 'gift', n: 2, say: 'Fındık nerede?', v: ODAK.kutu.v,
-    open(O, x) { O.boxes = [0, 1, 2].map(l => O.thing('box', x + 200, l, { a: 0, sq: 0 })); this.round(O, -Math.min(ACT.talk, Voice.left())); },
+    open(O, x) { O.boxes = [0, 1, 2].map(l => O.thing('box', x + 200, l, { a: 0, sq: 0 })); this.round(O, -Math.max(Math.min(ACT.talk, Voice.left()), (Story.trail.end - Drive.dist - 900) / O.v)); }, // önceki söz de yıldız yolu da bitsin
     // yolu tur başında bellidir; arabanın o anki şeridinde bitmez, ilk seviyede hemen yanındakinde biter
     round(O, T) {
       const [n, dur] = ODAK.kutu.swap[O.lvl], i = O.steps.length;
