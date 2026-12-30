@@ -40,13 +40,15 @@ Altı etkinlik sırayla gelir. 🐮 Benek, 🦆 Paytak, 🐔 Gıdık, 🐷 Pembi
 - ⬆️ ⬇️ şerit değiştir (soldaki mavi oklar, ya da arabanın üstüne/altına dokun; tavandaki ya da düşüp koşan arkadaşa dokununca o kıkırdar)
 - **Boşluk** / sağ üstteki 📯 korna çalar — yoldaki hayvanlar kenara çekilip el sallar ve yıldız verir
 - ➡️ basılı tut ya da sağ alttaki 🚀'ya bas: daha hızlı (tek dokunuş kısa bir hız patlaması verir) · ⬅️ basılı tut: daha yavaş
-- Gökyüzüne dokununca yol kenarındaki yel değirmeni, gölet, dondurmacı, salıncak tepki verir. Her yarışta bir sürpriz gösteri olur: yıldız yağdıran sıcak hava balonu ya da yolu kesen hayvan geçidi. Bitişe yaklaşınca ev sahibinin balonlu evini ara. Çatısında davetiyedeki resim var!
-- Yolda: ⭐ yıldızlar, 🎁 sihirli kutular (arabayı değiştirir!), boya birikintileri (renk değişir), çamur, muz kabuğu, rampalar (takla!), balonlar, turbo, 🌈 sihirli kapı (her şey değişir!), araba yıkama, 🎂 pasta tepsileri, inek/ördek/tavuk/domuz/koyun…
+- **Her şey tek tek gelir.** Yolda bir seferde yalnızca bir iş vardır: bir arkadaş, bir oyun, pasta, macera, bir sürpriz, en sonda yapışkan top. Biri bitmeden, sözü söylenmeden sıradaki yola çıkmaz. O sırada işe yaramayan düğmeler küçülüp bekler (yine basılır), gereken büyür.
+- ⭐ **Yıldız yolu:** işlerin arasında yola yıldızlar dizilir. Peşlerinden git (ya da yıldıza dokun, araba o şeride geçsin): bekleyen arkadaşa, sürprize götürürler. Bir oyun ya da macera başlayınca yol yine ona kalır.
+- 🎁 **Sürpriz:** yolda tek başına duran bir oyuncak: muz kabuğu, rampa (takla!), turbo, sihirli kutu, çamur, boya, balonlar, bir hayvan ya da araba yıkama. Her yarışta başkası.
+- Gökyüzüne dokununca yol kenarındaki yel değirmeni, gölet, dondurmacı, salıncak tepki verir. Bitişe yaklaşınca ev sahibinin balonlu evini ara. Çatısında davetiyedeki resim var!
 - Her yarış farklı bir manzarada: gündüz, gün batımı, gece, karlı yol.
 - Kaybetmek yok — her çarpışma komik bir şeye dönüşür.
 - 🏠 yarıştan çıkar (yanlışlıkla olmasın diye iki kez dokunmak gerekir).
 
-**🚌 Arkadaşları topla!** Yolun kenarındaki 4 otobüs durağında, trambolinin üstünde parti şapkalı bir arkadaş el sallayıp bekler ve seslenir. Onu almanın dört yolu var, hepsi 3 yıldız verir:
+**🚌 Arkadaşları topla!** Yolun kenarındaki 4 otobüs durağında, trambolinin üstünde parti şapkalı bir arkadaş el sallayıp bekler ve seslenir. Onu almanın dört yolu var, kimse kaçırılmaz (kendin alırsan 4, kendi atlarsa 2 yıldız):
 - 📯 **korna çal** (boşluk ya da bir harf) → takla atarak arabaya zıplar,
 - **arkadaşa dokun** → yine zıplar,
 - **durağın yanındaki şeride geç** → çak bir beşlik!,
@@ -54,17 +56,26 @@ Altı etkinlik sırayla gelir. 🐮 Benek, 🦆 Paytak, 🐔 Gıdık, 🐷 Pembi
 
 Binen arkadaşlar arabanın tavanında **üst üste bir kule** olur (sol üstteki yuvalar da yanar), garajdaki şapkayı en üstteki takar. Kule yolda her şeye tepki verir: rampada hepsi havaya dağılıp "YUPPİ!" der, şerit değişince jöle gibi sallanır, turboda rüzgârda geriye yatarlar, çamur ve boya üstlerine de bulaşır, yıkamada kıkırdarlar, sihirli kapıda yeni şapkalar takarlar, balonlardan birini alırlar. Muz kabuğuna basınca kuleden biri düşer (Gıdık arabadaysa hep o!), sersem sersem zıplar, koşup kulenin tepesine geri biner: "Geri geldim!" Her arkadaşın kendine özel bir anı da var (Benek uçmayı, Pembiş çamuru, Paytak suyu sever…). Korna yoldaki diğer hayvanlara "merhaba" demektir: kenara çekilip el sallarlar. Son düzlükte üç şeridi de kaplayan bir çamur ya da boya birikintisi var; arkadaşlar partiye mutlaka rengârenk varır.
 
+**🎯 Işıkları yak, sihirli kapıyı aç!** Çoğu yarışta kısa bir oyun gelir. Yukarıdaki kartta küçük bir araba ne yapılacağını gösterir (karta dokununca bir daha). Her doğru hareket bir ışık yakar, sonunda gökkuşağı kapısı yanan ışık kadar sihir yapar: azsa küçük bir PUF, yarısı yanınca her şey değişir, hepsi yanınca bir de havai fişek! İlk adım çoğunda bedavadır. Kaçırınca da komik bir şey olur, kaybetmek yok. Oyunlar çocuk becerdikçe hızlanır, zorlanınca yavaşlar.
+- 🎈 **Balonlar:** demetlere çarp, PAT PAT! Büyüyünce şeritten şeride kayarlar.
+- 🌟 **Yıldız yağmuru:** sıcak hava balonunun peşinden git, döktüğü yıldızları topla.
+- 🛫 **Rampalar:** üst üste iki tane, çifte takla. Kaçırdığından oyuncak dinozor uçar.
+- 💦 **Çamur** ve 🍌 **muz:** iki yanındakilere değmeden aradan geç. Çamur fıskiye olur, kabuk en üstteki arkadaşın başına şapka.
+- 🎨 **Hangi renk?** Ev sahibi bir renk düşünür ve söyler. O balonu patlat, araba o renge boyansın. Unutursan ona dokun, bir daha gösterir.
+- 🎁 **Fındık nerede?** Fındık bir kutuya girer, kutular yer değiştirir. Gözünü ayırma!
+- 🤫 **Ce-ee!** Çalının ardında utangaç bir hayvan var. Sessizce bekle; başını çıkarınca korna çal!
+
 **🎂 Büyük Pasta Macerası!** Her yarışta arkadaşlarla paylaşacağın pasta da yolculuğa çıkar (sağ üstte durur) ve başına bir iş gelir. Yeni düğme yok: şerit değiştir, korna çal, dokun, 🚀. Her yarış bir yenilik getirir; oyun çocuğun nasıl oynadığına bakıp kendiliğinden biraz kolaylaşır ya da zorlaşır. Hiçbir şey kaybedilmez, hiçbir şey yapmayan çocuk da hikâyenin hepsini görür.
-- **Pastayı sen yap!** Aç pasta göstergeden zıplar, yola üç tepsi gelir: çikolata, pembe, mavi, muz, gökkuşağı ya da çamur krema! Dördüncü yarıştan sonra üstünü de sen seçersin: çilek, biber, mısır, sakız, çorap, limon. Beşinciden sonra ev sahibi düşünce balonunda ne istediğini gösterir; başka bir şey seçmek yanlış değil, "SÜRPRİZ!". Gösteriden sonra herkes pastayı tadar ve süsün tadı ortaya çıkar: biberden alev püskürtür, sakızdan balon gibi uçar, mısırdan patlar, çoraptan burnunu tutar…
+- **Pastayı sen yap!** Aç pasta göstergeden zıplar, yola üç tepsi gelir: çikolata, pembe, mavi, muz, gökkuşağı ya da çamur krema! Dördüncü yarıştan başlayarak bazı yarışlarda üstünü de sen seçersin: çilek, biber, mısır, sakız, çorap, limon. Beşinci yarıştan sonra ev sahibi düşünce balonunda ne istediğini gösterir; başka bir şey seçmek yanlış değil, "SÜRPRİZ!". Gösteriden sonra herkes pastayı tadar ve süsün tadı ortaya çıkar: biberden alev püskürtür, sakızdan balon gibi uçar, mısırdan patlar, çoraptan burnunu tutar…
 - **Pasta hırsızı Fındık:** Bir rakun yukarıdan sarkıp göstergedeki pastayı kapar ve kaykayıyla kaçar. Pati izlerini izle, onun şeridine geç, TOS! Üç çarpışmada torbası patlar, araba değişir, pasta geri gelir. O da gelmek ister. Balonuyla arkandan yetişir. Bazen pastayı süpürge yutar, bazen de Fındık'ın bir sürprizi vardır.
 - **Uyuyan Dev:** Tepelerin ardında bir dev horlar. Araba esneyen ağzından içeri girer. Karanlıkta parlayan gözler kimin? Korna çal ya da farınla bul! Sonra herkes devin küçük dilindeki aynalı topun altında dans eder, müzik durunca heykel olur. Dev gıdıklanır: "HAAA… HAPŞUUU!" Araba uçarak çıkar, hem de bambaşka bir araba olarak.
 - Bazı yarışlarda ikisi birleşir: Fındık pastayla devin ağzına kaçar.
 
-**🫧 Yapış: neye değerse ona yapışır!** Maceradan sonra yolda gülen küçük bir top zıplayıp durur. Araba yaklaşınca önüne atlar: YAPIŞ! Artık bitişe kadar burnunun ucunda yuvarlanır; şapkalar, süsler, tekerlekler, hayvanlar, balonlar, ne bulursa üstüne yapışır, top büyüdükçe büyür. Hiçbir şey yapmayan çocuğun topu da dolar; yoldaki şeylere dokunan ya da onların şeridine geçen çocuğunki doyunca geğirir, KOCAMAN olur, arabayı bile geçer.
+**🫧 Yapış: neye değerse ona yapışır!** Maceradan sonra yolda gülen küçük bir top zıplayıp durur. Araba yaklaşınca önüne atlar: YAPIŞ! Artık bitişe kadar burnunun ucunda yuvarlanır; şapkalar, süsler, tekerlekler, hayvanlar, balonlar, ne bulursa üstüne yapışır, top büyüdükçe büyür. Hiçbir şey yapmayan çocuğun topu da dolar. Ama Yapış'ın **canı bir şey çeker**: düşünce balonunda bir süs belirir ("Çilekli olsun!"), yola ondan altı tane dizilir. En az dördünü yedirirsen geğirir, takla atar, KOCAMAN olur, arabayı bile geçer.
 - **Her şeyin bir huyu var.** Şapka başına geçer. Biber yedirirsen ağzından alev çıkar, limon yüzünü buruşturur, çilek gözlerini kalp yapar. Kare tekerlek onu küp yapar, TAK TAK diye köşe köşe gider; çiçek tekerlek yapraklı, ötekiler zıp zıp.
 - 🚀 **TOS!** Top sakızını uzata uzata ileri fırlar, uzaktakileri toplayıp geri gelir. 📯 (ya da topun yüzüne dokunmak) üstündekileri sırayla öttürür: möö, dınn, vak; yoldaki hayvanlar da koşup topa kendileri atlar. Çabuk çabuk dokunan çocuk onları tek tek çalar.
-- **Araba da yapışır!** İkinci yarışta, sonra da bazı yarışlarda araba, kule ve Çizgiş topla birlikte koca bir tur atar; altta yamyassı olup üstte geri açılırlar.
-- Önünde bekleyen bir arkadaş varsa yamyassı olur ki arkadaş görünsün. Manzaraya göre başka renktir: sakız, karamel, ay ışığı, kartopu. Dördüncü yarıştan başlayarak yolda bir de parlak **konuk** bekler (devin karanlığındaki gözlerin sahiplerinden biri, oyuncak dinozor ya da tren); kaçırılsa da arkadan koşup atlar, partiye gelir.
+- **Araba da yapışır!** Dördüncü yarıştan başlayarak, hırsızlı yarışların sonunda araba, kule ve Çizgiş topla birlikte koca bir tur atar; altta yamyassı olup üstte geri açılırlar.
+- Manzaraya göre başka renktir: sakız, karamel, ay ışığı, kartopu. Dördüncü yarıştan başlayarak yolda bir de parlak **konuk** bekler (devin karanlığındaki gözlerin sahiplerinden biri, oyuncak dinozor ya da tren); kaçırılsa da arkadan koşup atlar, partiye gelir.
 - **Bitişte** top kendi başına yuvarlanır: sakız gibi patlayıp herkesi boyar, labutları devirir ya da ağları havalandırır. Üstündeki her şey yola saçılır, şapkalar arkadaşların başına konar; saçılanlara dokununca zıplar, öterler. Yapış yine minicik kalır, zıplaya zıplaya arkadaşlarının yanına gelir, onların önüne oturur; dokununca yuttuklarından birini çıkarıp geri yutar.
 
 **3. Bitiş — Bugün ne yapıyoruz?** Arkadaşlar kuleden takla atarak iner. Dokunmak ya da bir tuşa basmak inişi hızlandırır. Sonra 👇 işaretinin gösterdiği yere dokun ya da tek tuşa bas (örneğin boşluk). Beklersen gösteri kendiliğinden başlar.
@@ -98,6 +109,7 @@ python3 -m http.server 8000             # depo kökünde
 node tools/test-cake.js                 # yol, pasta, hırsız, dev ve parti (Playwright gerekir)
 node tools/test-cake.js magara parti    # yalnızca bu gruplar
 node tools/test-cake.js etkinlik etkinlikKayit  # altı davetiye, gösteriler, girişler, ödüller ve kayıt sırası
+node tools/test-odak.js                 # tek tek oyun: beş ayrı çocuk gibi oynar; sıra, yıldız yolu, odak oyunları, topun canı, çeşit (-v: sayılar)
 node tools/test-cizgis.js               # Çizgiş: kâğıt, avuç, klavye, garaj, yol, parti
 node tools/test-orkestra.js             # Çılgın Orkestra: seslerin perdesi ve gürlüğü, dokunuşlar, akış, finaller, ödünç çalgı
 node tools/test-yapis.js                # Yapış: topun yolu, büyümesi, tekmesi, korosu, arabanın dönüşü, bitişi, partisi
