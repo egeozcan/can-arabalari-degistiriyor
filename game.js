@@ -3914,6 +3914,11 @@ const ACT = {
   all: 350, // son sürpriz de: "Herkes bindi!" söylenirken yaklaşır, ardından yol boş kalmaz
   late: 42, // yarış bu kadar sürdüyse maceradan önceki sürpriz atlanır
 };
+/* Yıldız yolu: etkinliklerin arasındaki boş yola bir ya da iki dizi yıldız serilir. Etkinlik sayılmaz ve hiçbirinin içine girmez: oyun, dilek, hırsız
+   ve top yine boş yolda gelir. Yol arabanın yanındaki şeritte başlar, bazen kıvrılır; ileride bekleyen varsa onun şeridine, sürpriz varsa ona götürür.
+   edge: ekranın hemen dışı (arabadan) · n, gap: bir dizide kaç yıldız, araları · bend: iki dizinin arası: kıvrılmaya vakit kalsın ·
+   clear: sıradaki etkinlik son yıldızdan en az bu kadar sonra */
+const TRAIL = { edge: 1010, n: 3, gap: 80, bend: 200, clear: 170, start: [400, 5] };
 /* Etkinliklerin sırası. nth: bu tür maceradan kaçıncısı; oyunun yeri onunla değişir. Dev uzun sürer: o yarışlarda ya oyun olur ya dilek.
    early: macera en başta · mid: pasta dilekten sonra havada kapılır */
 function dealActs({ race, ep, early, mid, wish, nth, rocket }) {
@@ -4103,7 +4108,7 @@ const Story = {
       cake: { cream: null, tops: [], crystal: false, toy: null, bite: false, crown: false, birthday: event === BIRTHDAY }, cakeAt: 'hud',
       hold: false, held: 0, holdT: 0, holdX: Infinity, scrollV: ADV_T.holdV, capV: 0, slow: null, prog: 0, steps: [], step: -1,
       started: false, epDone: false, fly: false, risen: false, targets: [], jobs: [], idle: { lane: 0, any: 0 }, touched: false, counted: false,
-      ai: -1, act: null, past: 0, t: 0, len: Infinity, epX: Infinity, rows: {}, friends: 0, flip: Math.random() < 0.5, toys: [], stuck: 0 });
+      ai: -1, act: null, past: 0, t: 0, len: Infinity, epX: Infinity, rows: {}, friends: 0, flip: Math.random() < 0.5, toys: [], stuck: 0, trail: { x: 0, end: 0, lane: 1, i: 0 } });
     const ball = this.safe(() => Yapis.deal(race, f), null, Yapis) || { turn: false, end: 'pat', guest: null, want: '' };
     const order = f.acts ? f.acts.split(' ') : dealActs({ race, ep, early, mid, wish, nth, rocket });
     const games = this.safe(() => Odak.deal(order.filter(k => k === 'g').length, f), null, Odak) || [];
@@ -4119,6 +4124,7 @@ const Story = {
     this.start(Doodle, {});
     this.start(Yapis, ball);
     this.start(Odak, {});
+    for (let i = 0; i < TRAIL.start[1]; i++) this.add('star', CARX + TRAIL.start[0] + i * TRAIL.gap, Drive.lane, { h: 45 }); // ilk birkaçı kolay: arabanın önünde
   },
   // yarıştan çıkarken (parti, garaj): her şey temiz kapanır; pasta, macera ve seçimler parti için kalır
   end() {
@@ -4152,6 +4158,8 @@ const Story = {
     this.tell('update', dt);
     this.t += dt;
     if (!Drive.finished && (!this.act || this.isOver(this.act, cx, dt))) this.openAct(cx);
+    this.layTrail(cx);
+    for (const o of Drive.objs) if (o.type === 'star' && !o.done) { const x = Drive.sx(o); if (x > CARX + 60 && x < 1120) this.target({ x, y: LANES[o.lane] - o.h, r: 50, lane: o.lane }); } // yıldıza dokun: o şeride geç
   },
 
   // ---- etkinlikler
@@ -4186,7 +4194,7 @@ const Story = {
     let a = this.acts[++this.ai];
     if (a && a.k === 's' && this.t > ACT.late && this.acts[this.ai + 1].k === 'ep') { this.past += ACTS.s.w; a = this.acts[++this.ai]; }
     if (!a) return;
-    const x = cx + ACT.first + (this.ai ? 0 : ACT.start);
+    const x = Math.max(cx + ACT.first + (this.ai ? 0 : ACT.start), this.trail.end + TRAIL.clear);
     Object.assign(a, { t: 0, wait: 0, x0: cx, x1: x });
     this.act = a; this.capV = 0; Drive.boostT = 0; Drive.voice.drop(1); // eskisinden laf kalmasın
     this.lay(a, cx, x);
@@ -4201,8 +4209,8 @@ const Story = {
   lay(a, cx, x) {
     const { voice } = Drive;
     if (a.k === 'f') { // arkadaşlar sırayla üst ve alt kenarda bekler
-      const i = this.friends++, top = (i % 2 === 0) !== this.flip;
-      a.o = this.add('stop', x, top ? 0 : 2, { dy: top ? -54 : 52, who: this.guests[i], state: 'wait', called: false }); a.x1 = x;
+      const i = this.friends++, lane = this.stopLane(i), top = !lane;
+      a.o = this.add('stop', x, lane, { dy: top ? -54 : 52, who: this.guests[i], state: 'wait', called: false }); a.x1 = x;
       this.call(Doodle, 'fan', a.o);
     } else if (a.k === 'A' || a.k === 'B') {
       const id = a.k, win = id === 'B' && this.un.wish && Macera.match === 3 ? 1460 : 1210, x0 = cx + win, x1 = x0 + 2 * ADV_T.trayGap;
@@ -4213,12 +4221,42 @@ const Story = {
     else if (a.k === 'z') { a.x1 = cx + 440 * 2.6; voice.say('Rokete bas, hızlan!', 2, { ttl: 2 }); this.later(1.5, () => this.cheerGas(a)); }
     else if (a.k === 'ep') {
       this.epX = cx + (this.ep === 'B' ? (this.early ? ADV_T.riseEarly : ADV_T.rise) : this.mid ? 0 : 60);
+      if (this.trail.end > cx) this.epX = Math.max(this.epX, this.trail.end + 60); // yol tutulurken yıldızlar ekranda asılı kalmasın
       if (this.ep === 'B') this.riseGiant();
     } else if (a.k === 'top') {
       this.call(Yapis, 'lay', a, x);
       this.len = a.x1 = Math.max(x, ...Drive.objs.map(o => o.x)) + (Yapis.turn ? YAP.turn.home : YAP.home);
       this.add('finish', this.len, 0, { span: true });
     }
+  },
+  stopLane(i) { return (i % 2 === 0) !== this.flip ? 0 : 2; },
+  // ---- yıldız yolu
+  // a'nın eşyalarının ardında yol nereden sonra boş. Oyunda son adım ekrandan çıkmadan belli olmaz (ce-ee'nin kapısı da yürür)
+  freeFrom(a, cx) {
+    switch (a.k) {
+      case 'f': return a.x1 + 260;
+      case 'A': case 'B': return a.x1 + 980; // pasta yapılırken göz onda
+      case 'g': return !Odak.dead && Odak.gate && !Odak.cur && Odak.gate.x - cx < 160 ? Odak.gate.x + 300 : Infinity;
+      case 's': return a.x1 + (a.toy === 'ramp' ? 540 : a.toy === 'wash' ? 230 : 130);
+      case 'z': return cx;
+    }
+    return Infinity;
+  },
+  layTrail(cx) {
+    const a = this.act, q = this.trail; if (!a || this.hold || Drive.finished) return;
+    let next = this.acts[this.ai + 1]; if (next && next.k === 's' && this.acts[this.ai + 2].k === 'ep') next = this.acts[this.ai + 2]; // o sürpriz atlanabilir
+    if (!next || (next.k === 'ep' && this.ep !== 'B')) return; // hırsızın önünde yol boş
+    if (q.a !== a) Object.assign(q, { a, i: 0, x: -Infinity });
+    // kaç dizi: karta, dilek balonuna bakılacaksa yalnız arkadaşın hemen ardında bir; sürprizin önünde, oyunun ardında da bir
+    const most = 'gAB'.includes(next.k) ? +(a.k === 'f') : next.k === 's' || a.k === 'g' ? 1 : 2, x = Math.max(q.x, this.freeFrom(a, cx));
+    if (q.i >= most || x > cx + TRAIL.edge) return;
+    const aim = next.k === 'f' ? this.stopLane(this.friends) : -1, from = q.i ? q.lane : Drive.lane, side = pick([0, 1, 2].filter(l => Math.abs(l - from) === 1));
+    q.lane = next.k === 's' ? Drive.lane // sürprize dümdüz: izleyen de izlemeyen de ona rastlasın
+      : !q.i && a.k === 'f' ? a.o.lane : !q.i && a.k === 's' ? a.lane // arkadaşa giden, sürprize çarpan ardındakileri de alır
+      : aim >= 0 ? from + Math.sign(aim - from) : q.i && Math.random() < 0.5 ? from : side;
+    const x0 = Math.max(x, cx + TRAIL.edge);
+    for (let i = 0; i < TRAIL.n; i++) this.add('star', q.end = x0 + i * TRAIL.gap, q.lane, { h: 45 });
+    q.x = q.end + TRAIL.bend; q.i++;
   },
   // 🚀'ya hâlâ basılmadıysa arkadaşlar da ister
   cheerGas(a) {
@@ -4242,7 +4280,9 @@ const Story = {
     const extra = { gift: () => ({ col: pick(['#ff4d6d', '#4dabf7', '#9775fa', '#40c057']) }), paint: () => ({ ci: pick(BRIGHT) }), wash: () => ({ span: true }),
       animal: () => ({ kind: pick(ANIMALS), state: 'idle', st: 0, dy: 0, hop: 0 }),
       balloons: () => ({ cols: [pick(['#ff4747', '#ff6fb5']), pick(['#3d8bff', '#25c4c4']), pick(['#ffd23f', '#4cc95a'])], popped: 0 }) }[type];
-    this.add(type, x, Drive.lane, extra && extra()); a.x1 = x + (type === 'ramp' ? 160 : 70);
+    const lane = a.lane = this.trail.end > Drive.dist + CARX ? this.trail.lane : Drive.lane;
+    this.add(type, x, lane, extra && extra()); a.x1 = x + (type === 'ramp' ? 160 : 70);
+    if (type === 'ramp') for (let i = 0; i < 4; i++) this.add('star', x + 230 + i * 85, lane, { h: 120 + Math.sin((i + 0.5) / 4 * Math.PI) * 90 }); // uçarken toplanır
   },
   // şu an hangi düğmeler işe yarıyor (ACTS.use)
   get use() {

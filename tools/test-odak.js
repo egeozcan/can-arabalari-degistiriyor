@@ -45,6 +45,11 @@ function HELPERS() {
 
     // ---- çocuklar. want: ekranda gördüğüne göre şimdi ne yapmalı, { key, lane | honk | gas } ya da null (bekle)
     want() {
+      const w = T.wantAct(); if (w || T.starless) return w;
+      const o = Drive.objs.find(q => q.type === 'star' && q.h < 100 && sees(q) && Drive.sx(q) > CARX + 90); // yapacak başka şey yoksa önündeki yıldızlar
+      return o && Drive.startT <= 0 && !Drive.finished ? { key: 'y' + Math.round(o.x / 200) + o.lane, lane: o.lane } : null;
+    },
+    wantAct() {
       const a = Story.act; if (!a || Drive.startT > 0 || Drive.finished) return null;
       if (a.k === 'f') return a.o.state === 'wait' && sees(a.o) ? { key: 'f' + Story.ai, honk: true } : null;
       if (a.k === 'A' || a.k === 'B') { // B: ev sahibinin düşündüğü süs · A: canının çektiği, hep aynı şerit
@@ -155,23 +160,30 @@ const GROUPS = {
       const { Drive, Story, Odak, Yapis, Cake, Cave, Raccoon, Macera, Voice, ACT, FRIENDS } = __game, rows = []; T.k0 = k; Macera.reset();
       for (let n = 1; n <= 15; n++) {
         const bad = {}, fail = (m, x) => { bad[m] = (bad[m] || []).concat(x).slice(0, 4); };
-        let act = null, opened = 0, ev = null, gap = 0, gapAt = '', wordAt = null, hole = 0, idle = 0, idleMax = 0, idleAt = '', fr = 0, crowd = 0, words = 0, queued = [], before = [], use0 = '', seen = new Set(), sig = {}, done = new Set();
+        let act = null, opened = 0, opened0 = 0, start = 0, laid = 0, ev = null, gap = 0, gapAt = '', wordAt = null, hole = 0, idle = 0, idleMax = 0, idleAt = '', fr = 0, crowd = 0, words = 0, queued = [], before = [], use0 = '', seen = new Set(), sig = {}, done = new Set();
         const durs = {}, born = new Map();
         const mark = what => { if (ev && Drive.t - ev[0] > gap) { gap = Drive.t - ev[0]; gapAt = ev[1] + '→' + what; } ev = [Drive.t, T.actKey(Story.act) + ' ' + what]; }, turn = (k, v) => { if (sig[k] !== v) { sig[k] = v; mark(k); } };
         const q = T.race(n, { who, start: false, each() {
           if (Drive.startT > 0) return;
           const a = Story.act, now = performance.now() / 1000, B = [[Drive.upBtn, 'L'], [Drive.dnBtn, 'L'], [Drive.hornBtn, 'H'], [Drive.gasBtn, 'G']];
-          if (!ev) { ev = [Drive.t, 'başla']; wordAt = idle = Drive.t; }
+          if (!ev) { ev = [Drive.t, 'başla']; wordAt = idle = start = Drive.t; }
           if (a !== act) {
             // eskisinden kalan söz: konuşulanın en çok 1 sn'si; sırada kimse. "Herkes bindi!" son sürpriz yaklaşırken söylenir
             const l = T.line, over = act && act.k === 'f' ? Drive.party.event.sayAll : '';
             if (act && l && l.act === act && l.line !== over && Voice.left() > ACT.talk + 0.05) fail('söz sıradakine taşar', T.actKey(act) + '→' + T.actKey(a) + ' ' + l.line + ' ' + Voice.left().toFixed(1));
             queued = act ? Drive.voice.q.filter(o => o.line !== over && before.includes(o)).map(o => o.line) : []; // açılırken sırada duranlar
             if (act) durs[T.actKey(act)] = Drive.t - opened;
-            act = a; opened = Drive.t; mark('açıldı');
+            act = a; opened = Drive.t; opened0 = Drive.dist + 300; mark('açıldı');
           }
           // ilerideki her şey yalnızca bu etkinliğin
-          for (const o of Drive.objs) if (o.x > Drive.dist + 300 && !o.done && o.act !== a && !(o.type === 'stop' && o.state !== 'wait')) fail('başka etkinliğin eşyası', T.actKey(a) + ' ' + o.type);
+          for (const o of Drive.objs) if (o.type !== 'star' && o.x > Drive.dist + 300 && !o.done && o.act !== a && !(o.type === 'stop' && o.state !== 'wait')) fail('başka etkinliğin eşyası', T.actKey(a) + ' ' + o.type);
+          // yıldız yolu etkinliklerin arasındadır: hiçbirinin eşyaları arasında ya da hemen önünde yıldız yok, macerada da kalmaz
+          if (a) {
+            const road = Drive.objs.filter(o => o.type === 'star' && !o.done && o.h < 100 && o.x > Drive.dist + 300), its = Drive.objs.filter(o => o.type !== 'star' && o.act === a && (o.type !== 'stop' || o.state === 'wait') && o.type !== 'hotair').map(o => o.x), x0 = Math.min(...its), x1 = Math.max(...its);
+            if (road.some(o => o.x > x0 - 150 && o.x < x1 + 100)) fail('yıldız yolu etkinliğin içine girer', T.actKey(a));
+            if (road.length && (Story.hold || (a.k === 'g' && Odak.cur && road.some(o => o.x > x0)) || (Cake.wish && !Cake.wish.done && road.some(o => o.x > opened0 + 700)))) fail('yıldız yolu etkinliğin içine girer', T.actKey(a) + ' sürerken');
+            for (const o of road) if (!born.has(o)) { born.set(o, a); laid++; if (Drive.sx(o) < 1300 && Drive.t > 0.1 + start) fail('yıldız ekranda belirir', T.actKey(a) + ' ' + Math.round(Drive.sx(o))); }
+          }
           if (Cake.wish && a.k !== 'B' && !Cake.wish.done && Story.rows.B && !Story.rows.B.over) fail('dilek balonu başka etkinlikte', T.actKey(a));
           if (Yapis.asked && a.k !== 'top') fail('topun canı başka etkinlikte ister', T.actKey(a));
           if (Odak.a && Odak.a !== a && Odak.cardT > 0 && Drive.t - opened > 0.6) fail('oyunun kartı başka etkinlikte', T.actKey(a));
@@ -188,7 +200,7 @@ const GROUPS = {
           turn('ışık', Odak.lit); turn('adım', Odak.steps.reduce((v, s) => v + (s.ok !== undefined ? 1 : 0) + (s.hi ? 10 : 0) + (s.out ? 100 : 0), 0) + (Odak.dino ? 1e4 : 0)); turn('hoplama', Odak.trot > 0 ? Math.floor(Odak.trot * 2.5) : 0);
           turn('kutu', Odak.tur ? Odak.tur.k * 10 + Odak.tur.cat + Odak.tur.put * 1e3 : 0); turn('yedi', Yapis.ate); turn('sahne', (Cave.on ? Cave.phase : '') + (Raccoon.on ? Raccoon.phase + Raccoon.lane : ''));
           // kalabalık: ekranda kaç tür şey var (bir oyunun eşyaları tek tür)
-          const kinds = new Set(Drive.objs.filter(o => Drive.sx(o) >= 0 && Drive.sx(o) <= 1280 && (o.type === 'stop' ? o.state === 'wait' : !o.done)).map(o => o.rowId || o.type));
+          const kinds = new Set(Drive.objs.filter(o => Drive.sx(o) >= 0 && Drive.sx(o) <= 1280 && (o.type === 'stop' ? o.state === 'wait' : !o.done)).map(o => o.rowId || (o.k === 'star' ? 'star' : o.type))); // iki birikintinin arasındaki de yıldız
           if (Story.hold) kinds.add('macera'); if (Yapis.rolling) { kinds.add('top'); kinds.delete('thing'); }
           fr++; if (kinds.size > 2) crowd++;
           if (T.busy()) idle = Drive.t; else if (Drive.t - idle > idleMax) { idleMax = Drive.t - idle; idleAt = T.actKey(a) + ' ' + (Drive.t - opened).toFixed(1); }
@@ -197,18 +209,18 @@ const GROUPS = {
         for (const l of q.said) if (l.cut > 0.4 && l.pri > 0 && !l.key.startsWith('ep')) fail('söz yarıda kesilir', l.key + ' ' + l.line + ' ' + l.cut.toFixed(1));
         const snipped = q.said.filter(l => l.cut > 0.4 && l.pri === 0 && !l.key.startsWith('ep')).length;
         Macera.n = n; Macera.save();
-        rows.push({ who, n, snipped, count: q.said.length, ep: Story.ep, fin: q.finished, stuck: q.stuck, time: q.time, stars: q.stars, got: q.got, ate: Yapis.ate, bad, gap, gapAt, hole, idleMax, idleAt, crowd: crowd / fr, words, lines: q.said.length / q.time * 60, said: [...new Set(q.said.map(l => l.line))], durs,
+        rows.push({ who, n, laid, snipped, count: q.said.length, ep: Story.ep, fin: q.finished, stuck: q.stuck, time: q.time, stars: q.stars, got: q.got, ate: Yapis.ate, bad, gap, gapAt, hole, idleMax, idleAt, crowd: crowd / fr, words, lines: q.said.length / q.time * 60, said: [...new Set(q.said.map(l => l.line))], durs,
           acts: Story.acts.map(a => T.actKey(a)), dead: [Odak, Yapis, Cake, Cave, Raccoon].some(m => m.dead), depth: __game.ctxDepth() });
       }
       return rows;
     })).flat();
     const by = who => all.filter(q => q.who === who), m = (who, k) => avg(by(who).map(q => q[k])), worst = (k, l = all) => l.slice().sort((a, b) => b[k] - a[k])[0], bad = {};
     for (const q of all) for (const k in q.bad) bad[k] = (bad[k] || []).concat(q.bad[k].map(x => `${q.who}${q.n}${q.ep}: ${x}`)).slice(0, 6);
-    note('yarış', Object.fromEntries(kids.map(w => [w, { yıldız: +m(w, 'stars').toFixed(1), 'en az': Math.min(...by(w).map(q => q.stars)), sn: +m(w, 'time').toFixed(0), 'en uzun': +worst('time', by(w)).time.toFixed(0), yazı: +m(w, 'words').toFixed(1), 'yazısız en uzun': +worst('hole', by(w)).hole.toFixed(1),
+    note('yarış', Object.fromEntries(kids.map(w => [w, { yıldız: +m(w, 'stars').toFixed(1), 'en az': Math.min(...by(w).map(q => q.stars)), 'yolda': +m(w, 'laid').toFixed(1), sn: +m(w, 'time').toFixed(0), 'en uzun': +worst('time', by(w)).time.toFixed(0), yazı: +m(w, 'words').toFixed(1), 'yazısız en uzun': +worst('hole', by(w)).hole.toFixed(1),
       'olaysız en uzun': +worst('gap', by(w)).gap.toFixed(1), 'boş en uzun': +worst('idleMax', by(w)).idleMax.toFixed(1), 'üç tür %': +(m(w, 'crowd') * 100).toFixed(1), 'söz/dk': +m(w, 'lines').toFixed(1), 'KOCAMAN %': Math.round(by(w).filter(q => q.ate > 3).length / by(w).length * 100) }])));
     check('her yarış biter; hiçbir etkinlik takılıp emniyet süresiyle geçilmez', all.every(q => q.fin && !q.stuck && !q.dead && q.depth === 0), all.filter(q => !q.fin || q.stuck || q.dead || q.depth).map(q => [q.who, q.n, q.fin, q.stuck, q.dead]));
     // 1. bir seferde tek şey
-    for (const k of ['başka etkinliğin eşyası', 'dilek balonu başka etkinlikte', 'topun canı başka etkinlikte ister', 'oyunun kartı başka etkinlikte', 'söz sıradakine taşar', 'eskiden kalan söz yenisinde söylenir', 'yazı sıradakine taşar', 'işe yaramayan düğme yanıp söner', 'söz yarıda kesilir']) check('hiç: ' + k, !bad[k], bad[k]);
+    for (const k of ['başka etkinliğin eşyası', 'dilek balonu başka etkinlikte', 'topun canı başka etkinlikte ister', 'yıldız yolu etkinliğin içine girer', 'yıldız ekranda belirir', 'oyunun kartı başka etkinlikte', 'söz sıradakine taşar', 'eskiden kalan söz yenisinde söylenir', 'yazı sıradakine taşar', 'işe yaramayan düğme yanıp söner', 'söz yarıda kesilir']) check('hiç: ' + k, !bad[k], bad[k]);
     check('yarıda kesilen laf, sözlerin en çok yüzde biri', sum(all.map(q => q.snipped)) <= sum(all.map(q => q.count)) * 0.01, [sum(all.map(q => q.snipped)), sum(all.map(q => q.count))]);
     check('ekranda üç tür şey yarışların ortalama en çok %3\'ünde, hiçbirinde %7\'yi geçmez', avg(all.map(q => q.crowd)) <= 0.03 && worst('crowd').crowd <= 0.07, [avg(all.map(q => q.crowd)), worst('crowd').crowd]);
     check('dakikada en çok 24 söz', kids.every(w => m(w, 'lines') <= 24), kids.map(w => m(w, 'lines')));
@@ -231,6 +243,46 @@ const GROUPS = {
     // seviye yükselse de sıra bozulmaz
     const order = new Set(all.map(q => q.acts.map(a => a.split(':')[0]).join(' ')));
     check('her yarışta dört arkadaş, krema, sürpriz, en sonda top', all.every(q => q.acts.filter(a => a === 'f').length === 4 && q.acts.filter(a => a === 'A').length === 1 && q.acts.some(a => a[0] === 's') && q.acts.at(-1) === 'top') && order.size >= 6, [...order]);
+  },
+
+  // ---- yıldız yolu: etkinliklerin arasında; arkadaşa götürür, kimseyi sürprizinden etmez
+  async yildiz(page, check, { pages, note }) {
+    const r = await pages(['bakan', 'yavas', 'duran', 'gaz'], who => {
+      const { Drive, Story } = __game, out = { who, toys: 0, miss: [], rows: 0, led: 0, far: 0, air: 0, frozen: 0, held: 0, start: [] };
+      const row = () => Drive.objs.filter(o => o.type === 'star' && o.h < 100), end = k => () => Story.ai === k && Story.act.t > 0.5;
+      for (let i = 0; i < 36; i++) { // sürpriz: yıldızları izleyen de izlemeyen de ona rastlar
+        const toy = ['banana', 'ramp', 'boost', 'gift', 'mud', 'paint', 'balloons', 'animal', 'wash'][i % 9];
+        T.race(6, { who, ep: 'A', acts: 'f s f top', surpriz: toy, until: end(2) });
+        const o = Drive.objs.find(q => q.act === Story.acts[1] && q.type === toy); out.toys++; if (!o.done) out.miss.push(toy);
+        if (toy === 'ramp') out.air += Drive.objs.filter(q => q.type === 'star' && q.h > 100 && q.done).length;
+      }
+      for (let i = 0; i < 24; i++) { // bekleyen arkadaşa giden yol: son dizi onun şeridinde
+        T.race(6, { who, ep: 'A', acts: i % 2 ? 'f A f top' : 'f g f top', until: end(2) });
+        const stop = Story.act.o, before = row().filter(o => o.x < stop.x && o.x > Drive.dist + 300), last = before[before.length - 1]; if (!last) continue;
+        out.rows++; out.led += last.lane === stop.lane; out.far += Math.abs(last.lane - stop.lane) > 1;
+      }
+      for (let i = 0; i < 24; i++) { // ekrana girer girmez dokunulan arkadaşın ardından hırsız: önündeki yıldızlar tutulan yolda asılı kalmaz (en hızlısı: ses yok, söz beklenmez)
+        T.race(6, { who, ep: 'A', opening: 1, oyun: 'balon', acts: 'f g f ep f top', each() { __game.Voice.endAt = 0; Drive.voice.q.length = 0; const o = Story.act && Story.act.o; if (o && o.state === 'wait' && Drive.sx(o) < 1240) Drive.pickup(o, 'tap'); }, until: () => Story.hold });
+        out.held += Story.hold; out.frozen += row().some(o => !o.done && Drive.sx(o) > 300 && Drive.sx(o) < 1280);
+      }
+      for (let i = 0; i < 3; i++) { __game.race(4); out.start.push(row().filter(o => Drive.sx(o) < 1240 && o.lane === Drive.lane).length); }
+      return out;
+    });
+    note('yıldız yolu', r.map(q => ({ ...q, miss: q.miss.join(' '), start: q.start.join(' ') })));
+    check('yıldız yolu kimseyi sürprizinden etmez', r.every(q => q.miss.length <= q.toys * 0.03), r.map(q => [q.who, q.miss.join(' ')]));
+    check('rampadan uçan havadaki yıldızları toplar', r.every(q => q.air >= 8), r.map(q => [q.who, q.air]));
+    check('yol bekleyen arkadaşa götürür: çoğunda onun şeridinde biter, hiç bir şeritten uzakta kalmaz', r.every(q => q.rows >= 20 && q.led >= q.rows * 0.6 && !q.far), r.map(q => [q.who, q.rows, q.led, q.far]));
+    check('macera başlarken yolda yıldız asılı kalmaz', r.every(q => q.held === 24 && !q.frozen), r.map(q => [q.who, q.held, q.frozen]));
+    check('daha ışık yanmadan arabanın önünde beş yıldız', r.every(q => q.start.every(n => n === 5)), r.map(q => q.start));
+    const tap = await page.evaluate(() => { // yıldıza dokununca onun şeridine geçilir
+      const { Drive, Story, LANES } = __game, out = [];
+      for (const [from, lane, x] of [[1, 0, 700], [1, 2, 900], [0, 1, 500], [2, 1, 1000], [0, 2, 640], [2, 0, 640]]) {
+        T.race(6, { acts: 'z f top', until: () => Story.act && Story.act.t > 0.3 }); Drive.objs = []; Drive.lane = from; const o = Story.add('star', Drive.dist + x, lane, { h: 45 });
+        T.step(); Drive.click({ x: Drive.sx(o) + 12, y: LANES[lane] - 60, id: 1 }); Drive.up({ pointerId: 1 }); out.push([from, lane, Drive.lane]);
+      }
+      return out;
+    });
+    check('yıldıza dokununca arabası onun şeridine geçer', tap.every(([, lane, now]) => lane === now), tap);
   },
 
   // ---- sekiz oyun: bakan ışıkları yakar, bakmadan basan ve duran yakamaz

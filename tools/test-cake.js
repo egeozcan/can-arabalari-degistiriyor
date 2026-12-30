@@ -386,7 +386,7 @@ const GROUPS = {
       for (const [n, press] of [[1, 0], [1, 1], [4, 0], [3, 0]]) {
         delete Macera.seen.roket; let secs = 0, pulse = 0, other = 0, calm = 0, road = 0, f = 0, z = false;
         T.race(n, { ep: 'A', each() {
-          const a = Story.act; if (!a) return; if (a.k === 'z') { z = true; secs += T.dt; f++; if (Drive.gasBtn.pulse) pulse++; if (Drive.upBtn.calm && Drive.hornBtn.calm && !Drive.gasBtn.calm) calm++; road = Math.max(road, Drive.objs.filter(o => Drive.sx(o) > 340 && Drive.sx(o) < 1280 && !o.done).length); if (press && a.t > 1 && !a.go) Drive.click({ x: Drive.gasBtn.x, y: Drive.gasBtn.y, id: 1 }), Drive.up({ pointerId: 1 }); } else if (Drive.gasBtn.pulse) other++;
+          const a = Story.act; if (!a) return; if (a.k === 'z') { z = true; secs += T.dt; f++; if (Drive.gasBtn.pulse) pulse++; if (Drive.upBtn.calm && Drive.hornBtn.calm && !Drive.gasBtn.calm) calm++; road = Math.max(road, Drive.objs.filter(o => o.type !== 'star' && Drive.sx(o) > 340 && Drive.sx(o) < 1280 && !o.done).length); if (press && a.t > 1 && !a.go) Drive.click({ x: Drive.gasBtn.x, y: Drive.gasBtn.y, id: 1 }), Drive.up({ pointerId: 1 }); } else if (Drive.gasBtn.pulse) other++;
         } });
         out.z.push({ n, press, z, secs, pulse: pulse / f, calm: calm / f, road, other, said: T.said.filter(q => q.line.startsWith('Rokete')).length });
       }
@@ -395,7 +395,7 @@ const GROUPS = {
     });
     const z = r.z.filter(q => q.n !== 3);
     check('🚀 1. ve 4. yarışta, kullanılmadıysa sorulur', z.every(q => q.z && q.said === 1) && !r.z[3].z && !r.z[3].said, r.z);
-    check('🚀 sorulurken yol boş, yalnız o düğme canlı', z.every(q => !q.road && q.pulse > 0.5 && q.calm > 0.9 && q.other <= 1), r.z);
+    check('🚀 sorulurken yolda yalnız yıldızlar, yalnız o düğme canlı', z.every(q => !q.road && q.pulse > 0.5 && q.calm > 0.9 && q.other <= 1), r.z);
     check('basınca hemen, basılmazsa 3 sn içinde sürer', z.every(q => (q.press ? q.secs < 2.3 : q.secs > 2 && q.secs < 3.2)), r.z);
     check('klavye tuşları: işe yarayanlar, yalnız dokunmatik olmayanda', r.keys.false.g === '▲▼' && r.keys.false.A === '▲▼' && r.keys.false.z === '▶' && !r.keys.false.f && Object.values(r.keys.true).every(q => !q), r.keys);
   },

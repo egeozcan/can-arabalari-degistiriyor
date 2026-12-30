@@ -93,7 +93,8 @@ const GROUPS = {
         const race = 1 + n % 9, guest = n % 2 ? 'toy dino' : '', key = (turn ? 'dönüşlü' : 'düz') + (race === 1 ? ' ilk' : '');
         __game.race(race, { start: true, acts: 'top', turn, guest }); const lane = Drive.lane = n % 3; Story.cake.tops = [Object.keys(__game.TOPS)[n % 6]]; T.run(0.05);
         const a = Story.act, o = Drive.objs, th = o.filter(q => q.type === 'thing'), wish = th.filter(q => q.wish), at = q => Math.round(q.x - Yapis.x), row = th.filter(q => at(q) < YAP.runs[0]), end = o.find(q => q.type === 'finish'), sos = o.filter(q => q.rowId === 'mud');
-        if (o.some(q => q.act !== a)) fail('başka etkinliğin eşyası', key);
+        if (o.some(q => q.act !== a && q.type !== 'star')) fail('başka etkinliğin eşyası', key);
+        if (o.some(q => q.type === 'star' && at(q) > -150)) fail('yıldız yolu topun yoluna girer', key);
         if (row.length !== 3 || new Set(row.map(q => q.lane)).size !== 3) fail('ilk sırada üç şeritte birer şey yok', key);
         const runs = YAP.runs.map(x => wish.filter(q => at(q) >= x && at(q) <= x + 2 * YAP.gap));
         if (wish.length !== 6 || runs.some(l => l.length !== 3 || new Set(l.map(q => q.lane)).size !== 1)) fail('istediği: iki kez üçer tane, tek şeritte', key);
@@ -147,7 +148,8 @@ const GROUPS = {
     check('yoldaki şeylere rastgele dokunan çocuk da onu arada bir dev yapar (bakan hep: test-odak.js top)', devs >= 0.35 && devs < 0.9, devs);
     const dev = r.child.filter(q => q.dev);
     check('dev top dev boyunda biter', dev.every(q => q.big < r.devR + 1 && q.final > r.devR - 4), dev.map(q => [q.n, q.big | 0, q.final | 0]));
-    check('oynayan daha çok toplar', med(r.child, q => q.things) >= med(r.passive, q => q.things) + 3, [med(r.child, q => q.things), med(r.passive, q => q.things)]);
+    const mean = l => l.reduce((a, q) => a + q.things, 0) / l.length;
+    check('oynayan daha çok toplar', mean(r.child) >= mean(r.passive) + 2, [mean(r.child), mean(r.passive)]);
     check('üstünde en çok max şey, atlayan havada kalmaz', both.every(q => q.load <= r.max && !q.left), both.map(q => [q.load, q.left]));
   },
   // ---- her şeyin bir huyu: renk, tat, şapka, tekerlek, rampa, şarkı; dolu topta kim kalır

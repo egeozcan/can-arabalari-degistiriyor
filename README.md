@@ -41,6 +41,7 @@ Altı etkinlik sırayla gelir. 🐮 Benek, 🦆 Paytak, 🐔 Gıdık, 🐷 Pembi
 - **Boşluk** / sağ üstteki 📯 korna çalar — yoldaki hayvanlar kenara çekilip el sallar ve yıldız verir
 - ➡️ basılı tut ya da sağ alttaki 🚀'ya bas: daha hızlı (tek dokunuş kısa bir hız patlaması verir) · ⬅️ basılı tut: daha yavaş
 - **Her şey tek tek gelir.** Yolda bir seferde yalnızca bir iş vardır: bir arkadaş, bir oyun, pasta, macera, bir sürpriz, en sonda yapışkan top. Biri bitmeden, sözü söylenmeden sıradaki yola çıkmaz. O sırada işe yaramayan düğmeler küçülüp bekler (yine basılır), gereken büyür.
+- ⭐ **Yıldız yolu:** işlerin arasında yola yıldızlar dizilir. Peşlerinden git (ya da yıldıza dokun, araba o şeride geçsin): bekleyen arkadaşa, sürprize götürürler. Bir oyun ya da macera başlayınca yol yine ona kalır.
 - 🎁 **Sürpriz:** yolda tek başına duran bir oyuncak: muz kabuğu, rampa (takla!), turbo, sihirli kutu, çamur, boya, balonlar, bir hayvan ya da araba yıkama. Her yarışta başkası.
 - Gökyüzüne dokununca yol kenarındaki yel değirmeni, gölet, dondurmacı, salıncak tepki verir. Bitişe yaklaşınca ev sahibinin balonlu evini ara. Çatısında davetiyedeki resim var!
 - Her yarış farklı bir manzarada: gündüz, gün batımı, gece, karlı yol.
@@ -108,7 +109,7 @@ python3 -m http.server 8000             # depo kökünde
 node tools/test-cake.js                 # yol, pasta, hırsız, dev ve parti (Playwright gerekir)
 node tools/test-cake.js magara parti    # yalnızca bu gruplar
 node tools/test-cake.js etkinlik etkinlikKayit  # altı davetiye, gösteriler, girişler, ödüller ve kayıt sırası
-node tools/test-odak.js                 # tek tek oyun: beş ayrı çocuk gibi oynar; sıra, odak oyunları, topun canı, çeşit (-v: sayılar)
+node tools/test-odak.js                 # tek tek oyun: beş ayrı çocuk gibi oynar; sıra, yıldız yolu, odak oyunları, topun canı, çeşit (-v: sayılar)
 node tools/test-cizgis.js               # Çizgiş: kâğıt, avuç, klavye, garaj, yol, parti
 node tools/test-orkestra.js             # Çılgın Orkestra: seslerin perdesi ve gürlüğü, dokunuşlar, akış, finaller, ödünç çalgı
 node tools/test-yapis.js                # Yapış: topun yolu, büyümesi, tekmesi, korosu, arabanın dönüşü, bitişi, partisi
